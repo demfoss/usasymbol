@@ -6,17 +6,12 @@ namespace Usasymbol.Helpers;
 
 public sealed record RankingPlacement(int Rank, int TieCount, int TotalCount, bool IsLast)
 {
-    public string Label => TieCount > 1 ? $"T-{Rank}" : Rank.ToString(CultureInfo.InvariantCulture);
-    public string Tooltip => TieCount > 1
-        ? $"Tied with {TieCount - 1} other {(TieCount == 2 ? "state" : "states")}."
-        : $"Ranked #{Rank} of {TotalCount} states.";
-    public string Context => TieCount == TotalCount
-        ? $"All {TotalCount} states have the same figure."
-        : TieCount > 1 ? $"Tied for {(Rank == 1 ? "first" : IsLast ? "last" : $"#{Rank}")} with {TieCount - 1} other {(TieCount == 2 ? "state" : "states")}."
-        : IsLast ? $"Ranked last among {TotalCount} states." : Tooltip;
+    public string Label => Rank.ToString(CultureInfo.InvariantCulture);
+    public string Tooltip => $"Ranked #{Rank} of {TotalCount} states.";
+    public string Context => IsLast ? $"Ranked last among {TotalCount} states." : Tooltip;
 }
 
-/// <summary>One competition rank and tie order for tables, cards, pickers and extremes.</summary>
+/// <summary>Sequential positions with alphabetical ordering of equal values, shared across ranking views.</summary>
 public sealed class RankingPresentation
 {
     public RankingNumericInsightsViewModel Insights { get; }
@@ -36,16 +31,18 @@ public sealed class RankingPresentation
         var position = 1;
         foreach (var group in Ordered.GroupBy(p => p.Value))
         {
-            var placement = new RankingPlacement(position, group.Count(), Ordered.Count,
-                group.Key == Ordered[^1].Value);
-            foreach (var point in group) placements[point.Row] = placement;
-            position += group.Count();
+            foreach (var point in group)
+            {
+                placements[point.Row] = new RankingPlacement(position, group.Count(), Ordered.Count,
+                    position == Ordered.Count);
+                position++;
+            }
         }
     }
 
     public RankingPlacement? For(TableRow row) => placements.GetValueOrDefault(row);
 
-    // Preserve nonnumeric/unranked rows, which do not participate in competition ranks.
+    // Preserve nonnumeric/unranked rows outside the numbered positions.
     public IEnumerable<TableRow> Rows(PageTable table) => Ordered.Select(p => p.Row)
         .Concat(table.Rows.Where(row => !placements.ContainsKey(row)));
 

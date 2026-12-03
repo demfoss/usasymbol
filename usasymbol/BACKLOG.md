@@ -1112,14 +1112,14 @@
 | 912 | health/twin-birth-rate-by-state | Population & People | Двойняшки и близнецы | CDC NVSS | [ ] |
 | 913 | health/home-birth-rate-by-state | Population & People | Домашние роды | CDC NVSS | [ ] |
 | 914 | demographics/retirees-share-by-state | Population & People | Мэн и Флорида — штаты пенсионеров | Census ACS | [ ] |
-| 915 | demographics/children-share-by-state | Population & People | Юта — самая молодая | Census ACS | [ ] |
+| 915 | demographics/children-share-by-state | Population & People | Юта — самая молодая | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 916 | demographics/lgbtq-population-by-state | Population & People | Доля ЛГБТ-взрослых | Gallup | [ ] |
 | 917 | demographics/multigenerational-households-by-state | Population & People | Гавайи — несколько поколений под одной крышей | Census ACS | [ ] |
 | 918 | demographics/racial-diversity-index-by-state | Population & People | Гавайи и Калифорния — самые разнообразные | Census | [ ] |
-| 919 | demographics/hispanic-population-by-state | Population & People | Нью-Мексико — больше всего в процентах | Census ACS | [ ] |
-| 920 | demographics/black-population-by-state | Population & People | Миссисипи — наибольшая доля | Census ACS | [ ] |
-| 921 | demographics/asian-american-population-by-state | Population & People | Гавайи и Калифорния | Census ACS | [ ] |
-| 922 | demographics/native-american-population-by-state | Population & People | Аляска — наибольшая доля | Census ACS | [ ] |
+| 919 | demographics/hispanic-population-by-state | Population & People | Нью-Мексико — больше всего в процентах | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
+| 920 | demographics/black-population-by-state | Population & People | Миссисипи — наибольшая доля | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
+| 921 | demographics/asian-american-population-by-state | Population & People | Гавайи и Калифорния | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
+| 922 | demographics/native-american-population-by-state | Population & People | Аляска — наибольшая доля | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 923 | demographics/rural-population-by-state | Population & People | Мэн и Вермонт — самые сельские | Census | [ ] |
 | 924 | demographics/population-growth-rate-by-state | Population & People | Кто растёт быстрее всех | Census | [ ] |
 | 925 | demographics/centenarians-by-state | Population & People | Долгожители старше 100 лет | Census | [ ] |
@@ -1183,9 +1183,9 @@
 | 968 | economy/renters-insurance-cost-by-state | Cost of Living | Страховка арендатора | NAIC | [ ] |
 | 969 | economy/average-mortgage-payment-by-state | Cost of Living | Ежемесячный платёж по ипотеке | Census ACS | [ ] |
 | 970 | economy/housing-affordability-by-state | Cost of Living | Доступность жилья | NAR, editorial | [ ] |
-| 971 | economy/vacancy-rate-by-state | Housing & Property | Пустующее жильё | Census | [ ] |
+| 971 | economy/vacancy-rate-by-state | Housing & Property | Пустующее жильё | Census | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 972 | economy/vacation-homes-by-state | Housing & Property | Мэн и Вермонт — край вторых домов | Census ACS | [ ] |
-| 973 | economy/mobile-homes-by-state | Housing & Property | Доля мобильных домов | Census ACS | [ ] |
+| 973 | economy/mobile-homes-by-state | Housing & Property | Доля мобильных домов | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 974 | economy/average-age-of-homes-by-state | Housing & Property | Старейший жилой фонд на Северо-Востоке | Census ACS | [ ] |
 | 975 | economy/new-home-construction-by-state | Housing & Property | Разрешения на строительство | Census BPS | [ ] |
 | 976 | economy/cars-per-household-by-state | Cars & Roads | Машин на семью | Census ACS | [ ] |

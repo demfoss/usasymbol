@@ -47,7 +47,7 @@
             compare.hidden = !option.dataset.compareUrl;
             if (!compare.hidden) {
                 compare.href = option.dataset.compareUrl;
-                compare.textContent = 'Compare with ' + option.dataset.compareName + ' →';
+                compare.textContent = 'Compare with ' + option.dataset.compareName;
             }
             populateAny(option.value);
             if (scale) {

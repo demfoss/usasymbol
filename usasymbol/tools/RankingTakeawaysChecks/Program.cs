@@ -43,12 +43,12 @@ RankingTakeaways Build(PageDetailViewModel model) => RankingTakeawaysBuilder.Bui
 
 var tied = Build(Fixture(new object[] { 10, 10, 1, 1, 5 }));
 Check(tied.Options.Single(o => o.Slug == "california").Rank == 1, "First-place tie rank");
-Check(tied.Options.Single(o => o.Slug == "florida").Rank == 3, "Competition ranks must skip tied positions");
-Check(tied.Options.Single(o => o.Slug == "hawaii").Context == "Tied for last with 1 other state.", "Last-place tie copy");
+Check(tied.Options.Single(o => o.Slug == "florida").Rank == 3, "Sequential positions keep alphabetical ordering for equal values");
+Check(tied.Options.Single(o => o.Slug == "hawaii").Context == "Ranked last among 5 states.", "Last sequential position");
 
 var ascending = Build(Fixture(new object[] { 1, 2, 2, 7 }, "asc"));
 Check(ascending.Leader.Slug == "california", "Ascending leader must have the lowest value");
-Check(ascending.Options.Single(o => o.Slug == "texas").Rank == 2, "Ascending competition rank");
+Check(ascending.Options.Single(o => o.Slug == "texas").Rank == 3, "Ascending sequential position");
 
 var inferred = Fixture(new object[] { 7, 2, 2, 1 }, null);
 foreach (var row in inferred.Content.Table!.Rows) row.Data["rank"] = row.GetNumber("value") == 1 ? 1 : 2;
@@ -57,7 +57,7 @@ Check(Build(inferred).Leader.Slug == "alaska", "Honor source ranks when sort dir
 var negative = Build(Fixture(new object[] { -5, -2, 0, 4 }));
 Check(negative.Options.All(o => double.IsFinite(o.Position) && o.Position is >= 0 and <= 100), "Negative-value scale");
 var equal = Build(Fixture(new object[] { 5, 5, 5, 5 }));
-Check(!equal.HasSpread && equal.Options.All(o => o.Context.StartsWith("All 4 states")), "All-equal ranking");
+Check(!equal.HasSpread && equal.Options.Select(o => o.Rank).OrderBy(rank => rank).SequenceEqual(Enumerable.Range(1, 4)), "All-equal values retain sequential positions");
 Check(Build(Fixture(new object[] { 1, 2, 3, 4 })).TypicalStatement.Contains("2.5"), "Even-sample median must retain its fraction");
 
 var missing = Build(Fixture(new object[] { 1, 2, 3, "—" }));
@@ -95,10 +95,10 @@ var service = new PageContentService(NullLogger<PageContentService>.Instance, en
 var areaCodes = await service.GetContentAsync("geography", "area-codes-by-state");
 Check(areaCodes?.Table?.Metric?.UnitSingular == "area code", "YAML metric metadata must reach the builder");
 var area = Build(new PageDetailViewModel { Content = areaCodes! });
-Check(area.Summary == "The middle half of states has between two and nine area codes.", "Area-code quartiles must come from actual data");
-Check(area.TypicalStatement == "The typical state has five area codes.", "Area-code median");
+Check(area.Summary.Contains("half of all states fall between 2 and 9."), "Area-code quartiles must come from actual data");
+Check(area.TypicalStatement == "A typical state has about five area codes.", "Area-code median");
 Check(area.Options.Single(o => o.Slug == "hawaii").Statement == "Hawaii has 1 area code", "Singular unit in selected-state result");
-Check(area.Options.Single(o => o.Slug == "hawaii").Context == "Tied for last with 10 other states.", "Hawaii tie");
+Check(area.Options.Single(o => o.Slug == "hawaii").Context == "Ranked #42 of 50 states.", "Hawaii sequential position");
 Check(area.Facts.Single(f => f.States.Count > 0).States.Count == 11, "Full tied-state disclosure");
 Check(area.Facts.All(f => !f.Text.Contains("Per person") && !f.Text.Contains("Newest")), "Do not invent absent facts");
 

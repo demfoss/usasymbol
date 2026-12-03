@@ -69,9 +69,16 @@ namespace Usasymbol.Helpers
         {
             var content = pageModel.Content;
             var table = content?.Table;
+            var ranking = string.Equals(content?.Type, "ranking", StringComparison.OrdinalIgnoreCase)
+                ? RankingPresentation.Create(table) : null;
             var items = table == null
                 ? new List<PageDataHeroItem>()
-                : table.Rows.Select((row, index) => BuildItem(table, content, row, index)).ToList();
+                : (ranking?.Rows(table) ?? table.Rows).Select((row, index) =>
+                {
+                    var item = BuildItem(table, content, row, index);
+                    if (ranking?.For(row) is { } placement) item.Rank = placement.Rank;
+                    return item;
+                }).ToList();
             var stateItems = items
                 .Where(item => !string.IsNullOrWhiteSpace(item.StateSlug))
                 .GroupBy(item => item.StateSlug, StringComparer.OrdinalIgnoreCase)

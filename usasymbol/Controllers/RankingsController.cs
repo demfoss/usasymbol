@@ -15,6 +15,7 @@ namespace USASymbol.Controllers
     public class RankingsController : Controller
     {
         private readonly IRankingsContentService _service;
+        private readonly RankingHistoryService _history;
         private readonly RankingDirectoryService _directory;
         private readonly ILatestContentRailService _latestContentRailService;
         private readonly IComparisonStatsService _statsService;
@@ -24,6 +25,7 @@ namespace USASymbol.Controllers
 
         public RankingsController(
             IRankingsContentService service,
+            RankingHistoryService history,
             RankingDirectoryService directory,
             ILatestContentRailService latestContentRailService,
             IComparisonStatsService statsService,
@@ -32,6 +34,7 @@ namespace USASymbol.Controllers
             ILogger<RankingsController> logger)
         {
             _service = service;
+            _history = history;
             _directory = directory;
             _latestContentRailService = latestContentRailService;
             _statsService = statsService;
@@ -94,8 +97,8 @@ namespace USASymbol.Controllers
         }
 
         [Route("/rankings/{category}/{slug}")]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByHeader = "Accept-Encoding")]
-        public async Task<IActionResult> Detail(string category, string slug)
+        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByHeader = "Accept-Encoding", VaryByQueryKeys = new[] { "date" })]
+        public async Task<IActionResult> Detail(string category, string slug, string? date = null)
         {
             try
             {
@@ -105,12 +108,18 @@ namespace USASymbol.Controllers
                     slug.Equals("states-by-crime-rate", System.StringComparison.OrdinalIgnoreCase))
                     return RedirectPermanent("/rankings/crime/crime-rate-by-state");
 
-                var content = await _service.GetContentAsync(category, slug);
+                var current = await _service.GetContentAsync(category, slug);
+                var content = string.IsNullOrEmpty(date) ? current : await _history.GetContentAsync(category, slug, date);
                 if (content == null)
                 {
                     _logger.LogWarning("Ranking not found: {Category}/{Slug}", category, slug);
                     return NotFound();
                 }
+
+                ViewData["RankingHistoryDates"] = _history.GetDates(category, slug);
+                ViewData["RankingHistoryDate"] = date;
+                ViewData["RankingCurrentDate"] = current?.DateModified;
+                if (!string.IsNullOrEmpty(date)) Response.Headers["X-Robots-Tag"] = "noindex, follow";
 
                 if (content.ComputedData != null && content.Tables.Count == 0)
                     await BuildComputedTableAsync(content);
@@ -133,7 +142,7 @@ namespace USASymbol.Controllers
                         choropleth.Entries,
                         choropleth.LegendGroups,
                         content.Page?.Sources?.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s.Name))?.Name,
-                        $"https://usasymbol.com{(string.IsNullOrWhiteSpace(content.Url) ? $"/rankings/{category}/{slug}" : content.Url)}");
+                        $"https://usasymbol.com{(string.IsNullOrWhiteSpace(content.Url) ? $"/rankings/{category}/{slug}" : content.Url)}{(string.IsNullOrEmpty(date) ? "" : "?date=" + date)}");
                     if (sharePath != null)
                         ViewData["MapSharePngPath"] = sharePath;
                 }
@@ -189,11 +198,13 @@ namespace USASymbol.Controllers
         }
 
         [HttpGet("/embed/rankings/{category}/{slug}/map")]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByHeader = "Accept-Encoding")]
-        public async Task<IActionResult> MapEmbed(string category, string slug)
+        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByHeader = "Accept-Encoding", VaryByQueryKeys = new[] { "date" })]
+        public async Task<IActionResult> MapEmbed(string category, string slug, string? date = null)
         {
-            var content = await _service.GetContentAsync(category, slug);
+            var content = string.IsNullOrEmpty(date) ? await _service.GetContentAsync(category, slug)
+                : await _history.GetContentAsync(category, slug, date);
             if (content?.Map == null) return NotFound();
+            ViewData["RankingHistoryDate"] = date;
 
             if (content.ComputedData != null && content.Tables.Count == 0)
                 await BuildComputedTableAsync(content);
@@ -206,10 +217,11 @@ namespace USASymbol.Controllers
         }
 
         [HttpGet("/download/rankings/{category}/{slug}.csv")]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
-        public async Task<IActionResult> DownloadCsv(string category, string slug)
+        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "date" })]
+        public async Task<IActionResult> DownloadCsv(string category, string slug, string? date = null)
         {
-            var content = await _service.GetContentAsync(category, slug);
+            var content = string.IsNullOrEmpty(date) ? await _service.GetContentAsync(category, slug)
+                : await _history.GetContentAsync(category, slug, date);
             if (content == null) return NotFound();
 
             if (content.ComputedData != null && content.Tables.Count == 0)
@@ -254,18 +266,21 @@ namespace USASymbol.Controllers
             }
 
             var pageUrl = $"https://usasymbol.com{(string.IsNullOrWhiteSpace(content.Url) ? $"/rankings/{category}/{slug}" : content.Url)}";
+            if (!string.IsNullOrEmpty(date)) pageUrl += "?date=" + date;
             sb.AppendLine();
             sb.AppendLine(Csv($"\u00A9 {System.DateTime.UtcNow.Year} USA Symbol, {pageUrl}"));
 
             var bytes = new System.Text.UTF8Encoding(true).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-            return File(bytes, "text/csv; charset=utf-8", slug + ".csv");
+            return File(bytes, "text/csv; charset=utf-8", slug + (string.IsNullOrEmpty(date) ? "" : "-" + date) + ".csv");
         }
 
         [HttpGet("/embed/rankings/{category}/{slug}/table")]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByHeader = "Accept-Encoding")]
-        public async Task<IActionResult> TableEmbed(string category, string slug)
+        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByHeader = "Accept-Encoding", VaryByQueryKeys = new[] { "date" })]
+        public async Task<IActionResult> TableEmbed(string category, string slug, string? date = null)
         {
-            var content = await _service.GetContentAsync(category, slug);
+            ViewData["RankingHistoryDate"] = date;
+            var content = string.IsNullOrEmpty(date) ? await _service.GetContentAsync(category, slug)
+                : await _history.GetContentAsync(category, slug, date);
             if (content == null) return NotFound();
 
             if (content.ComputedData != null && content.Tables.Count == 0)

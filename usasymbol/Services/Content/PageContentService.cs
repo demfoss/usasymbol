@@ -507,8 +507,8 @@ namespace USASymbol.Services
                         Toggleable = table.ToggleableColumns.Contains(key),
                     };
 
-                    if (col.Type == "number")
-                        col.Format = key.ToLower().Contains("year") ? "0" : "N0";
+                    if (col.Type == "number" && key.Contains("year", StringComparison.OrdinalIgnoreCase))
+                        col.Format = "0";
 
                     table.Columns.Add(col);
                 }
@@ -585,7 +585,8 @@ namespace USASymbol.Services
         {
             foreach (var col in table.Columns)
             {
-                if (col.Type != "text") continue;
+                if (col.Type is not ("text" or "number")) continue;
+                var alreadyNumeric = col.Type == "number";
                 // Area codes are identifiers, even when every row contains a single code.
                 if (col.Key.Equals("area_codes", StringComparison.OrdinalIgnoreCase)) continue;
 
@@ -600,10 +601,11 @@ namespace USASymbol.Services
                 var allYearLike = true;
                 foreach (var v in values)
                 {
-                    var s = (v!.ToString() ?? "").Replace(",", "").TrimStart('$').TrimEnd('%').Trim();
+                    var s = (Convert.ToString(v, CultureInfo.InvariantCulture) ?? "").Replace(",", "").TrimStart('$').TrimEnd('%').Trim();
                     if (!double.TryParse(s, System.Globalization.NumberStyles.Any,
                             System.Globalization.CultureInfo.InvariantCulture, out var parsed))
                     {
+                        if (alreadyNumeric) continue; // Missing-value markers do not change a numeric column's precision.
                         allNumeric = false;
                         break;
                     }
@@ -616,7 +618,7 @@ namespace USASymbol.Services
 
                 col.Type = "number";
                 // Integer columns entirely within 1000–2100 are years — no separators.
-                col.Format ??= allYearLike ? "0" : maxDecimals == 0 ? "N0" : "N" + maxDecimals;
+                col.Format ??= !alreadyNumeric && allYearLike ? "0" : maxDecimals == 0 ? "N0" : "N" + maxDecimals;
             }
         }
 

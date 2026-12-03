@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.RateLimiting;
@@ -20,6 +21,11 @@ using YamlParse = USASymbol.Services.YamlParse;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Let isolated development runs keep antiforgery keys inside their workspace.
+if (builder.Environment.IsDevelopment() && builder.Configuration["DataProtection:KeyPath"] is string keyPath
+    && !string.IsNullOrWhiteSpace(keyPath))
+    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyPath));
 
 
 builder.Services.AddControllersWithViews();
@@ -106,6 +112,7 @@ builder.Services.AddScoped<IBorderService, BorderService>();
 builder.Services.AddScoped<IStateAbbreviationContentService, StateAbbreviationContentService>();
 builder.Services.AddScoped<ISurnamesService, SurnamesService>();
 builder.Services.AddScoped<IRankingsContentService, RankingsContentService>();
+builder.Services.AddScoped<RankingHistoryService>();
 builder.Services.AddSingleton<RankingDirectoryService>();
 builder.Services.AddSingleton<StateRankIndexService>();
 builder.Services.AddScoped<IListingsContentService, ListingsContentService>();

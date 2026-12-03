@@ -28,20 +28,20 @@
         <div class="kt-rank__personal" data-kt-personal>
             <div class="kt-rank__head">
                 <label for="kt-you-select" class="kt-rank__you-label">How does your state compare?</label>
+                <div class="kt-rank__you">
+                    <select id="kt-you-select" data-kt-you aria-controls="kt-state-result">
+                        <option value="">Choose your state</option>
+                        @foreach (var o in rank.Options)
+                        {
+                            var target = o.Slug == rank.Leader.Slug ? rank.Alternative : rank.Leader;
+                            var compareUrl = rank.HasSpread ? "/compare/" + ComparisonService.CanonicalPairSlug(o.Slug, target.Slug) : "";
+                            <option value="@o.Slug" data-statement="@o.Statement" data-context="@o.Context" data-typical="@(o.IsTypical ? "true" : "false")" data-postal="@o.Postal"
+                                    data-position="@o.Position.ToString("0.###", CultureInfo.InvariantCulture)"
+                                    data-compare-url="@compareUrl" data-compare-name="@target.Name">@o.Name</option>
+                        }
+                    </select>
+                </div>
             </div>
-            <label class="kt-rank__you">
-                <select id="kt-you-select" data-kt-you aria-controls="kt-state-result">
-                    <option value="">Choose your state</option>
-                    @foreach (var o in rank.Options)
-                    {
-                        var target = o.Slug == rank.Leader.Slug ? rank.Alternative : rank.Leader;
-                        var compareUrl = rank.HasSpread ? "/compare/" + ComparisonService.CanonicalPairSlug(o.Slug, target.Slug) : "";
-                        <option value="@o.Slug" data-statement="@o.Statement" data-context="@o.Context" data-typical="@(o.IsTypical ? "true" : "false")" data-postal="@o.Postal"
-                                data-position="@o.Position.ToString("0.###", CultureInfo.InvariantCulture)"
-                                data-compare-url="@compareUrl" data-compare-name="@target.Name">@o.Name</option>
-                    }
-                </select>
-            </label>
 
             <p class="kt-rank__geo" data-kt-geo hidden>Selected from your location. Change it any time.</p>
             <div id="kt-state-result" class="kt-rank__result" data-kt-result hidden>
@@ -54,7 +54,7 @@
                 @if (rank.HasSpread)
                 {
                     <div class="kt-rank__scale" role="img" data-kt-scale data-kt-scale-leader="@rank.Leader.Statement">
-                        <div class="kt-rank__median-label" aria-hidden="true" style="left:@rank.TypicalPosition.ToString("0.###", CultureInfo.InvariantCulture)%">Typical</div>
+                        <div class="kt-rank__median-label" aria-hidden="true" style="left:clamp(2rem, @rank.TypicalPosition.ToString("0.###", CultureInfo.InvariantCulture)%, calc(100% - 2rem))">Typical</div>
                         <div class="kt-rank__track" aria-hidden="true">
                             @foreach (var dot in rank.DotPositions)
                             {
@@ -79,7 +79,7 @@
                     <label class="kt-rank__compare-any" data-kt-compare-any-wrap hidden>
                         <select data-kt-compare-any aria-label="Compare with another state"></select>
                     </label>
-                    <a href="#@tableSectionId" class="kt-rank__table-link" data-kt-row><span class="kt-rank__table-text">See in table</span> <span aria-hidden="true">→</span></a>
+                    <a href="#@tableSectionId" class="kt-rank__table-link" data-kt-row><span class="kt-rank__table-text">See in table</span></a>
                     <button type="button" class="kt-rank__share" data-kt-share><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span>Share</span></button>
                 </div>
             </div>

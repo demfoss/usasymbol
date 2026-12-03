@@ -1,4 +1,4 @@
-@using System.Globalization
+﻿@using System.Globalization
 @using System.Text.RegularExpressions
 @using Usasymbol.Helpers
 @using USASymbol.Models.ViewModels
@@ -80,9 +80,12 @@
                     {
                         var citeSource = Model.VisibleSources.FirstOrDefault()?.Name;
                         var citePage = $"https://usasymbol.com{(string.IsNullOrWhiteSpace(content?.Url) ? $"/rankings/{content?.Category}/{content?.Slug}" : content!.Url)}";
+                        var historyDate = ViewData["RankingHistoryDate"] as string;
+                        var historyQuery = string.IsNullOrEmpty(historyDate) ? "" : "?date=" + historyDate;
+                        citePage += historyQuery;
                         var citeText = $"USA Symbol. \u201c{content?.Page?.H1}.\u201d {citePage}" + (string.IsNullOrWhiteSpace(citeSource) ? "" : $" Data: {citeSource}.");
                         <div class="ranking-table-actions">
-                            <a href="/download/rankings/@content?.Category/@(content?.Slug).csv" download
+                            <a href="/download/rankings/@content?.Category/@(content?.Slug).csv@(historyQuery)" download
                                class="rk-btn-quiet inline-flex h-9 items-center gap-1.5 px-3 font-sans text-xs font-semibold no-underline normal-case">
                                 <i class="fa-solid fa-file-csv text-xs" aria-hidden="true"></i><span>Download CSV</span>
                             </a>
@@ -105,25 +108,13 @@
             @{
                 var footUnit = content?.Table?.Metric?.UnitPlural;
                 var footNote = content?.Table?.Note;
-                // "T-46" is explained once under the table. Sources live only in "About this data".
-                string? tieNote = null;
-                var tieRanking = RankingPresentation.Create(content?.Table);
-                if (tieRanking != null)
-                {
-                    var firstTie = tieRanking.Ordered
-                        .Select(p => tieRanking.For(p.Row))
-                        .Where(pl => pl != null && pl.TieCount > 1)
-                        .OrderBy(pl => pl!.Rank)
-                        .FirstOrDefault();
-                    if (firstTie != null) { tieNote = $"T-{firstTie.Rank} means tied for {firstTie.Rank}{(firstTie.Rank % 100 is >= 11 and <= 13 ? "th" : (firstTie.Rank % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" })} place."; }
-                }
+
             }
-            @if (!string.IsNullOrWhiteSpace(footUnit) || !string.IsNullOrWhiteSpace(footNote) || tieNote != null)
+            @if (!string.IsNullOrWhiteSpace(footUnit) || !string.IsNullOrWhiteSpace(footNote))
             {
                 <p class="ranking-table-footnote">
                     @if (!string.IsNullOrWhiteSpace(footUnit)) { <span>Unit: <strong>@footUnit</strong>.</span> }
                     @if (!string.IsNullOrWhiteSpace(footNote)) { <span>@footNote</span> }
-                    @if (tieNote != null) { <span>@tieNote</span> }
                 </p>
             }
 

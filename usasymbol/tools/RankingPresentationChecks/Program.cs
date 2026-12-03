@@ -56,12 +56,64 @@ Check(extremes.Top!.Grouped && extremes.Top.Rows.Count == 12, "The four states t
 Check(extremes.Top.Rows.Count(p => p.Value == 10) == 4, "The complete top boundary group is shown.");
 Check(Near(extremes.Bar(1).Width, 100d / 41) && Near(extremes.Bar(41).Width, 100), "Both sides share a zero-to-41 scale.");
 var alaska = ranking.Ordered.Single(p => p.State == "Alaska");
-Check(ranking.For(alaska.Row)!.Label == "T-40" && ranking.For(alaska.Row)!.TieCount == 11, "Competition rank and tie size are correct.");
-Check(ranking.For(alaska.Row)!.Tooltip.Contains("10 other states"), "The rank tooltip explains the tie.");
+Check(ranking.For(alaska.Row)!.Label == "40" && ranking.For(alaska.Row)!.TieCount == 11, "Sequential position preserves equal-value group size.");
+Check(ranking.For(alaska.Row)!.Tooltip == "Ranked #40 of 50 states.", "The tooltip uses the sequential position.");
 var takeaways = RankingTakeawaysBuilder.Build(new PageDetailViewModel { Content = area })!;
 Check(takeaways.Options.Single(p => p.Slug == "alaska").Context == ranking.For(alaska.Row)!.Context,
     "The state picker and table share the same rank context.");
-Check(takeaways.Options.Single(p => p.Slug == "alaska").RankLabel == "T-40", "The state picker exposes the same visible tied rank.");
+Check(takeaways.Options.Single(p => p.Slug == "alaska").RankLabel == "40", "The picker shares the sequential position.");
+
+var height = await service.GetContentAsync("demographics", "average-height-by-state")
+    ?? throw new InvalidOperationException("Height fixture could not be loaded.");
+var heightRanking = RankingPresentation.Create(height.Table)!;
+Check(heightRanking.Ordered[0].DisplayValue == "70.7", "Height leaders display tenths.");
+Check(heightRanking.Ordered.Single(p => p.State == "Nebraska").DisplayValue == "70.6", "Nebraska displays tenths.");
+Check(height.Table!.Columns.Single(c => c.Key == "avg_female_height_in").Format == "N1", "Women's heights also display tenths.");
+Check(heightRanking.Ordered.Select(p => heightRanking.For(p.Row)!.Rank).SequenceEqual(Enumerable.Range(1, 50)), "Height positions have no duplicates or gaps.");
+var heightHero = PageDataHeroBuilder.Build(new PageDetailViewModel { Content = height },
+    "Rankings", "/rankings", "Demographics", "/rankings/demographics", "#ranking-table");
+Check(heightHero.Items[0].Value == "70.7", "The hero shares the decimal height format.");
+
+// Exercise the loader with numeric keys, inferred keys, missing values and explicit formats.
+var parseTable = typeof(PageContentService).GetMethod("ParseTable", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+PageTable PrecisionFixture(string key, string? format = null)
+{
+    var data = new Dictionary<object, object>
+    {
+        ["columns"] = new Dictionary<object, object> { [key] = key },
+        ["rows"] = new List<object>
+        {
+            new Dictionary<object, object> { [key] = "7.25" },
+            new Dictionary<object, object> { [key] = "8.5" },
+            new Dictionary<object, object> { [key] = "—" }
+        }
+    };
+    if (format != null) data["column_formats"] = new Dictionary<object, object> { [key] = format };
+    return (PageTable)parseTable.Invoke(service, new object[] { data })!;
+}
+Check(PrecisionFixture("rate").Columns[0].Format == "N2", "Numeric columns retain fractions despite missing values.");
+Check(PrecisionFixture("rate", "N1").Columns[0].Format == "N1", "Explicit precision remains authoritative.");
+
+var auditedPages = 0;
+var auditedTables = 0;
+var decimalColumns = 0;
+foreach (var file in Directory.EnumerateFiles(Path.Combine(root.FullName, "Content", "rankings"), "*.yml", SearchOption.AllDirectories))
+{
+    var category = new DirectoryInfo(Path.GetDirectoryName(file)!).Name;
+    var page = await service.GetContentAsync(category, Path.GetFileNameWithoutExtension(file));
+    Check(page != null, $"Ranking loads: {category}/{Path.GetFileNameWithoutExtension(file)}");
+    auditedPages++;
+    foreach (var table in page!.Tables)
+    {
+        auditedTables++;
+        decimalColumns += table.Columns.Count(c => c.Type == "number" && c.Format != "N0" && c.Format != "0");
+        var positions = RankingPresentation.Create(table);
+        if (positions == null) continue;
+        Check(positions.Ordered.Select(p => positions.For(p.Row)!.Rank).SequenceEqual(Enumerable.Range(1, positions.Ordered.Count)),
+            $"Sequential positions: {page.Slug}/{table.Title}");
+    }
+}
+Console.WriteLine($"Audited {auditedPages} ranking pages, {auditedTables} tables, {decimalColumns} numeric columns with fractional formats.");
 
 PageContent Fixture(double[] values, string direction = "desc", string key = "value")
 {
@@ -81,7 +133,7 @@ var acrossFifth = Present(Fixture(new double[] { 20, 19, 18, 17, 10, 10, 10, 10,
 Check(acrossFifth.Top!.Grouped && acrossFifth.Top.Rows.Count == 11, "A tie spanning fifth through eleventh place is complete.");
 var equal = Present(Fixture(Enumerable.Repeat(1d, 14).ToArray()));
 Check(equal.Top!.Rows.Count == 14 && equal.Bottom!.Rows.Count == 14, "All-equal fixtures never discard states.");
-Check(equal.Ranking.Ordered.All(p => equal.Ranking.For(p.Row)!.Label == "T-1"), "All-equal ranks are T-1.");
+Check(equal.Ranking.Ordered.Select(p => equal.Ranking.For(p.Row)!.Rank).SequenceEqual(Enumerable.Range(1, 14)), "Equal values receive sequential positions.");
 var zero = Present(Fixture(Enumerable.Repeat(0d, 14).ToArray()));
 Check(Near(zero.Bar(0).Width, 0), "All-zero bars are empty, not full.");
 var mixed = Present(Fixture(new double[] { -10, 0, 10, 20 }));
@@ -124,16 +176,15 @@ async Task<string> Render(string path, object model)
 
 var model = new PageDetailViewModel { Content = area };
 var html = await Render("/Views/Rankings/_RankingExtremesBlock.cshtml", model);
-Check(html.Contains("States with just 1 area code (11)"), "Razor renders the complete tied group.");
-Check(html.Contains("11 states tied"), "The highlight card does not select an arbitrary tied state.");
+Check(!html.Contains("T-") && html.Contains(">#40</span>"), "Extremes use sequential positions without tie prefixes.");
 Check(html.Contains("width:2.439%"), "The rendered bottom group bar uses the global scale.");
 var bottomHtml = html[(html.IndexOf("id=\"ranking-extremes-lowest\"", StringComparison.Ordinal))..];
 Check(Regex.Matches(bottomHtml, "href=\"/states/").Count == 11, "The bottom group renders exactly 11 state links.");
 var tableHtml = await Render("/Views/Shared/Components/Tables/_Table.cshtml", model.ToTableSection());
-Check(Regex.Matches(tableHtml, ">\\s*T-40\\s*</span>").Count == 11, "The full table renders every tied rank.");
+Check(!tableHtml.Contains("T-") && tableHtml.Contains("Ranked #50 of 50 states."), "The table renders sequential positions.");
 Check(tableHtml.Contains("data-rank=\"40\""), "Machine-readable rank stays numeric for sorting.");
 var cardsHtml = await Render("/Views/Shared/Components/Tables/_Cards.cshtml", model.ToTableSection());
-Check(Regex.Matches(cardsHtml, ">\\s*T-40\\s*</span>").Count == 11, "Cards share table rank labels.");
+Check(!cardsHtml.Contains("T-") && cardsHtml.Contains("Ranked #50 of 50 states."), "Cards share sequential table positions.");
 var rateHtml = await Render("/Views/Rankings/_RankingExtremesBlock.cshtml", new PageDetailViewModel { Content = cancer });
 Check(rateHtml.Contains("Each state has equal weight.") && rateHtml.Contains("ranking-extreme-row__track--diverging"),
     "Rate charts explain and render the state-mean baseline.");
@@ -150,4 +201,7 @@ string Document(string body) => "<!doctype html><html lang=\"en\"><meta charset=
     + body.Replace("src=\"/images/", $"src=\"{new Uri(Path.Combine(root.FullName, "wwwroot/images")).AbsoluteUri}/") + "</main></html>";
 await File.WriteAllTextAsync(Path.Combine(output, "area-codes.html"), Document(html));
 await File.WriteAllTextAsync(Path.Combine(output, "cancer-rate.html"), Document(rateHtml));
+var heightHtml = await Render("/Views/Rankings/_RankingExtremesBlock.cshtml", new PageDetailViewModel { Content = height });
+Check(heightHtml.Contains(">70.7</span>") && !heightHtml.Contains("T-"), "Height extremes render decimals and sequential positions.");
+await File.WriteAllTextAsync(Path.Combine(output, "height.html"), Document(heightHtml));
 Console.WriteLine($"Passed {checks} ranking presentation checks. Snapshots: {output}");

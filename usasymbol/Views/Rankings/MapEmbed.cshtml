@@ -5,6 +5,7 @@
     var content = Model.Content!;
     var title = content.Map?.Title ?? content.Page?.H1 ?? "U.S. state ranking map";
     var rankingUrl = $"https://usasymbol.com/rankings/{content.Category}/{content.Slug}";
+    if (ViewData["RankingHistoryDate"] is string historyDate && !string.IsNullOrEmpty(historyDate)) rankingUrl += "?date=" + historyDate;
 }
 <!DOCTYPE html>
 <html lang="en">

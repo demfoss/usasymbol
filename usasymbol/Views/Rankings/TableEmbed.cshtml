@@ -7,6 +7,7 @@
     var table = content.Table!;
     var title = content.Page?.H1 ?? "U.S. state ranking";
     var rankingUrl = $"https://usasymbol.com{(string.IsNullOrWhiteSpace(content.Url) ? $"/rankings/{content.Category}/{content.Slug}" : content.Url)}";
+    if (ViewData["RankingHistoryDate"] is string historyDate && !string.IsNullOrEmpty(historyDate)) rankingUrl += "?date=" + historyDate;
     var hidden = new HashSet<string>(table.HiddenColumns, StringComparer.OrdinalIgnoreCase);
     var skipTypes = new[] { "image", "link", "color-swatches" };
     var columns = table.Columns

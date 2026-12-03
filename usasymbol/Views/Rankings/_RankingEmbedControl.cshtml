@@ -7,6 +7,9 @@
     var pageUrl = $"https://usasymbol.com{(string.IsNullOrWhiteSpace(content.Url) ? $"/rankings/{content.Category}/{content.Slug}" : content.Url)}";
     var pageTitle = System.Net.WebUtility.HtmlEncode(content.Page?.H1 ?? content.Map?.Title ?? "Ranking");
     var baseEmbed = $"https://usasymbol.com/embed/rankings/{content.Category}/{content.Slug}";
+    var historyDate = ViewData["RankingHistoryDate"] as string;
+    var historyQuery = string.IsNullOrEmpty(historyDate) ? "" : "?date=" + historyDate;
+    pageUrl += historyQuery;
     // The link sits OUTSIDE the iframe so search engines count it as a normal backlink.
     var sourceHtml = $"<p>Source: <a href=\"{pageUrl}\">{pageTitle} — USA Symbol</a></p>";
     var tableHeight = hasTable ? Math.Clamp(170 + content.Table!.Rows.Count * 38, 320, 760) : 0;
@@ -30,7 +33,7 @@
     <span class="ranking-map-actions__hint">Free to use on your website or class page</span>
 </div>
 <div class="ranking-embed-control" id="ranking-embed-panel" hidden
-     data-url-map="@(hasMap ? baseEmbed + "/map" : "")" data-url-table="@(hasTable ? baseEmbed + "/table" : "")"
+     data-url-map="@(hasMap ? baseEmbed + "/map" + historyQuery : "")" data-url-table="@(hasTable ? baseEmbed + "/table" + historyQuery : "")"
      data-title-map="@mapTitle" data-title-table="@pageTitle table"
      data-height-map="760" data-height-table="@tableHeight"
      data-url-image="@imageUrl" data-title-image="@mapTitle"

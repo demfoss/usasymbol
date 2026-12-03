@@ -11,10 +11,10 @@
     // Bars take the colour of the map bucket the state falls into, so the list and the map match.
     var postal = point.Row.GetString("postal_code");
     string? barColor = !presentation.Diverging && Model.Colors != null && !string.IsNullOrEmpty(postal) && Model.Colors.TryGetValue(postal, out var found) ? found : null;
-    var rankText = placement.Label.StartsWith("T", StringComparison.Ordinal) ? placement.Label : "#" + placement.Label;
+    var rankText = "#" + placement.Label;
 }
 <div class="ranking-extreme-row@(Model.Index >= 5 ? " is-extra" : "")" data-state="@point.StateSlug" data-index="@Model.Index">
-    <span class="ranking-extreme-row__rank @(placement.Rank == 1 && placement.TieCount == 1 ? "is-first" : "")" title="@placement.Tooltip">@rankText</span>
+    <span class="ranking-extreme-row__rank @(placement.Rank == 1 ? "is-first" : "")" title="@placement.Tooltip">@rankText</span>
     <a href="/states/@point.StateSlug" class="ranking-extreme-row__state">
         <span class="ranking-extreme-row__flag"><img src="@Images.Thumb($"/images/flags/{point.StateSlug}/flag.webp")" alt="" width="28" height="18" loading="lazy" /></span>
         <span>@point.State</span>

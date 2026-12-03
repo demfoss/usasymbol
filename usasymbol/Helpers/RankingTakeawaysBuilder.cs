@@ -128,7 +128,8 @@ namespace Usasymbol.Helpers
                 q1 = Math.Floor(q1);
                 q3 = Math.Ceiling(q3);
             }
-            var typical = wholeNumbers ? Math.Round(median, MidpointRounding.AwayFromZero) : median;
+            // The median can be fractional even when every state value is a whole number.
+            var typical = median;
             // Plain wording: the leader, what a typical state has, and the range half of all states fall in.
             // The unit is named once, in the first sentence; later numbers stay bare.
             var range = $"{Show(q1)} and {Show(q3)}";

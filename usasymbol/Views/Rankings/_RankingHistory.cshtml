@@ -1,0 +1,29 @@
+@using System.Globalization
+@{
+    var dates = ViewData["RankingHistoryDates"] as IReadOnlyList<string>;
+    if (dates == null || dates.Count == 0) { return; }
+    var selected = ViewData["RankingHistoryDate"] as string;
+    var latest = ViewData["RankingCurrentDate"] as DateTime?;
+    string Label(string value) => DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+        .ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+}
+<form method="get" action="@Context.Request.Path" class="ranking-history" aria-label="Choose ranking date">
+    <div class="ranking-history__control">
+        <label for="ranking-date">Data as of</label>
+        <select id="ranking-date" name="date" aria-describedby="ranking-date-note">
+            <option value="" selected="@(string.IsNullOrEmpty(selected))">Latest@(latest.HasValue ? " · " + latest.Value.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : "")</option>
+            @foreach (var date in dates)
+            {
+                <option value="@date" selected="@(date == selected)">@Label(date)</option>
+            }
+        </select>
+        <button type="submit">View data</button>
+    </div>
+    <p id="ranking-date-note">@(string.IsNullOrEmpty(selected)
+        ? "Choose an earlier date to view the saved table and map."
+        : $"Viewing the saved version from {Label(selected)}. Figures and sources reflect that version.")</p>
+    @if (!string.IsNullOrEmpty(selected))
+    {
+        <a href="@Context.Request.Path">Back to latest data</a>
+    }
+</form>

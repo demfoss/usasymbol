@@ -16,15 +16,18 @@
 }
 
 <header id="page-data-hero"
-        class="pdh pdh--@Model.Variant.ToString().ToLowerInvariant()"
+        class="pdh pdh--@Model.Variant.ToString().ToLowerInvariant() @(Model.PageModel.IsRanking ? "pdh--ranking" : null)"
         data-hero-variant="@Model.Variant.ToString().ToLowerInvariant()">
     @if (Model.Variant == PageDataHeroVariant.Compact)
     {
-        <div class="pdh-eyebrow">
-            <span class="pdh-dot" aria-hidden="true"></span>
-            <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
-            <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
-        </div>
+        @if (!Model.PageModel.IsRanking)
+        {
+            <div class="pdh-eyebrow">
+                <span class="pdh-dot" aria-hidden="true"></span>
+                <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
+                <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
+            </div>
+        }
 
         <h1 class="pdh-title">@Model.Title</h1>
 
@@ -35,7 +38,7 @@
 
         <div class="pdh-compact-footer">
             <div class="pdh-meta">
-                @if (!string.IsNullOrWhiteSpace(Model.SourceName))
+                @if (!Model.PageModel.IsRanking && !string.IsNullOrWhiteSpace(Model.SourceName))
                 {
                     <span><i class="fa-solid fa-database" aria-hidden="true"></i>@Model.SourceName</span>
                 }
@@ -43,7 +46,7 @@
                 {
                     <span>@Model.EntryCount entries</span>
                 }
-                @if (!string.IsNullOrWhiteSpace(updatedLabel))
+                @if (!Model.PageModel.IsRanking && !string.IsNullOrWhiteSpace(updatedLabel))
                 {
                     <span><i class="fa-regular fa-calendar" aria-hidden="true"></i>Updated @updatedLabel</span>
                 }
@@ -64,26 +67,24 @@
     {
         <div class="pdh-light-grid">
             <div class="pdh-copy">
-                <div class="pdh-eyebrow">
-                    <span class="pdh-dot" aria-hidden="true"></span>
-                    <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
-                    <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
-                    @if (!string.IsNullOrWhiteSpace(Model.SourceName))
-                    {
-                        <span>@Model.SourceName</span>
-                    }
-                </div>
+                @if (!Model.PageModel.IsRanking)
+                {
+                    <div class="pdh-eyebrow">
+                        <span class="pdh-dot" aria-hidden="true"></span>
+                        <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
+                        <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
+                        @if (!Model.PageModel.IsRanking && !string.IsNullOrWhiteSpace(Model.SourceName))
+                        {
+                            <span>@Model.SourceName</span>
+                        }
+                    </div>
+                }
 
                 <h1 class="pdh-title pdh-title--large">@Model.Title</h1>
 
                 @if (!string.IsNullOrWhiteSpace(Model.Description))
                 {
                     <p class="pdh-deck pdh-deck--large">@Model.Description</p>
-                }
-
-                @if (Model.PageModel.IsRanking)
-                {
-                    <p class="pdh-byline">Reviewed by <a href="/about/artsiom-dusau">Artsiom Dusau</a>@(string.IsNullOrWhiteSpace(updatedLabel) ? "" : " \u00B7 Updated " + updatedLabel)</p>
                 }
 
                 <div class="pdh-actions pdh-actions--spread">
@@ -134,11 +135,14 @@
     }
     else if (Model.Variant == PageDataHeroVariant.TopStrip)
     {
-        <div class="pdh-eyebrow">
-            <span class="pdh-dot" aria-hidden="true"></span>
-            <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
-            <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
-        </div>
+        @if (!Model.PageModel.IsRanking)
+        {
+            <div class="pdh-eyebrow">
+                <span class="pdh-dot" aria-hidden="true"></span>
+                <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
+                <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
+            </div>
+        }
 
         <div class="pdh-strip-head">
             <h1 class="pdh-title pdh-title--display">@Model.Title</h1>
@@ -148,12 +152,12 @@
                     <p class="pdh-deck pdh-deck--large">@Model.Description</p>
                 }
                 <p class="pdh-source-line">
-                    @if (!string.IsNullOrWhiteSpace(Model.SourceName))
+                    @if (!Model.PageModel.IsRanking && !string.IsNullOrWhiteSpace(Model.SourceName))
                     {
                         <span>Source: @Model.SourceName</span>
                     }
                     <span>@Model.EntryCount entries</span>
-                    @if (!string.IsNullOrWhiteSpace(updatedLabel))
+                    @if (!Model.PageModel.IsRanking && !string.IsNullOrWhiteSpace(updatedLabel))
                     {
                         <span>Updated @updatedLabel</span>
                     }
@@ -201,15 +205,18 @@
     {
         <div class="pdh-tile-grid" data-page-tile-map>
             <div class="pdh-copy">
-                <div class="pdh-eyebrow">
-                    <span class="pdh-dot" aria-hidden="true"></span>
-                    <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
-                    <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
-                    @if (!string.IsNullOrWhiteSpace(Model.SourceName))
-                    {
-                        <span>@Model.SourceName</span>
-                    }
-                </div>
+                @if (!Model.PageModel.IsRanking)
+                {
+                    <div class="pdh-eyebrow">
+                        <span class="pdh-dot" aria-hidden="true"></span>
+                        <span class="pdh-eyebrow-lead"><a href="@Model.HubUrl">@Model.KindLabel</a></span>
+                        <span>@if (!string.IsNullOrWhiteSpace(Model.CategoryUrl)) { <a href="@Model.CategoryUrl">@Model.CategoryLabel</a> } else { @Model.CategoryLabel }</span>
+                        @if (!Model.PageModel.IsRanking && !string.IsNullOrWhiteSpace(Model.SourceName))
+                        {
+                            <span>@Model.SourceName</span>
+                        }
+                    </div>
+                }
 
                 <h1 class="pdh-title pdh-title--large">@Model.Title</h1>
 

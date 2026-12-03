@@ -12,6 +12,10 @@
 
     <form asp-controller="Print" asp-action="Download" method="post" class="shrink-0">
         @Html.AntiForgeryToken()
+        @if (isRanking && ViewData["RankingHistoryDate"] is string historyDate && !string.IsNullOrEmpty(historyDate))
+        {
+            <input type="hidden" name="date" value="@historyDate" />
+        }
         <input type="hidden" name="slug" value="@slug" />
         @if (!string.IsNullOrWhiteSpace(sourceValue))
         {

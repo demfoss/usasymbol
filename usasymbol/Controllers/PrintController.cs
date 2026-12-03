@@ -18,28 +18,30 @@ namespace USASymbol.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly IMemoryCache _cache;
         private readonly AppDbContext _db;
+        private readonly USASymbol.Services.RankingHistoryService _rankingHistory;
 
-        public PrintController(IWebHostEnvironment env, IMemoryCache cache, AppDbContext db)
+        public PrintController(IWebHostEnvironment env, IMemoryCache cache, AppDbContext db, USASymbol.Services.RankingHistoryService rankingHistory)
         {
             _env = env;
             _cache = cache;
             _db = db;
+            _rankingHistory = rankingHistory;
         }
 
         [HttpGet("/print/download")]
-        public IActionResult DownloadRedirect(string slug, bool includeImages = false, string? source = null, string? category = null)
+        public IActionResult DownloadRedirect(string slug, bool includeImages = false, string? source = null, string? category = null, string? date = null)
         {
-            return ResolvePrintRequest(slug, includeImages, source, category, generatePdf: false);
+            return ResolvePrintRequest(slug, includeImages, source, category, generatePdf: false, date);
         }
 
         [HttpPost("/print/download")]
         [ValidateAntiForgeryToken]
-        public IActionResult Download(string slug, bool includeImages = false, string? source = null, string? category = null)
+        public IActionResult Download(string slug, bool includeImages = false, string? source = null, string? category = null, string? date = null)
         {
-            return ResolvePrintRequest(slug, includeImages, source, category, generatePdf: true);
+            return ResolvePrintRequest(slug, includeImages, source, category, generatePdf: true, date);
         }
 
-        private IActionResult ResolvePrintRequest(string slug, bool includeImages, string? source, string? category, bool generatePdf)
+        private IActionResult ResolvePrintRequest(string slug, bool includeImages, string? source, string? category, bool generatePdf, string? date)
         {
             if (string.IsNullOrWhiteSpace(slug)) return BadRequest();
 
@@ -52,6 +54,15 @@ namespace USASymbol.Controllers
             var resolvedSource = normalizedSource;
             var resolvedCategory = normalizedCategory;
             InferSourceAndCategory(filePath, ref resolvedSource, ref resolvedCategory);
+
+            if (!string.IsNullOrEmpty(date))
+            {
+                if (resolvedSource != "rankings" || !_rankingHistory.GetDates(resolvedCategory, slug).Contains(date))
+                    return NotFound();
+                var folder = Path.Combine(_env.ContentRootPath, "Content", "ranking-history", resolvedCategory, slug);
+                filePath = Path.Combine(folder, date + ".yml");
+                if (!System.IO.File.Exists(filePath)) filePath = Path.Combine(folder, date + ".yaml");
+            }
 
             var yaml = System.IO.File.ReadAllText(filePath);
             var input = new StringReader(yaml);
@@ -68,6 +79,7 @@ namespace USASymbol.Controllers
             }
 
             var headers = new List<string>();
+            if (!string.IsNullOrEmpty(date)) title += $" (as of {date})";
             var columnKeys = new List<string>();
             var rows = new List<List<string>>();
 
@@ -118,6 +130,7 @@ namespace USASymbol.Controllers
                 _ => $"/symbols/{slug}"
             };
             var sourcePath = !string.IsNullOrWhiteSpace(relativePageUrl) ? relativePageUrl! : defaultPath;
+            if (!string.IsNullOrEmpty(date)) sourcePath += "?date=" + date;
             var sourceUrl = $"https://usasymbol.com{sourcePath}";
 
             Response.Headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
@@ -125,10 +138,10 @@ namespace USASymbol.Controllers
             if (!generatePdf)
                 return RedirectPermanent(sourcePath);
 
-            var cacheKey = $"print:pdf:{resolvedSource}:{resolvedCategory}:{slug}:imgs:{includeImages}";
+            var cacheKey = $"print:pdf:{resolvedSource}:{resolvedCategory}:{slug}:{date}:{System.IO.File.GetLastWriteTimeUtc(filePath).Ticks}:imgs:{includeImages}";
             if (_cache.TryGetValue(cacheKey, out byte[]? cached) && cached != null)
             {
-                var cachedName = BuildFileName(slug, resolvedSource, includeImages);
+                var cachedName = BuildFileName(slug + (string.IsNullOrEmpty(date) ? "" : "-" + date), resolvedSource, includeImages);
                 return File(cached, "application/pdf", cachedName);
             }
 
@@ -147,7 +160,7 @@ namespace USASymbol.Controllers
             QuestPDF.Settings.License = LicenseType.Community;
             document.GeneratePdf(stream);
             var bytes = stream.ToArray();
-            var fileName = BuildFileName(slug, resolvedSource, includeImages: false);
+            var fileName = BuildFileName(slug + (string.IsNullOrEmpty(date) ? "" : "-" + date), resolvedSource, includeImages: false);
 
             _cache.Set(cacheKey, bytes, TimeSpan.FromMinutes(30));
 
