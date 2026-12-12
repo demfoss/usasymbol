@@ -1,17 +1,20 @@
 @model USASymbol.Models.ViewModels.ColorDetailViewModel
 @using System.Globalization
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
 @using USASymbol.Extensions
+@using USASymbol.Models.Content
 @using USASymbol.Models.ViewModels
 @inject IImageUrlService Images
 
 @{
+    // State colors page (2026-12 redesign, fp-* shell). Hero right = the palette itself; copy-hex interaction kept on the spec cards.
+    // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky/fixed.
     var stateName = Model.State.Name;
     var stateSlug = Model.State.Slug;
     var colorTitle = SymbolDetailViewModel.FirstNonEmpty(Model.ColorContent?.Title, Model.Symbol?.Name, $"{stateName} State Colors") ?? $"{stateName} State Colors";
-    var overviewHeading = $"State Colors of {stateName}";
     var adoptedYear = Model.ColorContent?.AdoptedYear ?? 0;
-    var colors = Model.Colors;
     var descRaw = Model.ColorContent?.SeoDescription ?? "";
+    ViewData["FpH1"] = colorTitle;
 
     ViewData["Title"] = Model.ColorContent?.SeoTitle ?? $"{colorTitle} - {stateName} State Color";
     ViewData["Description"] = string.IsNullOrWhiteSpace(descRaw)
@@ -21,298 +24,269 @@
     ViewData["OgType"] = "article";
     ViewData["Canonical"] = Model.CanonicalUrl ?? Model.Symbol.ToSymbolUrl(Model.State.Slug);
 
-    // Dynamic gradient for hero background
-    var colorHexCodes = Model.ColorContent?.ColorData?.Select(c => c.Hex).ToList() ?? new List<string>();
-    var gradientStyle = "";
-
-    if (colorHexCodes.Count == 2)
-    {
-        gradientStyle = $"background: linear-gradient(135deg, {colorHexCodes[0]} 50%, {colorHexCodes[1]} 50%);";
-    }
-    else if (colorHexCodes.Count > 2)
-    {
-        var stops = string.Join(", ", colorHexCodes.Select((hex, i) =>
-            $"{hex} {i * 100.0 / colorHexCodes.Count}%, {hex} {(i + 1) * 100.0 / colorHexCodes.Count}%"));
-        gradientStyle = $"background: linear-gradient(135deg, {stops});";
-    }
-    else if (colorHexCodes.Count == 1)
-    {
-        gradientStyle = $"background: {colorHexCodes[0]};";
-    }
+    var colorData = (Model.ColorContent?.ColorData ?? new List<ColorSpecification>())
+        .Where(c => !string.IsNullOrWhiteSpace(c.Hex))
+        .ToList();
 
     var quickFacts = (Model.ColorContent?.QuickFacts ?? new List<QuickFactItem>())
         .Where(x => !string.IsNullOrWhiteSpace(x?.Value))
+        .Take(5)
         .ToList();
     var introText = Model.ColorContent?.IntroText ?? string.Empty;
-    var heroDescriptionSource = !string.IsNullOrWhiteSpace(descRaw) ? descRaw : introText;
-    heroDescriptionSource = System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, @"\[(.*?)\]\((.*?)\)", "$1");
-    var heroDescription = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, "<.*?>", " ")).Trim();
-    var hasPlacementStoryBlocks =
-        !string.IsNullOrWhiteSpace(Model.ColorContent?.ExpertQuoteAfterSectionId) ||
-        !string.IsNullOrWhiteSpace(Model.ColorContent?.TimelineAfterSectionId) ||
-        !string.IsNullOrWhiteSpace(Model.ColorContent?.BigStatAfterSectionId);
-    var heroModel = new SymbolHeroViewModel
-    {
-        PageModel = Model,
-        BackgroundClass = "bg-[linear-gradient(180deg,#1b2230_0%,#1f2735_100%)]",
-        TopRuleClass = "bg-gradient-to-r from-slate-300/0 via-slate-200/80 to-slate-300/0",
-        PrimaryGlowClass = "bg-white/10",
-        SecondaryGlowClass = "bg-slate-200/10",
-        AccentDotClass = "bg-white",
-        MediaBackgroundClass = "bg-slate-100/10",
-        FallbackIconClass = "fa-solid fa-palette",
-        Title = colorTitle,
-        Description = heroDescription,
-        LegalReference = Model.Legislation,
-        ImageUrl = Model.Symbol.ImageUrl,
-        ImageAlt = colorTitle,
-        FigureTitle = $"Official color palette of {stateName}",
-        FigureSubtitle = "State color reference",
-        ImageLinkUrl = Model.Symbol.ImageUrl,
-        PaletteHexes = colorHexCodes,
-        EyebrowItems = new List<string>
-        {
-            stateName,
-            "State Colors",
-            adoptedYear > 0 ? $"Adopted {adoptedYear}" : Model.ColorContent?.OfficialSince ?? string.Empty
-        }
-    };
+    var leadSource = !string.IsNullOrWhiteSpace(descRaw) ? descRaw : introText;
+    leadSource = System.Text.RegularExpressions.Regex.Replace(leadSource, @"\[(.*?)\]\((.*?)\)", "$1");
+    var lead = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(leadSource, "<.*?>", " ")).Trim();
+
+    var eyebrow = new List<string> { stateName, "State Colors" };
+    if (adoptedYear > 0) { eyebrow.Add($"since {adoptedYear}"); }
+    else if (!string.IsNullOrWhiteSpace(Model.ColorContent?.OfficialSince)) { eyebrow.Add(Model.ColorContent!.OfficialSince); }
+
+    var knownFor = Model.ColorContent?.KnownFor;
+    var hasKnownFor = !string.IsNullOrWhiteSpace(knownFor);
+    var heroImage = Model.Symbol.ImageUrl;
+
+    var leading = new List<(string Href, string Label)> { ("#overview", "Overview") };
+    if (colorData.Any()) { leading.Add(("#color-specifications", "Color specifications")); }
+    if (hasKnownFor) { leading.Add(("#color-meaning", "What the colors represent")); }
+    ViewData["FpLeading"] = leading;
+
+    // Story blocks: render after the named section; unnamed ones keep the old order (big stat first, timeline/quote last).
+    var content = Model.ColorContent;
+    var statAfter = content?.BigStatAfterSectionId ?? string.Empty;
+    var timelineAfter = content?.TimelineAfterSectionId ?? string.Empty;
+    var quoteAfter = content?.ExpertQuoteAfterSectionId ?? string.Empty;
+    var hasStat = content?.BigStat != null && !string.IsNullOrWhiteSpace(content.BigStat.Number);
+    var hasTimeline = content?.Timeline?.Any() == true;
+    var hasQuote = content?.ExpertQuote != null && !string.IsNullOrWhiteSpace(content.ExpertQuote.Text);
+    var statDone = false;
+    var timelineDone = false;
+    var quoteDone = false;
+    var assets = (Model.VisualAssets ?? new List<VisualAsset>()).Where(a => a != null && !string.IsNullOrWhiteSpace(a.Src)).ToList();
 }
 
-<nav class="border-b border-slate-200/70 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/60" aria-label="Breadcrumb">
-    <div class="max-w-[1440px] mx-auto px-4 py-3 xl:px-8">
-        @await Html.PartialAsync("_Breadcrumbs", Model)
-    </div>
-</nav>
+@section Styles {
+    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/symbol-text.css" asp-append-version="true" />
+}
 
-<div id="top"></div>
-
-<div class="max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 py-6 lg:py-10">
-    <article class="symbol-editorial w-full">
-
-        <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[200px_minmax(0,1fr)_300px] xl:gap-[2px] 2xl:grid-cols-[216px_minmax(0,760px)_320px] 2xl:justify-center 2xl:gap-12 relative">
-
-            @await Html.PartialAsync("_SymbolHero", heroModel)
-
-            <!-- LEFT SIDEBAR -->
-            <aside class="hidden xl:block relative h-full">
-                <div class="sticky top-24 pb-10">
-                    @await Html.PartialAsync("_TocSidebar", Model)
-                </div>
-            </aside>
-
-            <!-- MAIN CONTENT -->
-            <div class="min-w-0">
-                @if (!string.IsNullOrWhiteSpace(introText))
+<div class="fp-page">
+    <header class="fp-head">
+        <div class="fp-wrap fp-head-grid">
+            <div class="fp-head-copy">
+                <nav class="fp-crumbs" aria-label="Breadcrumb">
+                    <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a><span> / </span><a href="/symbols/colors">Colors</a>
+                </nav>
+                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
+                <h1>@colorTitle</h1>
+                @if (!string.IsNullOrWhiteSpace(lead))
                 {
-                    @await Html.PartialAsync("_Overview", null, new ViewDataDictionary(ViewData) {
-                        { "Heading", overviewHeading },
-                        { "Body", introText.RenderAutoLinks() }
-                    })
+                    <p class="fp-lead">@lead</p>
                 }
 
                 @if (quickFacts.Any())
                 {
-                    <div class="lg:hidden">
-                        @await Html.PartialAsync("_QuickFacts", quickFacts)
-                    </div>
+                    <dl class="fp-facts" aria-label="Key facts">
+                        @foreach (var fact in quickFacts)
+                        {
+                            <div>
+                                <dt>@fact.Label</dt>
+                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
+                            </div>
+                        }
+                    </dl>
                 }
 
-                <!-- COLOR SPECIFICATION CARDS -->
-                @if (Model.ColorContent?.ColorData != null && Model.ColorContent.ColorData.Any())
+                @await Html.PartialAsync("_FpTextMeta", Model)
+            </div>
+
+            <div class="fp-hero-media">
+                @if (colorData.Any())
                 {
-                    <section id="color-specifications" class="mb-10">
-                        <h2 class="text-2xl font-bold text-slate-900 mb-2">
-                            <i class="fa-solid fa-droplet @colors.Text mr-2"></i>
-                            Color Specifications
-                        </h2>
-                        <p class="text-slate-500 text-sm mb-6">Click any value to copy to clipboard</p>
-
-                        <div class="space-y-6">
-                            @foreach (var color in Model.ColorContent.ColorData)
+                    <figure class="fp-hero-figure" aria-label="@($"Official color palette of {stateName}")">
+                        <div class="fpt-palette">
+                            @foreach (var color in colorData)
                             {
-                                <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden hover:shadow-md transition-all duration-200">
-                                    <div class="h-28 relative" style="background-color: @color.Hex;">
-                                        <div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
-                                        <div class="absolute bottom-3 left-4">
-                                            <h3 class="text-2xl font-bold text-white drop-shadow-lg">@color.Name</h3>
-                                        </div>
-                                    </div>
-
-                                    <div class="p-5">
-                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                                            <button class="copy-color-value text-left group" data-value="@color.Hex">
-                                                <div class="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
-                                                    <div class="flex items-center justify-between mb-1">
-                                                        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">HEX</div>
-                                                        <i class="fa-solid fa-copy text-slate-400 group-hover:text-slate-600 transition-colors text-xs"></i>
-                                                    </div>
-                                                    <div class="text-base font-mono font-bold text-slate-900">@color.Hex</div>
-                                                </div>
-                                            </button>
-
-                                            <button class="copy-color-value text-left group" data-value="@color.Rgb">
-                                                <div class="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
-                                                    <div class="flex items-center justify-between mb-1">
-                                                        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">RGB</div>
-                                                        <i class="fa-solid fa-copy text-slate-400 group-hover:text-slate-600 transition-colors text-xs"></i>
-                                                    </div>
-                                                    <div class="text-xs font-mono font-semibold text-slate-900">@color.Rgb</div>
-                                                </div>
-                                            </button>
-
-                                            <button class="copy-color-value text-left group" data-value="@color.Cmyk">
-                                                <div class="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
-                                                    <div class="flex items-center justify-between mb-1">
-                                                        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">CMYK</div>
-                                                        <i class="fa-solid fa-copy text-slate-400 group-hover:text-slate-600 transition-colors text-xs"></i>
-                                                    </div>
-                                                    <div class="text-xs font-mono font-semibold text-slate-900">@color.Cmyk</div>
-                                                </div>
-                                            </button>
-
-                                            <button class="copy-color-value text-left group" data-value="@color.Pantone">
-                                                <div class="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
-                                                    <div class="flex items-center justify-between mb-1">
-                                                        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Pantone</div>
-                                                        <i class="fa-solid fa-copy text-slate-400 group-hover:text-slate-600 transition-colors text-xs"></i>
-                                                    </div>
-                                                    <div class="text-xs font-mono font-semibold text-slate-900">@color.Pantone</div>
-                                                </div>
-                                            </button>
-                                        </div>
-
-                                        @if (!string.IsNullOrEmpty(color.Symbolism))
-                                        {
-                                            <div class="pt-3 border-t border-slate-200">
-                                                <p class="text-sm text-slate-700 leading-relaxed">
-                                                    <i class="fa-solid fa-info-circle text-slate-400 mr-1"></i>
-                                                    @color.Symbolism.RenderAutoLinks()
-                                                </p>
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
+                                <span style="background-color:@color.Hex" title="@color.Name"></span>
                             }
                         </div>
-                    </section>
+                    </figure>
+                    <ul class="fpt-palette-key">
+                        @foreach (var color in colorData)
+                        {
+                            <li><i style="background-color:@color.Hex"></i>@color.Name <code>@color.Hex.ToUpperInvariant()</code></li>
+                        }
+                    </ul>
                 }
-
-                @if (!string.IsNullOrWhiteSpace(Model.ColorContent?.KnownFor))
+                else if (!string.IsNullOrWhiteSpace(heroImage))
                 {
-                    <section id="color-meaning" class="mb-10">
-                        <div class="border-l-4 border-amber-500 bg-amber-50/60 px-5 py-5 sm:px-6">
-                            <h2 class="text-xl font-bold text-slate-900">What @stateName Colors Represent</h2>
-                            <p class="mt-2 leading-relaxed text-slate-700">
-                                @Model.ColorContent.KnownFor.RenderAutoLinks()
-                            </p>
-                        </div>
-                    </section>
+                    <figure class="fp-hero-figure">
+                        <img src="@Images.Hero(heroImage, 1200)" alt="@colorTitle" width="1200" height="800" loading="eager" fetchpriority="high" />
+                    </figure>
                 }
-
-                <!-- BIG STAT -->
-                @if (!hasPlacementStoryBlocks && Model.ColorContent?.BigStat != null && !string.IsNullOrWhiteSpace(Model.ColorContent.BigStat.Number))
+                else
                 {
-                    @await Html.PartialAsync("Components/Story/_BigStat", Model.ColorContent.BigStat)
+                    <div class="fpt-wording">
+                        <p class="fp-eyebrow">Official state colors</p>
+                        <p class="fpt-wording-text">@colorTitle</p>
+                    </div>
                 }
-
-                <!-- CONTENT SECTIONS -->
-                <div class="article-content relative site-content">
-                    @await Html.PartialAsync("_Sections", Model)
-                </div>
-
-                <!-- EXPERT QUOTE -->
-                @if (!hasPlacementStoryBlocks && Model.ColorContent?.Timeline?.Any() == true)
-                {
-                    @await Html.PartialAsync("Components/Story/_Timeline", Model.ColorContent.Timeline)
-                }
-
-                @if (!hasPlacementStoryBlocks && Model.ColorContent?.ExpertQuote != null && !string.IsNullOrWhiteSpace(Model.ColorContent.ExpertQuote.Text))
-                {
-                    @await Html.PartialAsync("Components/Story/_ExpertQuote", Model.ColorContent.ExpertQuote)
-                }
-
-                <div class="content-divider">
-                    @await Html.PartialAsync("_Faq", Model)
-                </div>
-
-                @await Component.InvokeAsync("InlineQuiz", new { mode = "state", stateName = Model.State?.Name })
-
-                <section id="sources" class="content-divider">
-                    @await Html.PartialAsync("_Sources", Model)
-                </section>
-
-                <div class="content-divider">
-                    @await Html.PartialAsync("_AuthorBox", Model.AuthorBox)
-                </div>
-
-                <div class="mt-12 lg:hidden">
-
-                    @await Html.PartialAsync("_RelatedSymbols", Model)
-
-                    @await Html.PartialAsync("_RelatedStatesSidebar", Model)
-
-                </div>
             </div>
-
-            <!-- RIGHT SIDEBAR -->
-            <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-                <div class="sidebar-content space-y-10">
-                    @await Html.PartialAsync("_RelatedSymbols", Model)
-                    @await Html.PartialAsync("_RelatedStatesSidebar", Model)
-                </div>
-            </aside>
-
         </div>
 
-        @if (ViewData["LatestContentRail"] is USASymbol.Models.ViewModels.LatestContentRailViewModel latestContentRail && latestContentRail.Items.Any())
-        {
-            <div class="mt-14">
-                @await Html.PartialAsync("_LatestContentRail", latestContentRail)
+        @await Html.PartialAsync("_FpTextTabs", Model)
+    </header>
+
+    <article class="fp-wrap fp-layout">
+        <div class="article-content">
+            <div id="top"></div>
+
+            @if (!string.IsNullOrWhiteSpace(introText))
+            {
+                <section id="overview" class="fp-brief">
+                    <p class="fp-eyebrow">In brief</p>
+                    <p>@introText.RenderAutoLinks()</p>
+                </section>
+            }
+            else
+            {
+                <div id="overview"></div>
+            }
+
+            @if (colorData.Any())
+            {
+                <section id="color-specifications" class="fp-section">
+                    <h2>@stateName color specifications</h2>
+                    <p class="fp-note">Click any value to copy it.</p>
+                    <div class="fpt-specs">
+                        @foreach (var color in colorData)
+                        {
+                            <div class="fpt-spec">
+                                <div class="fpt-spec-chip" style="background-color:@color.Hex"></div>
+                                <div class="fpt-spec-body">
+                                    <h3>@color.Name</h3>
+                                    <div class="fpt-spec-values">
+                                        @foreach (var spec in new[] { ("HEX", color.Hex), ("RGB", color.Rgb), ("CMYK", color.Cmyk), ("Pantone", color.Pantone) })
+                                        {
+                                            if (string.IsNullOrWhiteSpace(spec.Item2)) { continue; }
+                                            <button type="button" class="fpt-copy js-copy-color-value" data-value="@spec.Item2" aria-label="@($"Copy {color.Name} {spec.Item1} {spec.Item2}")">
+                                                <small><span>@spec.Item1</span><span class="js-copy-state">copy</span></small>
+                                                <code>@spec.Item2</code>
+                                            </button>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(color.Symbolism))
+                                    {
+                                        <p class="fpt-spec-note">@color.Symbolism.RenderAutoLinks()</p>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (hasKnownFor)
+            {
+                <section id="color-meaning" class="fp-section">
+                    <h2>What @stateName colors represent</h2>
+                    <div class="fp-prose"><p>@knownFor.RenderAutoLinks()</p></div>
+                </section>
+            }
+
+            @if (hasStat && string.IsNullOrWhiteSpace(statAfter))
+            {
+                statDone = true;
+                @await Html.PartialAsync("Components/Story/_BigStat", content!.BigStat)
+            }
+
+            @foreach (var item in content?.Sections ?? new List<ColorSection>())
+            {
+                var sectionAssets = assets.Where(a => string.Equals(a.Section, item.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+
+                // Color meaning / appearance cards keep their shared card partials inside the section.
+                Microsoft.AspNetCore.Html.IHtmlContent? extraHtml = null;
+                var isMeaningCards = item.Style == "color-meaning-cards" && item.ColorCards.Any();
+                var isAppearCards = item.Style == "color-appear-cards" && item.AppearCards.Any();
+                if (isMeaningCards || isAppearCards)
+                {
+                    var combined = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
+                    if (!string.IsNullOrWhiteSpace(item.Intro))
+                    {
+                        combined.AppendHtml("<div class=\"fp-prose\"><p>");
+                        combined.AppendHtml(item.Intro.RenderAutoLinks());
+                        combined.AppendHtml("</p></div>");
+                    }
+                    combined.AppendHtml(isMeaningCards
+                        ? await Html.PartialAsync("Components/Cards/_ColorMeaningCards", item.ColorCards)
+                        : await Html.PartialAsync("Components/Cards/_ColorAppearCards", item.AppearCards));
+                    extraHtml = combined;
+                }
+
+                @await Html.PartialAsync("_FpTextSection", (IContentSection)item, new ViewDataDictionary(ViewData) { ["FpAssets"] = sectionAssets, ["FpExtra"] = extraHtml })
+
+                @if (hasStat && !statDone && string.Equals(item.Id, statAfter, StringComparison.OrdinalIgnoreCase))
+                {
+                    statDone = true;
+                    @await Html.PartialAsync("Components/Story/_BigStat", content!.BigStat)
+                }
+                @if (hasTimeline && !timelineDone && string.Equals(item.Id, timelineAfter, StringComparison.OrdinalIgnoreCase))
+                {
+                    timelineDone = true;
+                    @await Html.PartialAsync("Components/Story/_Timeline", content!.Timeline)
+                }
+                @if (hasQuote && !quoteDone && string.Equals(item.Id, quoteAfter, StringComparison.OrdinalIgnoreCase))
+                {
+                    quoteDone = true;
+                    @await Html.PartialAsync("Components/Story/_ExpertQuote", content!.ExpertQuote)
+                }
+            }
+
+            @if (hasStat && !statDone)
+            {
+                @await Html.PartialAsync("Components/Story/_BigStat", content!.BigStat)
+            }
+            @if (hasTimeline && !timelineDone)
+            {
+                @await Html.PartialAsync("Components/Story/_Timeline", content!.Timeline)
+            }
+            @if (hasQuote && !quoteDone)
+            {
+                @await Html.PartialAsync("Components/Story/_ExpertQuote", content!.ExpertQuote)
+            }
+            @foreach (var asset in assets.Where(a => string.IsNullOrWhiteSpace(a.Section) && string.Equals(a.Layout, "full-width", StringComparison.OrdinalIgnoreCase)))
+            {
+                @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", asset)
+            }
+
+            @await Html.PartialAsync("_FpTextTail", Model)
+        </div>
+
+        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
+            <div class="sidebar-content">
+                @await Html.PartialAsync("_FpTextRail", Model)
             </div>
-        }
+        </aside>
     </article>
 </div>
 
-@await Html.PartialAsync("_TocMobileFab", Model)
 @await Html.PartialAsync("_StructuredData", Model)
 @await Html.PartialAsync("_Scripts")
 
 <script>
-    // ===== COPY TO CLIPBOARD =====
-    document.querySelectorAll('.copy-color-value').forEach(button => {
+    document.querySelectorAll('.js-copy-color-value').forEach(button => {
         button.addEventListener('click', async function () {
             const value = this.dataset.value;
+            const state = this.querySelector('.js-copy-state');
+            if (!value) return;
             try {
                 await navigator.clipboard.writeText(value);
-                showToast('Copied!', value);
-                const icon = this.querySelector('i');
-                icon.classList.replace('fa-copy', 'fa-check');
-                icon.classList.add('text-green-600');
-                setTimeout(() => {
-                    icon.classList.replace('fa-check', 'fa-copy');
-                    icon.classList.remove('text-green-600');
-                }, 2000);
+                if (state) {
+                    state.textContent = 'copied';
+                    setTimeout(() => { state.textContent = 'copy'; }, 1400);
+                }
             } catch (err) {
-                console.error('Failed to copy:', err);
+                console.error('Failed to copy color value', err);
             }
         });
     });
-
-    function showToast(title, message) {
-        const toast = document.createElement('div');
-        toast.className = 'fixed bottom-4 right-4 bg-slate-900 text-white px-6 py-4 rounded-lg shadow-lg z-50 animate-slide-up';
-        toast.innerHTML = `<div class="flex items-center gap-3"><i class="fa-solid fa-circle-check text-green-400 text-xl"></i><div><p class="font-bold">${title}</p><p class="text-sm text-slate-300">${message}</p></div></div>`;
-        document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 3000);
-    }
-
 </script>
-
-<style>
-    @@keyframes slide-up {
-        from { transform: translateY(100%); opacity: 0; }
-        to { transform: translateY(0); opacity: 1; }
-    }
-    .animate-slide-up { animation: slide-up 0.3s ease-out; }
-</style>

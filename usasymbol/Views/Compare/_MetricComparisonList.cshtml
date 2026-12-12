@@ -1,14 +1,15 @@
 @model USASymbol.Models.ViewModels.MetricComparisonListViewModel
 @inject IImageUrlService Images
 
+@{ var seenMetrics = new HashSet<string>(); }
 <section class="cmp2-block" id="metric-comparison">
     <div class="cmp2-shell">
         <div class="cmp2-head">
             <h2 class="cmp2-title">Every metric, side by side</h2>
-            <p class="cmp2-sub">Pick a category. Each row opens the full breakdown for that metric — national rank, chart, and sourcing.</p>
+            <p class="cmp2-sub">Each row opens the full breakdown for that metric — national rank, chart, and sourcing.</p>
         </div>
 
-        <div class="cmp2-tabbar-wrap">
+        <div class="cmp2-tabbar-wrap" hidden>
             <div class="cmp2-tabbar" id="mcl-tab-bar">
                 @for (var ti = 0; ti < Model.Tabs.Count; ti++)
                 {
@@ -35,9 +36,12 @@
         {
             var tab = Model.Tabs[ti];
             var isFirst = ti == 0;
+            var tabResults = tab.Results.Where(r => seenMetrics.Add(r.Metric.Slug)).ToList();
+            if (tabResults.Count == 0) { continue; }
             <div id="@tab.Id" class="mcl-tab-panel cmp2-panel @(isFirst ? "" : "is-hidden")">
+                <h3 class="cmp2-group-label"><i class="@tab.Icon" aria-hidden="true"></i> @tab.Label</h3>
                 <div class="cmp2-rows">
-                    @foreach (var result in tab.Results)
+                    @foreach (var result in tabResults)
                     {
                         var winA = result.WinnerSlug == Model.StateA.Slug;
                         var winB = result.WinnerSlug == Model.StateB.Slug;

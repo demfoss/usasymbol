@@ -9,27 +9,27 @@
     if (!songs.Any()) { return; }
 }
 
-<div class="my-6 overflow-x-auto border border-slate-200 clear-both">
-    <table class="min-w-full divide-y divide-slate-200 text-sm">
-        <thead class="bg-slate-50">
+<div class="cv2 cv2-table-wrap">
+    <table class="cv2-table">
+        <thead>
             <tr>
-                <th scope="col" class="px-4 py-2.5 text-left font-semibold text-slate-700">Song</th>
-                <th scope="col" class="px-4 py-2.5 text-left font-semibold text-slate-700">Designation</th>
-                <th scope="col" class="px-4 py-2.5 text-left font-semibold text-slate-700">Writer</th>
-                <th scope="col" class="px-4 py-2.5 text-left font-semibold text-slate-700">Year</th>
+                <th scope="col">Song</th>
+                <th scope="col">Designation</th>
+                <th scope="col">Writer</th>
+                <th scope="col">Year</th>
             </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody>
             @foreach (var song in songs)
             {
                 var writer = string.Join(" / ", new[] { song.Composer, song.Lyricist }
                     .Where(w => !string.IsNullOrWhiteSpace(w)));
 
                 <tr>
-                    <td class="px-4 py-2.5 font-medium text-slate-900">@song.Name</td>
-                    <td class="px-4 py-2.5 text-slate-600">@song.Designation</td>
-                    <td class="px-4 py-2.5 text-slate-600">@(string.IsNullOrWhiteSpace(writer) ? "N/A" : writer)</td>
-                    <td class="px-4 py-2.5 text-slate-600">@song.Year</td>
+                    <td>@song.Name</td>
+                    <td>@song.Designation</td>
+                    <td>@(string.IsNullOrWhiteSpace(writer) ? "N/A" : writer)</td>
+                    <td>@song.Year</td>
                 </tr>
             }
         </tbody>

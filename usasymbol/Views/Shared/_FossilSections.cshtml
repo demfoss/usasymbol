@@ -2,94 +2,57 @@
 @using USASymbol.Models.ViewModels
 @using USASymbol.Extensions
 @model FossilDetailViewModel
+@inject IImageUrlService Images
 
 @{
     var sections = Model.FossilContent?.Sections;
     var visualAssets = Model.FossilContent?.VisualAssets ?? new List<VisualAsset>();
-    var inlineFactsSection = sections?.FirstOrDefault(item =>
-        item.Facts?.Any() == true &&
-        (string.Equals(item.Id, "facts", StringComparison.OrdinalIgnoreCase) ||
-         item.Title.Contains("Facts", StringComparison.OrdinalIgnoreCase)));
-    var hasAboutSection = sections?.Any(item => string.Equals(item.Id, "about", StringComparison.OrdinalIgnoreCase)) == true;
-    var renderedInlineFacts = false;
 }
 
 @if (sections?.Any() == true)
 {
-    var imIdx = -1;
-    var imAt = USASymbol.Models.ViewModels.InlineMoreViewModel.AfterIndexFor(sections.Cast<object>().Count()) + 1;
-    var imAt2 = USASymbol.Models.ViewModels.InlineMoreViewModel.SecondAfterIndexFor(sections.Cast<object>().Count()) + 1;
     foreach (var item in sections)
     {
-        imIdx++;
-        if (imIdx == imAt && imAt > 0 && ViewData["SuppressInlineMore"] as bool? != true && Model is USASymbol.Models.ViewModels.ISymbolDetailViewModel imModel)
-        {
-            @await Html.PartialAsync("_InlineMoreSymbols", imModel)
-        }
-        if (imIdx == imAt2 && imAt2 > 0 && ViewData["SuppressInlineMore"] as bool? != true && Model is USASymbol.Models.ViewModels.ISymbolDetailViewModel imModel2)
-        {
-            @await Html.PartialAsync("_InlineMoreSymbols", imModel2, new ViewDataDictionary(ViewData) { ["InlineMorePart"] = 2 })
-        }
-
-        var isInlineFactsSection = inlineFactsSection != null &&
-            string.Equals(item.Id, inlineFactsSection.Id, StringComparison.OrdinalIgnoreCase);
-
-        if (isInlineFactsSection)
-        {
-            continue;
-        }
-
         var hasSites = item.Sites?.Any() == true;
+        var sectionAssets = visualAssets
+            .Where(v => !string.IsNullOrWhiteSpace(v.Src) && !string.IsNullOrWhiteSpace(v.Section) &&
+                        string.Equals(v.Section, item.Id, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
-        <div id="section-@item.Id" class="scroll-mt-28 py-10 lg:py-12 border-t border-slate-200/70 first:border-t-0 first:pt-0">
-            @await Html.PartialAsync("Components/Content/_SectionHeader", (IContentSection)item)
+        <section id="section-@item.Id" class="fp-section">
+            <h2>@item.Title</h2>
 
-            @{
-                var sectionAssets = visualAssets
-                    .Where(v => !string.IsNullOrEmpty(v.Section) &&
-                                string.Equals(v.Section, item.Id, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-            }
             @foreach (var asset in sectionAssets)
             {
-                @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", asset)
+                <figure class="fp-figure">
+                    <img src="@Images.Card(asset.Src, 640)" alt="@(string.IsNullOrWhiteSpace(asset.Alt) ? item.Title : asset.Alt)" loading="lazy" />
+                    @if (!string.IsNullOrWhiteSpace(asset.Caption))
+                    {
+                        <figcaption>@asset.Caption</figcaption>
+                    }
+                </figure>
             }
 
             @if (item.Paragraphs?.Any() == true)
             {
-                <div class="prose prose-slate prose-base lg:prose-lg max-w-none text-slate-800">
-                    @for (var i = 0; i < item.Paragraphs.Count; i++)
+                <div class="fp-prose">
+                    @foreach (var p in item.Paragraphs)
                     {
-                        <p class="@(i == 0 ? "text-[1.12rem] font-medium leading-8 text-slate-900" : "")">
-                            @item.Paragraphs[i].RenderAutoLinks()
-                        </p>
+                        <p>@p.RenderAutoLinks()</p>
                     }
                 </div>
             }
 
             @if (item.Facts?.Any() == true)
             {
-                @await Html.PartialAsync("Components/Widgets/_FactsCarousel", (IEnumerable<string>)item.Facts)
-            }
-
-            @if (!renderedInlineFacts &&
-                inlineFactsSection?.Facts?.Any() == true &&
-                string.Equals(item.Id, "about", StringComparison.OrdinalIgnoreCase))
-            {
-                renderedInlineFacts = true;
-
-                @await Html.PartialAsync(
-                    "Components/Widgets/_FactsCarousel",
-                    (IEnumerable<string>)inlineFactsSection.Facts,
-                    new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+                <ul class="fp-facts-grid">
+                    @foreach (var fact in item.Facts)
                     {
-                        ["FactsTitle"] = inlineFactsSection.Title,
-                        ["FactsEyebrow"] = "State fossil",
-                        ["FactsAccent"] = "amber"
-                    })
+                        <li>@fact.RenderAutoLinks()</li>
+                    }
+                </ul>
             }
 
-            @* ── Fossil Sites Leaflet Map (location section) ─────────────────── *@
             @if (hasSites)
             {
                 var fossilName = Model.FossilContent?.Name ?? "State Fossil";
@@ -101,14 +64,10 @@
                 var lat = primarySite.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 var lng = primarySite.Lng.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-                <div class="mt-8" data-nosnippet>
-                    <div class="overflow-hidden border border-amber-200/60 bg-white/55">
-                        <div id="@mapId" class="w-full" style="height:340px;" aria-label="@fossilName fossil sites map"></div>
-                        <div id="@($"{mapId}-fallback")" class="hidden px-5 py-4 text-sm text-slate-600 border-t border-slate-100">
-                            The interactive map is temporarily unavailable.
-                        </div>
-                    </div>
-                </div>
+                <figure class="fp-figure fp-map" data-nosnippet>
+                    <div id="@mapId" class="w-full" style="height:340px;" aria-label="@fossilName fossil sites map"></div>
+                    <div id="@($"{mapId}-fallback")" class="hidden fp-note">The interactive map is temporarily unavailable.</div>
+                </figure>
 
                 <link rel="stylesheet" href="~/vendor/leaflet/leaflet.css" />
                 <script src="~/vendor/leaflet/leaflet.js"></script>
@@ -160,9 +119,7 @@
                 }());
                 </script>
             }
-
-            <div class="clear-both"></div>
-        </div>
+        </section>
 
         @if (Model.FossilContent?.ExpertQuote != null && !string.IsNullOrWhiteSpace(Model.FossilContent.ExpertQuoteAfterSectionId) && string.Equals(item.Id, Model.FossilContent.ExpertQuoteAfterSectionId, StringComparison.OrdinalIgnoreCase))
         {
@@ -170,20 +127,16 @@
         }
     }
 
-    @if (!renderedInlineFacts && inlineFactsSection?.Facts?.Any() == true && !hasAboutSection)
+    var orphanAssets = visualAssets
+        .Where(v => !string.IsNullOrWhiteSpace(v.Src) && string.IsNullOrWhiteSpace(v.Section))
+        .ToList();
+
+    @foreach (var asset in orphanAssets)
     {
-        @await Html.PartialAsync(
-            "Components/Widgets/_FactsCarousel",
-            (IEnumerable<string>)inlineFactsSection.Facts,
-            new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
-            {
-                ["FactsTitle"] = inlineFactsSection.Title,
-                ["FactsEyebrow"] = "State fossil",
-                ["FactsAccent"] = "amber"
-            })
+        @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", asset)
     }
 }
 else
 {
-    <div class="text-sm text-slate-500">@Model.EmptySectionsMessage</div>
+    <p class="fp-note">@Model.EmptySectionsMessage</p>
 }

@@ -118,6 +118,7 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/quiz-hub.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/quiz-v2.css" asp-append-version="true">
 }
 
 <nav class="pdh-breadcrumb-shell" aria-label="Breadcrumb">
@@ -133,6 +134,7 @@
 <div class="qh">
 <header class="qh-hero">
     <div class="qh-hero-inner">
+        <p class="qh-kicker">Quizzes</p>
         <h1 class="qh-title">50 States Quizzes</h1>
         <p class="qh-lead">Quick rounds on capitals, birds, flags, mottos and the symbols of every state. Every answer comes with a short explanation and a link to learn more.</p>
 
@@ -160,21 +162,12 @@
     <section class="qh-section" id="all-quizzes">
         <h2 class="qh-h2">Choose a topic</h2>
         <p class="qh-sub">Tap a topic to filter. Tap it again to see everything.</p>
-        <div class="qh-tiles" id="qhTiles">
+        <div class="qh-tiles" id="qhTiles" role="group" aria-label="Filter by topic">
             @foreach (var d in tileDefs)
             {
-                var tileQuiz = topicQuizzes.FirstOrDefault(q => GroupOf(q.Slug) == d.Key);
-                var tileImg = tileQuiz?.Questions?.Select(x => (x.ImageUrl ?? "").Trim()).FirstOrDefault(u => u.Length > 0);
                 <button type="button" class="qh-tile" data-group="@d.Key" aria-pressed="false">
-                    @if (!string.IsNullOrEmpty(tileImg))
-                    {
-                        <img class="qh-tile-img" src="@Images.Thumb(tileImg)" alt="" loading="lazy" decoding="async">
-                    }
-                    else
-                    {
-                        <i class="@d.Icon" aria-hidden="true"></i>
-                    }
-                    <div><b>@d.Label</b><span>@d.Count @(d.Count == 1 ? "quiz" : "quizzes")</span></div>
+                    <i class="@d.Icon" aria-hidden="true"></i>
+                    <b>@d.Label</b><span>@d.Count</span>
                 </button>
             }
         </div>
@@ -194,29 +187,11 @@
             {
                 var group = GroupOf(quiz.Slug);
                 var def = TileDefs.FirstOrDefault(x => x.Key == group);
-                var covers = (quiz.Questions ?? new List<usasymbol.Models.QuizQuestion>())
-                    .Select(q => (q.ImageUrl ?? "").Trim())
-                    .Where(u => !string.IsNullOrWhiteSpace(u))
-                    .Distinct()
-                    .Take(4)
-                    .ToList();
                 var dots = DifficultyDots(quiz.Difficulty);
 
                 <a href="/quizzes/@quiz.Slug" class="qh-card" data-group="@group" data-slug="@quiz.Slug" data-title="@(quiz.Seo?.Title ?? quiz.Title)" data-pop="@(pop.TryGetValue(quiz.Slug, out var pc) ? pc : 0)" data-diff="@(DifficultyLevel(quiz.Difficulty))" data-n="@(quiz.Questions?.Count ?? 0)">
-                    <div class="qh-cover" aria-hidden="true">
-                        @if (covers.Any())
-                        {
-                            foreach (var img in covers)
-                            {
-                                <img src="@Images.Thumb(img)" alt="" loading="lazy" decoding="async">
-                            }
-                        }
-                        else
-                        {
-                            <div class="qh-cover-icon"><i class="@(def?.Icon ?? "fa-solid fa-circle-question")"></i></div>
-                        }
-                    </div>
                     <div class="qh-card-body">
+                        <span class="qh-cat"><i class="@(def?.Icon ?? "fa-solid fa-circle-question")" aria-hidden="true"></i> @(def?.Label ?? "Quiz")</span>
                         <h3>@(quiz.Seo?.Title ?? quiz.Title)</h3>
                         <p>@quiz.Description</p>
                         <div class="qh-meta">

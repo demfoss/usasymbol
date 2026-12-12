@@ -203,7 +203,6 @@
             <aside class="hidden xl:block relative h-full" aria-label="Table of contents">
                 <div class="pb-10 h-full">
                     @await Html.PartialAsync("_TocSidebar", Model)
-                    @await Html.PartialAsync("_RelatedCollectionsSidebar", Model)
                 </div>
             </aside>
 
@@ -252,8 +251,7 @@
                         </div>
 
                         <div class="ranking-data-shell">
-                            @await Html.PartialAsync("Components/Tables/_Controls", tableVM)
-                            @await Html.PartialAsync("Components/Tables/_Cards", tableVM)
+                            @await Html.PartialAsync("Components/Tables/_Controls", tableVM, new ViewDataDictionary(ViewData) { ["HideViewToggle"] = true })
                             @await Html.PartialAsync("Components/Tables/_Table", tableVM)
                         </div>
 
@@ -316,7 +314,8 @@
             </div>
 
             <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
-                <div class="sidebar-content">
+                <div class="sidebar-content space-y-6">
+                    @await Html.PartialAsync("_RelatedCollectionsSidebar", Model)
                     @await Html.PartialAsync("_GuidesAndRankingsSidebar")
                 </div>
             </aside>

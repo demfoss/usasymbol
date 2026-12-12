@@ -1,0 +1,224 @@
+/* Shared table / cards / controls (Views/Shared/Components/Tables) - new design language.
+   Loaded after site.css rules it overrides; nothing here is sticky (header stays in flow). */
+:root {
+    --tv2-ink: #0f1f3d;
+    --tv2-muted: #5b6880;
+    --tv2-line: #dfe5ee;
+    --tv2-soft: #f3f6fa;
+    --tv2-gold: #8a6420;
+    --tv2-gold-light: #d8a645;
+}
+
+/* ---------- Controls: search + chips in one row ---------- */
+.ranking-controls {
+    border-bottom: 1px solid var(--tv2-line);
+    background: #fff;
+}
+.ranking-controls .ranking-controls__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.75rem;
+    padding: 0.75rem 1rem;
+}
+.ranking-controls .ranking-controls__primary,
+.ranking-controls .ranking-controls__actions { display: contents; }
+
+.ranking-controls .ranking-search {
+    flex: 1 1 14rem;
+    max-width: 22rem;
+    min-height: 40px;
+    padding-block: 0.4rem;
+    border: 1px solid var(--tv2-line);
+    border-radius: 12px;
+    background: #fff;
+}
+.ranking-controls .ranking-search:focus-within {
+    border-color: var(--tv2-gold);
+    box-shadow: 0 0 0 3px rgba(216, 166, 69, 0.2);
+}
+.ranking-controls .ranking-search input { color: var(--tv2-ink); font-size: 0.92rem; }
+.ranking-controls .ranking-search > i { color: var(--tv2-muted); }
+
+.ranking-controls .ranking-filter-chips {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+    margin: 0;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-inline: contain;
+}
+.ranking-controls .ranking-filter-chips::-webkit-scrollbar { display: none; }
+.ranking-controls .ranking-filter-chips__label,
+.ranking-controls .filterChip { flex: 0 0 auto; white-space: nowrap; }
+.ranking-controls .ranking-filter-chips__label { color: var(--tv2-muted); }
+.ranking-controls .filterChip {
+    min-height: 40px;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--tv2-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--tv2-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+}
+.ranking-controls .filterChip:hover { background: var(--tv2-soft); color: var(--tv2-ink); }
+.ranking-controls .filterChip.is-active {
+    border-color: var(--tv2-ink);
+    background: var(--tv2-ink);
+    color: #fff;
+}
+
+.ranking-controls .ranking-sort-select select {
+    min-height: 40px;
+    border-color: var(--tv2-line);
+    border-radius: 12px;
+    color: var(--tv2-ink);
+}
+.ranking-controls .ranking-metric-toggle,
+.ranking-controls .ranking-view-toggle {
+    border-color: var(--tv2-line);
+    border-radius: 999px;
+    background: #fff;
+}
+.ranking-controls .ranking-sort-select,
+.ranking-controls .ranking-metric-toggle { margin-left: 0; }
+.ranking-controls .metricBtn,
+.ranking-controls .viewBtn {
+    min-height: 40px;
+    min-width: 40px;
+    color: var(--tv2-muted);
+}
+.ranking-controls .metricBtn:hover,
+.ranking-controls .viewBtn:hover { background: var(--tv2-soft); color: var(--tv2-ink); }
+.ranking-controls .metricBtn.is-active,
+.ranking-controls .viewBtn.is-active { background: var(--tv2-ink); color: #fff; }
+.ranking-controls .ranking-view-toggle { margin-left: auto; }
+.ranking-controls #flagListingFilters { flex: 1 1 100%; }
+.ranking-controls #clearFlagFilters,
+.ranking-controls #flagListingFilters select { min-height: 40px; border-radius: 12px; }
+
+@media (max-width: 767px) {
+    .ranking-controls .ranking-controls__inner { padding: 0.65rem 0.75rem; }
+    .ranking-controls .ranking-search { flex: 1 1 100%; max-width: none; }
+    .ranking-controls .ranking-filter-chips { flex: 1 1 100%; }
+}
+
+/* ---------- Table ---------- */
+.tables-v2 .ranking-table-frame {
+    border: 1px solid var(--tv2-line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+}
+/* Horizontal scroll wrapper at every width (the old desktop clip existed only for the sticky header) */
+.tables-v2 .ranking-table-scroll,
+.ranking-table-scroll {
+    overflow-x: auto;
+    border-radius: 0;
+}
+.tables-v2 .ranking-table-scroll--spaced { margin-bottom: 0; }
+.tables-v2 .ranking-table-frame + .ranking-table-frame,
+.tables-v2 .ranking-table-frame + h3,
+.tables-v2 h3 + .ranking-table-frame { margin-top: 0; }
+.tables-v2 .ranking-table-frame { margin-bottom: 1.5rem; }
+.tables-v2 .ranking-table-frame:last-of-type { margin-bottom: 0; }
+
+.rankingTable {
+    color: var(--tv2-ink);
+    font-family: var(--font-sans, "Public Sans", system-ui, sans-serif);
+}
+/* No sticky header (ad layout contract). Frozen first columns on phones are kept. */
+.rankingTable thead th,
+.ranking-table-scroll--overflow .rankingTable thead th {
+    position: static;
+    top: auto;
+    box-shadow: none;
+}
+.rankingTable th.rankingTh {
+    padding: 0.8rem 0.9rem;
+    border-bottom: 1px solid var(--tv2-line);
+    background: var(--tv2-soft);
+    color: var(--tv2-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.rankingTable th.rankingTh--sortable:hover { background: #e9eef5; color: var(--tv2-ink); }
+.rankingTable th.rankingTh[aria-sort="ascending"],
+.rankingTable th.rankingTh[aria-sort="descending"] { color: var(--tv2-ink); }
+.rankingTable .ranking-sort-icon { color: #a9b4c6; }
+.rankingTable .ranking-sort-icon.is-active { color: var(--tv2-gold); }
+.rankingTable th.rankingTh--sortable:focus-visible { outline: 2px solid var(--tv2-gold-light); }
+
+.rankingTable .tableRow { --ranking-row-bg: #fff; }
+.rankingTable .tableRow:hover,
+.rankingTable .tableRow:focus-within { --ranking-row-bg: var(--tv2-soft); }
+.rankingTable .ranking-cell {
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--tv2-line);
+    color: var(--tv2-ink);
+}
+.rankingTbody .tableRow:last-child .ranking-cell { border-bottom: 0; }
+.rankingTable td[data-coltype="number"],
+.rankingTable td[data-coltype="rank"],
+.rankingTable .ranking-number,
+.rankingTable .ranking-rank,
+.rankingTable .ranking-date { font-variant-numeric: tabular-nums; }
+.rankingTable td[data-coltype="number"],
+.rankingTable th[data-coltype="number"] { text-align: right; }
+.rankingTable .ranking-rank { color: var(--tv2-muted); }
+.rankingTable .ranking-scientific { color: var(--tv2-muted); font-style: italic; }
+.rankingTable .ranking-primary-value { font-family: var(--font-serif, Georgia, serif); font-weight: 600; }
+.rankingTable td[data-coltype="image"] img { border-radius: 8px; }
+.rankingTable td[data-coltype="image"]:empty { padding: 0; }
+.tableRow--clickable:hover .ranking-state > span:last-child { color: var(--tv2-gold); text-decoration-color: var(--tv2-gold-light); }
+.rankingTable tfoot .ranking-cell { background: var(--tv2-soft); font-weight: 600; }
+.rankingTable .ranking-national-row td {
+    padding: 0.5rem 0.9rem;
+    background: #fbf5e6;
+    border-bottom: 1px solid var(--tv2-line);
+    color: var(--tv2-gold);
+    font-size: 0.78rem;
+}
+.rankingTable .noteTrigger { border-color: var(--tv2-line); background: #fff; color: var(--tv2-muted); }
+.ranking-national-note { color: var(--tv2-muted); }
+.ranking-national-note strong { color: var(--tv2-ink); }
+
+/* ---------- Cards ---------- */
+#cardsView .tables-v2__cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    align-items: stretch;
+}
+#cardsView .tables-v2__cards > h3 { grid-column: 1 / -1; font-family: var(--font-serif, Georgia, serif); }
+#cardsView .rankingCard {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border: 1px solid var(--tv2-line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: none;
+    transform: none;
+}
+#cardsView .rankingCard:hover { border-color: #c4cddb; box-shadow: none; }
+#cardsView .rankingCard .tables-v2__card-link { display: block; flex: 1 1 auto; color: var(--tv2-ink); }
+#cardsView .rankingCard details { margin-top: auto; }
+
+/* ---------- Empty state ---------- */
+.tables-v2__empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: 1rem;
+    border-radius: 12px;
+    background: var(--tv2-soft);
+    color: var(--tv2-muted);
+    font-size: 1.4rem;
+}

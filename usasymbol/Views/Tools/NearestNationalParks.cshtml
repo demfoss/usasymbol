@@ -17,7 +17,7 @@
                 <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <span aria-current="page">Nearest National Park Finder</span>
             </nav>
-            <p class="tl-eyebrow"><span></span> Free tool</p>
+            <p class="tl-eyebrow"><span></span> Tools</p>
             <h1>Nearest National Park <em>Finder</em></h1>
             <p class="tl-lede">
                 Enter your ZIP code to find the closest U.S. national parks, ranked by
@@ -29,6 +29,7 @@
     <article class="tl-shell page-shell-2col">
     <section class="article-content min-w-0">
         <div class="zg-panel" id="park-finder" data-find-url="/tools/nearest-national-parks/find">
+        @await Html.PartialAsync("_ToolPart", "parks:head")
             <form class="tl-lookup-form" id="np-form">
                 <div class="zg-field">
                     <label for="np-zip">Your ZIP code</label>
@@ -40,9 +41,12 @@
                     </button>
                 </div>
             </form>
+            @await Html.PartialAsync("_ToolPart", "parks:try")
             <p class="zg-status" id="np-status" role="status" aria-live="polite"></p>
+            @await Html.PartialAsync("_ToolPart", "parks:hint")
             <div id="np-result"></div>
         </div>
+        @await Html.PartialAsync("_ToolPart", "parks:extras")
     </section>
 
     <aside class="article-sidebar hidden lg:block" aria-label="Explore more">

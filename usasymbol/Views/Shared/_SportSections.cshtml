@@ -2,31 +2,24 @@
 @using USASymbol.Models.ViewModels
 @using USASymbol.Extensions
 @model SportDetailViewModel
+@inject IImageUrlService Images
 
 @{
+    var h1Text = ViewData["SymbolH1"] as string ?? "";
     var sections = Model.SportContent?.Sections;
     var visualAssets = Model.SportContent?.VisualAssets ?? new List<VisualAsset>();
 }
 
 @if (sections?.Any() == true)
 {
-    var imIdx = -1;
-    var imAt = USASymbol.Models.ViewModels.InlineMoreViewModel.AfterIndexFor(sections.Cast<object>().Count()) + 1;
-    var imAt2 = USASymbol.Models.ViewModels.InlineMoreViewModel.SecondAfterIndexFor(sections.Cast<object>().Count()) + 1;
     foreach (var item in sections)
     {
-        imIdx++;
-        if (imIdx == imAt && imAt > 0 && ViewData["SuppressInlineMore"] as bool? != true && Model is USASymbol.Models.ViewModels.ISymbolDetailViewModel imModel)
-        {
-            @await Html.PartialAsync("_InlineMoreSymbols", imModel)
-        }
-        if (imIdx == imAt2 && imAt2 > 0 && ViewData["SuppressInlineMore"] as bool? != true && Model is USASymbol.Models.ViewModels.ISymbolDetailViewModel imModel2)
-        {
-            @await Html.PartialAsync("_InlineMoreSymbols", imModel2, new ViewDataDictionary(ViewData) { ["InlineMorePart"] = 2 })
-        }
 
-        <div id="section-@item.Id" class="scroll-mt-28 py-10 lg:py-12 border-t border-slate-200/70 first:border-t-0 first:pt-0">
-            @await Html.PartialAsync("Components/Content/_SectionHeader", (IContentSection)item)
+        <section id="section-@item.Id" class="fp-section">
+            @if (!string.Equals(item.Title, h1Text, StringComparison.OrdinalIgnoreCase))
+            {
+                <h2>@item.Title</h2>
+            }
 
             @{
                 var sectionAssets = visualAssets
@@ -36,28 +29,36 @@
             }
             @foreach (var asset in sectionAssets)
             {
-                @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", asset)
+                <figure class="fp-figure">
+                    <img src="@Images.Card(asset.Src, 640)" alt="@(string.IsNullOrWhiteSpace(asset.Alt) ? item.Title : asset.Alt)" loading="lazy" />
+                    @if (!string.IsNullOrWhiteSpace(asset.Caption))
+                    {
+                        <figcaption>@asset.Caption</figcaption>
+                    }
+                </figure>
             }
 
             @if (item.Paragraphs?.Any() == true)
             {
-                <div class="prose prose-slate prose-base lg:prose-lg max-w-none text-slate-800">
-                    @for (var i = 0; i < item.Paragraphs.Count; i++)
+                <div class="fp-prose">
+                    @foreach (var p in item.Paragraphs)
                     {
-                        <p class="@(i == 0 ? "text-[1.12rem] font-medium leading-8 text-slate-900" : "")">
-                            @item.Paragraphs[i].RenderAutoLinks()
-                        </p>
+                        <p>@p.RenderAutoLinks()</p>
                     }
                 </div>
             }
 
             @if (item.Facts?.Any() == true)
             {
-                @await Html.PartialAsync("Components/Widgets/_FactsCarousel", (IEnumerable<string>)item.Facts)
+                <ul class="fp-facts-grid">
+                    @foreach (var fact in item.Facts)
+                    {
+                        <li>@fact.RenderAutoLinks()</li>
+                    }
+                </ul>
             }
 
-            <div class="clear-both"></div>
-        </div>
+            </section>
 
         @if (Model.SportContent?.ExpertQuote != null && !string.IsNullOrWhiteSpace(Model.SportContent.ExpertQuoteAfterSectionId) && string.Equals(item.Id, Model.SportContent.ExpertQuoteAfterSectionId, StringComparison.OrdinalIgnoreCase))
         {

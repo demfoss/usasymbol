@@ -17,7 +17,7 @@
                 <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <span aria-current="page">Distance Calculator</span>
             </nav>
-            <p class="tl-eyebrow"><span></span> Free tool</p>
+            <p class="tl-eyebrow"><span></span> Tools</p>
             <h1>ZIP Code Distance <em>Calculator</em></h1>
             <p class="tl-lede">
                 Enter two U.S. ZIP codes to calculate the straight-line ("as the crow flies")
@@ -29,6 +29,7 @@
     <article class="tl-shell page-shell-2col">
     <section class="article-content min-w-0">
         <div class="zg-panel" id="distance-calc" data-calculate-url="/tools/distance-calculator/calculate">
+        @await Html.PartialAsync("_ToolPart", "distance:head")
             <form id="dc-form">
                 <div class="tl-distance-grid">
                     <div class="zg-field">
@@ -49,9 +50,12 @@
                     </button>
                 </div>
             </form>
+            @await Html.PartialAsync("_ToolPart", "distance:try")
             <p class="zg-status" id="dc-status" role="status" aria-live="polite"></p>
+            @await Html.PartialAsync("_ToolPart", "distance:hint")
             <div id="dc-result"></div>
         </div>
+        @await Html.PartialAsync("_ToolPart", "distance:extras")
     </section>
 
     <aside class="article-sidebar hidden lg:block" aria-label="Explore more">

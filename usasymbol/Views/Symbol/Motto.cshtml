@@ -4,14 +4,24 @@
 @using USASymbol.Extensions
 
 @inject IImageUrlService Images
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebEnv
 
 @{
+    // Motto page (2026-12 redesign, fp-* shell from flag-page.css). Hero right side is a wording card, never a photo.
+    // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky.
+    var us = CultureInfo.GetCultureInfo("en-US");
     var mottoText = SymbolDetailViewModel.FirstNonEmpty(Model.MottoContent?.Title, Model.Symbol?.Name) ?? "State Motto";
-    var language = Model.MottoContent?.Language ?? "Latin";
+    var language = Model.MottoContent?.Language ?? "";
     var translation = Model.MottoContent?.EnglishTranslation ?? "";
     var stateName = Model.State?.Name ?? "";
+    var stateSlug = Model.State?.Slug ?? "";
     var adoptedYear = Model.MottoContent?.AdoptedYear ?? Model.Symbol?.AdoptedYear ?? 0;
-    var audioPath = $"/sounds/mottos/{Model.State?.Slug}.mp3";
+
+    // Audio is offered only when the file really exists (spec B7).
+    var audioPath = $"/sounds/mottos/{stateSlug}.mp3";
+    var hasAudio = !string.IsNullOrWhiteSpace(stateSlug)
+        && !string.IsNullOrWhiteSpace(WebEnv.WebRootPath)
+        && System.IO.File.Exists(System.IO.Path.Combine(WebEnv.WebRootPath, "sounds", "mottos", stateSlug + ".mp3"));
 
     var designationRaw = (Model.Symbol?.Designation ?? "State Motto").Trim();
     var designation = string.IsNullOrWhiteSpace(designationRaw)
@@ -20,26 +30,16 @@
 
     var pageHeading = Model.IsNationalSymbol ? mottoText : $"{stateName} {designation}: {mottoText}";
     var heroHeading = Model.IsNationalSymbol ? mottoText : $"{stateName} {designation}";
+    ViewData["FpH1"] = heroHeading;
     var descRaw = Model.MottoContent?.SeoDescription ?? "";
-    var hasIntroText = !string.IsNullOrWhiteSpace(Model.MottoContent?.IntroText);
-    var quickAnswerQuestion = $"What is {stateName}'s state motto?";
-    var quickAnswerTranslation = !string.IsNullOrWhiteSpace(translation)
-        ? $" It means \"{translation}\" in English."
-        : string.Empty;
-    var quickAnswerAdoption = adoptedYear > 0
-        ? $" {stateName} adopted it in {adoptedYear}."
-        : string.Empty;
-    var quickAnswerLocation = !string.IsNullOrWhiteSpace(Model.Legislation)
-        ? $" It is recognized in {Model.Legislation}."
-        : $" It appears in {stateName}'s official state symbolism.";
-    var quickAnswerText = $"{stateName}'s state motto is \"{mottoText}\".{quickAnswerTranslation}{quickAnswerAdoption}{quickAnswerLocation}";
+    var introText = Model.MottoContent?.IntroText ?? string.Empty;
     var heroDescriptionSource = !string.IsNullOrWhiteSpace(descRaw)
         ? descRaw
         : (!string.IsNullOrWhiteSpace(translation)
             ? $"Usually translated as \"{translation}\", the phrase appears on the official seal of {stateName}."
             : $"The official motto of {stateName} appears on the state seal and coat of arms.");
     heroDescriptionSource = System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, @"\[(.*?)\]\((.*?)\)", "$1");
-    var heroSummary = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, "<.*?>", " ")).Trim();
+    var lead = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, "<.*?>", " ")).Trim();
 
     ViewData["Title"] = string.IsNullOrWhiteSpace(Model.MottoContent?.SeoTitle)
         ? pageHeading
@@ -47,13 +47,27 @@
     ViewData["Description"] = string.IsNullOrWhiteSpace(descRaw)
         ? $"Learn about {stateName}'s official {designation.ToLowerInvariant()} \"{mottoText}\", including translation, history, and symbolism."
         : System.Net.WebUtility.HtmlDecode(descRaw);
-    ViewData["OgImage"] = Images.Full(Model.Symbol?.ImageUrl ?? $"/images/seals/{Model.State?.Slug}-seal.webp");
+    ViewData["OgImage"] = Images.Full(Model.Symbol?.ImageUrl ?? $"/images/seals/{stateSlug}-seal.webp");
     ViewData["OgType"] = "article";
-    ViewData["Canonical"] = Model.CanonicalUrl ?? Model.Symbol?.ToSymbolUrl(Model.State?.Slug ?? string.Empty);
+    ViewData["Canonical"] = Model.CanonicalUrl ?? Model.Symbol?.ToSymbolUrl(stateSlug);
+    ViewData["FpQuizUrl"] = "/quizzes/state-mottos-quiz";
+    ViewData["FpQuizLabel"] = "State Mottos Quiz";
 
     var quickFacts = (Model.QuickFacts ?? Array.Empty<QuickFactItem>())
         .Where(x => !string.IsNullOrWhiteSpace(x?.Value))
         .ToList();
+    if (!string.IsNullOrWhiteSpace(Model.Legislation) &&
+        !quickFacts.Any(f => (f.Label ?? "").Contains("law", StringComparison.OrdinalIgnoreCase) ||
+                             (f.Label ?? "").Contains("statute", StringComparison.OrdinalIgnoreCase)))
+    {
+        quickFacts.Add(new QuickFactItem { Label = "Statute", Value = Model.Legislation! });
+    }
+    quickFacts = quickFacts.Take(5).ToList();
+
+    var eyebrow = new List<string>();
+    eyebrow.Add(Model.IsNationalSymbol ? "National motto" : (string.IsNullOrWhiteSpace(stateName) ? designation : stateName));
+    if (!Model.IsNationalSymbol) { eyebrow.Add(designation); }
+    if (adoptedYear > 0) { eyebrow.Add($"since {adoptedYear}"); }
 
     var meaningText = Model.Meaning ?? "";
     var hasMeaningSection = Model.MottoContent?.Sections?.Any(s =>
@@ -63,199 +77,173 @@
         (!string.IsNullOrWhiteSpace(meaningText) || !string.IsNullOrWhiteSpace(translation));
     var hasStandaloneMeaning = !string.IsNullOrWhiteSpace(meaningText)
         && !string.Equals(meaningText.Trim(), translation.Trim(), StringComparison.OrdinalIgnoreCase);
-    var heroModel = new SymbolHeroViewModel
-    {
-        PageModel = Model,
-        Variant = SymbolHeroVariant.Quote,
-        BackgroundClass = "bg-[linear-gradient(180deg,#1f2937_0%,#111827_100%)]",
-        TopRuleClass = "bg-gradient-to-r from-amber-300/0 via-amber-200/70 to-amber-300/0",
-        PrimaryGlowClass = "bg-amber-300/12",
-        SecondaryGlowClass = "bg-white/8",
-        AccentDotClass = "bg-amber-300",
-        MediaBackgroundClass = "bg-[linear-gradient(180deg,rgba(15,23,42,0.96),rgba(30,41,59,0.96))]",
-        FallbackIconClass = "fa-solid fa-landmark",
-        Title = heroHeading,
-        Description = heroSummary,
-        LegalReference = Model.Legislation,
-        HeroLabel = "Official state motto",
-        EyebrowItems = new List<string> { stateName, language, adoptedYear > 0 ? $"Adopted {adoptedYear}" : string.Empty },
-        FeaturedLabel = "Official wording",
-        FeaturedText = mottoText,
-        FeaturedNoteLabel = !string.IsNullOrWhiteSpace(translation) ? "Translation" : null,
-        FeaturedNoteText = translation,
-        FeaturedBadges = new List<string> { language },
-        ActionButtonId = "playHeroAudioBtn",
-        ActionButtonLabel = "Listen",
-        ActionButtonIconClass = "fas fa-play text-xs",
-        ActionAudioSrc = audioPath
-    };
+
+    // "At a glance": only rows that the hero facts do not already show.
+    bool InFacts(string? v) => !string.IsNullOrWhiteSpace(v) &&
+        quickFacts.Any(f => (f.Value ?? "").IndexOf(v.Trim(), StringComparison.OrdinalIgnoreCase) >= 0);
+    var glance = new List<(string Label, string Value)>();
+    if (!string.IsNullOrWhiteSpace(mottoText) && !InFacts(mottoText)) { glance.Add(("Official wording", mottoText)); }
+    if (!string.IsNullOrWhiteSpace(language) && !InFacts(language)) { glance.Add(("Language", language)); }
+    if (!string.IsNullOrWhiteSpace(translation) && !InFacts(translation)) { glance.Add(("English translation", translation)); }
+    if (adoptedYear > 0 && !InFacts(adoptedYear.ToString())) { glance.Add(("Adopted", adoptedYear.ToString())); }
+    if (!string.IsNullOrWhiteSpace(Model.Legislation) && !InFacts(Model.Legislation)) { glance.Add(("Legal reference", Model.Legislation!)); }
+    var showGlance = glance.Count > 0;
+    var glanceName = Model.IsNationalSymbol ? "The motto" : $"{stateName} motto";
+
+    var leading = new List<(string Href, string Label)> { ("#overview", "Overview") };
+    if (showGlance) { leading.Add(("#glance", "At a glance")); }
+    ViewData["FpLeading"] = leading;
+    if (hasMeaning) { ViewData["FpTrailing"] = new List<(string Href, string Label)> { ("#translation-and-meaning", "Meaning") }; }
 }
 
-<nav class="bg-white/90 shadow-[0_14px_34px_-30px_rgba(15,23,42,0.24)] backdrop-blur supports-[backdrop-filter]:bg-white/60" aria-label="Breadcrumb">
-    <div class="max-w-[1440px] mx-auto px-4 py-3 xl:px-8">
-        @await Html.PartialAsync("_Breadcrumbs", Model)
-    </div>
-</nav>
+@section Styles {
+    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/symbol-text.css" asp-append-version="true" />
+}
 
-<div id="top"></div>
-
-<div class="max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 py-6 lg:py-10">
-    <article class="symbol-editorial w-full">
-        <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[200px_minmax(0,1fr)_300px] xl:gap-[2px] 2xl:grid-cols-[216px_minmax(0,760px)_320px] 2xl:justify-center 2xl:gap-12 relative">
-
-            @await Html.PartialAsync("_SymbolHero", heroModel)
-
-            <aside class="hidden xl:block relative h-full">
-                <div class="sticky top-24 pb-10">
-                    @await Html.PartialAsync("_TocSidebar", Model)
-                </div>
-            </aside>
-
-            <div class="min-w-0">
-                <div class="article-content content-flow site-content">
-                    @if (quickFacts.Any())
+<div class="fp-page">
+    <header class="fp-head">
+        <div class="fp-wrap fp-head-grid">
+            <div class="fp-head-copy">
+                <nav class="fp-crumbs" aria-label="Breadcrumb">
+                    @if (Model.IsNationalSymbol)
                     {
-                        <div class="lg:hidden">
-                            @await Html.PartialAsync("_QuickFacts", quickFacts)
-                        </div>
+                        <a href="/national-symbols">National symbols</a>
                     }
-
-                    @if (hasMeaning)
+                    else
                     {
-                        <section id="translation-and-meaning" class="content-divider">
-                            <div class="rounded-[1.8rem] bg-[linear-gradient(180deg,rgba(255,251,235,0.9),rgba(255,255,255,0.98))] p-6 shadow-[0_24px_46px_-34px_rgba(15,23,42,0.24)] sm:p-7">
-                                <div class="flex items-start gap-4">
-                                    <div class="inline-flex h-11 w-11 shrink-0 min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-full bg-white text-slate-600 shadow-[0_14px_28px_-22px_rgba(15,23,42,0.26)]">
-                                        <i class="fa-solid fa-language text-sm"></i>
-                                    </div>
-                                    <div class="min-w-0">
-                                        <h2 class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Translation And Meaning</h2>
-
-                                        @if (!string.IsNullOrWhiteSpace(translation))
-                                        {
-                                            <div class="mt-3 inline-flex max-w-full items-center rounded-full bg-white px-4 py-2 text-sm font-semibold italic text-slate-700 shadow-[0_14px_28px_-22px_rgba(15,23,42,0.22)]">
-                                                <span class="truncate">@translation</span>
-                                            </div>
-                                        }
-
-                                        @if (hasStandaloneMeaning)
-                                        {
-                                            <div class="mt-4 max-w-3xl text-sm leading-7 text-slate-700 sm:text-base">
-                                                @Model.Meaning.RenderAutoLinks()
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
+                        <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a><span> / </span><a href="/symbols/mottos">Mottos</a>
                     }
+                </nav>
+                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
+                <h1>@heroHeading</h1>
+                <p class="fp-lead">@lead</p>
 
-                    @await Html.PartialAsync("_MottoSections", Model)
-
-                    <section id="mottos-quiz-promo" class="content-divider" data-nosnippet>
-                        <div class="overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-slate-50/60">
-                            <div class="border-b border-amber-200/60 px-5 py-4 sm:px-6">
-                                <div class="flex items-center gap-4">
-                                    <div class="inline-flex h-10 w-10 shrink-0 min-h-[2.5rem] min-w-[2.5rem] items-center justify-center rounded-full bg-amber-100 text-amber-700">
-                                        <i class="fa-solid fa-landmark text-xs"></i>
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <h2 class="content-h2 !text-[1.4rem] !leading-snug text-slate-900">Can You Match All 50 State Mottos?</h2>
-                                        <div class="mt-1 text-sm leading-6 text-slate-500">Latin, French, Spanish, Hawaiian — see how many you recognize.</div>
-                                    </div>
-                                </div>
+                @if (quickFacts.Any())
+                {
+                    <dl class="fp-facts" aria-label="Key facts">
+                        @foreach (var fact in quickFacts)
+                        {
+                            <div>
+                                <dt>@fact.Label</dt>
+                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
                             </div>
-                            <div class="px-5 py-5 sm:px-6">
-                                <p class="content-p text-slate-700">Some questions show the original motto — Latin, Italian, Chinook — and ask which state it belongs to. Others give you the English translation and ask you to work backward. Both directions are harder than they look.</p>
-                                <a href="/quizzes/state-mottos-quiz" class="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 transition-colors">
-                                    <span>Take the State Mottos Quiz</span>
-                                    <i class="fas fa-arrow-right text-xs"></i>
-                                </a>
-                            </div>
-                        </div>
-                    </section>
+                        }
+                    </dl>
+                }
 
-                    <div class="content-divider">
-                        @await Html.PartialAsync("_Faq", Model)
-                    </div>
-
-                    @await Component.InvokeAsync("InlineQuiz", new { mode = "state", stateName = Model.State?.Name })
-
-                    <section id="sources" class="content-divider">
-                        @await Html.PartialAsync("_Sources", Model)
-                    </section>
-
-                    <div class="content-divider">
-                        @await Html.PartialAsync("_AuthorBox", Model.AuthorBox)
-                    </div>
-
-                    <div class="mt-12 lg:hidden">
-
-                        @await Html.PartialAsync("_RelatedSymbols", Model)
-
-                        @await Html.PartialAsync("_RelatedStatesSidebar", Model)
-
-                    </div>
-                </div>
+                @await Html.PartialAsync("_FpTextMeta", Model)
             </div>
 
-            <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-                <div class="sidebar-content space-y-10">
-                    @await Html.PartialAsync("_RelatedSymbols", Model)
-                    @await Html.PartialAsync("_RelatedStatesSidebar", Model)
+            <div class="fp-hero-media">
+                <div class="fpt-wording">
+                    <p class="fp-eyebrow">Official wording@(string.IsNullOrWhiteSpace(language) ? "" : " · " + language)</p>
+                    <p class="fpt-wording-text">@Html.Raw(mottoText)</p>
+                    @if (!string.IsNullOrWhiteSpace(translation))
+                    {
+                        <p class="fpt-wording-note">@translation</p>
+                    }
+                    @if (hasAudio)
+                    {
+                        <div class="fpt-wording-actions">
+                            <button type="button" id="playHeroAudioBtn" class="fp-btn"><i class="fa-solid fa-play" aria-hidden="true"></i> Listen</button>
+                            <audio id="heroAudio" preload="none"><source src="@audioPath" type="audio/mpeg" /></audio>
+                        </div>
+                    }
                 </div>
-            </aside>
+            </div>
         </div>
 
-        @if (ViewData["LatestContentRail"] is USASymbol.Models.ViewModels.LatestContentRailViewModel latestContentRail && latestContentRail.Items.Any())
-        {
-            <div class="mt-14">
-                @await Html.PartialAsync("_LatestContentRail", latestContentRail)
+        @await Html.PartialAsync("_FpTextTabs", Model)
+    </header>
+
+    <article class="fp-wrap fp-layout">
+        <div class="article-content">
+            <div id="top"></div>
+
+            @if (!string.IsNullOrWhiteSpace(introText))
+            {
+                <section id="overview" class="fp-brief">
+                    <p class="fp-eyebrow">In brief</p>
+                    <p>@introText.RenderAutoLinks()</p>
+                </section>
+            }
+            else
+            {
+                <div id="overview"></div>
+            }
+
+            @if (showGlance)
+            {
+                <section id="glance" class="fp-section fpt-glance">
+                    <h2>@glanceName at a glance</h2>
+                    @if (glance.Count > 0)
+                    {
+                        <dl class="fp-facts">
+                            @foreach (var row in glance)
+                            {
+                                <div>
+                                    <dt>@row.Label</dt>
+                                    <dd>@row.Value.RenderAutoLinks()</dd>
+                                </div>
+                            }
+                        </dl>
+                    }
+                </section>
+            }
+
+            @await Html.PartialAsync("_MottoSections", Model)
+
+            @if (hasMeaning)
+            {
+                <section id="translation-and-meaning" class="fp-section">
+                    <h2>Translation and meaning</h2>
+                    <div class="fp-prose">
+                        @if (!string.IsNullOrWhiteSpace(translation))
+                        {
+                            <p><strong>In English:</strong> <em>@translation</em></p>
+                        }
+                        @if (hasStandaloneMeaning)
+                        {
+                            <p>@Model.Meaning.RenderAutoLinks()</p>
+                        }
+                    </div>
+                </section>
+            }
+
+            @await Html.PartialAsync("_FpTextTail", Model)
+        </div>
+
+        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
+            <div class="sidebar-content">
+                @await Html.PartialAsync("_FpTextRail", Model)
             </div>
-        }
+        </aside>
     </article>
 </div>
 
-@await Html.PartialAsync("_TocMobileFab", Model)
 @await Html.PartialAsync("_StructuredData", Model)
 @await Html.PartialAsync("_Scripts")
-<script>
-    (function () {
-        const audioEl = document.getElementById('heroAudio');
-        const buttons = ['playHeroAudioBtn', 'playHeroAudioBtnMobile']
-            .map(id => document.getElementById(id))
-            .filter(Boolean);
-        if (!audioEl || !buttons.length) return;
-
-        const setIcons = (isPlaying) => {
-            buttons.forEach(button => {
-                const icon = button.querySelector('i');
-                if (!icon) return;
-                icon.className = isPlaying ? 'fas fa-pause text-xs' : 'fas fa-play text-xs';
-            });
-        };
-
-        const hide = () => {
-            buttons.forEach(button => button.style.display = 'none');
-        };
-
-        audioEl.addEventListener('error', hide);
-
-        buttons.forEach(button => {
+@if (hasAudio)
+{
+    <script>
+        (function () {
+            const audioEl = document.getElementById('heroAudio');
+            const button = document.getElementById('playHeroAudioBtn');
+            if (!audioEl || !button) return;
+            const icon = button.querySelector('i');
+            const setIcon = (playing) => { if (icon) icon.className = playing ? 'fa-solid fa-pause' : 'fa-solid fa-play'; };
+            const hide = () => { button.style.display = 'none'; };
+            audioEl.addEventListener('error', hide);
+            audioEl.addEventListener('ended', () => setIcon(false));
             button.addEventListener('click', () => {
                 if (audioEl.paused) {
-                    audioEl.play().then(() => {
-                        setIcons(true);
-                    }).catch(hide);
+                    audioEl.play().then(() => setIcon(true)).catch(hide);
                 } else {
                     audioEl.pause();
-                    setIcons(false);
+                    setIcon(false);
                 }
             });
-        });
-
-        audioEl.addEventListener('ended', () => {
-            setIcons(false);
-        });
-    })();
-</script>
+        })();
+    </script>
+}

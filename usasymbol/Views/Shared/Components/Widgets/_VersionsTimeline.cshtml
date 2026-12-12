@@ -25,42 +25,37 @@
     var first    = resolved[0];
 }
 
-<div class="mt-6" id="vt-@uid">
+<div class="cv2 cv2-vt" id="vt-@uid">
 
-    @* ── Mode tabs ───────────────────────────────────────── *@
-    <div class="mb-4 flex gap-1">
-        <button id="vt-tab-cmp-@uid" type="button"
-                class="inline-flex items-center gap-1.5 border px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] transition">
-            <i class="fa-solid fa-left-right text-[9px]"></i> Compare
+    @* Mode tabs *@
+    <div class="cv2-vt-tabs">
+        <button id="vt-tab-cmp-@uid" type="button" class="cv2-vt-tab">
+            <i class="fa-solid fa-left-right" style="font-size:.7rem" aria-hidden="true"></i> Compare
         </button>
-        <button id="vt-tab-brw-@uid" type="button"
-                class="inline-flex items-center gap-1.5 border px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] transition">
-            <i class="fa-solid fa-images text-[9px]"></i> Browse
+        <button id="vt-tab-brw-@uid" type="button" class="cv2-vt-tab">
+            <i class="fa-solid fa-images" style="font-size:.7rem" aria-hidden="true"></i> Browse
         </button>
     </div>
 
-    @* ── Compare panel ───────────────────────────────────── *@
+    @* Compare panel *@
     <div id="vt-compare-@uid">
 
-        <div class="mb-3 grid grid-cols-2">
+        <div class="cv2-vt-labels">
             <div>
-                <div id="vt-before-years-@uid" class="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">@initial.Item.Years</div>
-                <div id="vt-before-name-@uid"  class="text-[0.8125rem] font-semibold text-slate-700">@initial.Item.Name</div>
+                <div id="vt-before-years-@uid" class="cv2-vt-years">@initial.Item.Years</div>
+                <div id="vt-before-name-@uid"  class="cv2-vt-name">@initial.Item.Name</div>
             </div>
-            <div class="text-right">
-                <div class="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">@current.Item.Years</div>
-                <div class="text-[0.8125rem] font-semibold text-slate-700">@current.Item.Name</div>
+            <div>
+                <div class="cv2-vt-years">@current.Item.Years</div>
+                <div class="cv2-vt-name">@current.Item.Name</div>
             </div>
         </div>
 
-        <div id="vt-cmp-@uid"
-             class="relative overflow-hidden cursor-ew-resize touch-pan-y select-none"
-             style="aspect-ratio:3/2;background:#1e293b">
+        <div id="vt-cmp-@uid" class="cv2-vt-stage cv2-vt-compare">
 
             <img id="vt-before-img-@uid"
                  src="@(initial.Url != null ? Images.Card(initial.Url) : "")"
                  alt="@initial.Item.Name"
-                 class="absolute inset-0 h-full w-full object-contain"
                  style="opacity:0.65"
                  loading="eager">
 
@@ -69,91 +64,86 @@
                 <img id="vt-after-img-@uid"
                      src="@Images.Card(current.Url!)"
                      alt="@current.Item.Name"
-                     class="absolute inset-0 h-full w-full object-contain"
                      style="clip-path:inset(0 0 0 50%)"
                      loading="eager">
             }
 
-            <div id="vt-line-@uid"
-                 class="pointer-events-none absolute top-0 bottom-0"
-                 style="left:50%;width:2px;transform:translateX(-50%);background:rgba(255,255,255,0.9);box-shadow:0 0 0 1px rgba(0,0,0,0.15),0 2px 20px rgba(0,0,0,0.4)">
-                <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white shadow-md">
-                    <svg class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.2">
+            <div id="vt-line-@uid" class="cv2-vt-line" style="left:50%;transform:translateX(-50%)">
+                <div class="cv2-vt-handle">
+                    <svg width="16" height="16" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l-3 2 3 2M14 8l3 2-3 2"/>
                     </svg>
                 </div>
             </div>
 
-            <div id="vt-before-badge-@uid" class="pointer-events-none absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.15em] text-white">@initial.Item.Years</div>
-            <div class="pointer-events-none absolute bottom-2 right-2 bg-black/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.15em] text-white">@current.Item.Years</div>
+            <div id="vt-before-badge-@uid" class="cv2-vt-badge" style="left:8px">@initial.Item.Years</div>
+            <div class="cv2-vt-badge" style="right:8px">@current.Item.Years</div>
         </div>
 
-        <p class="mt-2 text-center text-[10px] text-slate-400 select-none">← Drag or tap to compare →</p>
+        <p class="cv2-vt-hint">Drag or tap to compare</p>
 
         @if (!string.IsNullOrWhiteSpace(initial.Item.Description) || !string.IsNullOrWhiteSpace(current.Item.Description))
         {
-            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div id="vt-before-desc-wrap-@uid" class="border border-slate-200 p-3">
-                    <div id="vt-before-desc-label-@uid" class="mb-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">@initial.Item.Years — @initial.Item.Name</div>
-                    <p id="vt-before-desc-@uid" class="text-xs leading-[1.7] text-slate-600">@(initial.Item.Description ?? "")</p>
+            <div class="cv2-vt-descs">
+                <div id="vt-before-desc-wrap-@uid" class="cv2-vt-desc">
+                    <div id="vt-before-desc-label-@uid" class="cv2-label">@initial.Item.Years &mdash; @initial.Item.Name</div>
+                    <p id="vt-before-desc-@uid">@(initial.Item.Description ?? "")</p>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(current.Item.Description))
                 {
-                    <div class="border border-[#d4a0a8]/60 bg-[rgba(255,246,247,0.7)] p-3">
-                        <div class="mb-1.5 flex items-center gap-2">
-                            <span class="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">@current.Item.Years — @current.Item.Name</span>
-                            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-emerald-700">
-                                <span class="h-1 w-1 rounded-full bg-emerald-500"></span> Current
-                            </span>
+                    <div class="cv2-vt-desc">
+                        <div class="cv2-label">
+                            @current.Item.Years &mdash; @current.Item.Name
+                            <span class="cv2-pill cv2-pill--ok" style="margin-left:6px">Current</span>
                         </div>
-                        <p class="text-xs leading-[1.7] text-slate-600">@current.Item.Description.RenderAutoLinks()</p>
+                        <p>@current.Item.Description.RenderAutoLinks()</p>
                     </div>
                 }
             </div>
         }
     </div>
 
-    @* ── Browse panel ────────────────────────────────────── *@
+    @* Browse panel *@
     <div id="vt-browse-@uid" style="display:none">
 
-        <div class="relative select-none" style="aspect-ratio:3/2;background:#1e293b">
+        <div class="cv2-vt-stage">
             <img id="vt-brw-img-@uid"
                  src="@(first.Url != null ? Images.Card(first.Url) : "")"
                  alt="@first.Item.Name"
-                 class="absolute inset-0 h-full w-full object-contain transition-opacity duration-200"
+                 style="transition:opacity .2s"
                  loading="eager">
 
             <button id="vt-brw-prev-@uid" type="button" disabled
-                    class="absolute left-0 top-0 bottom-0 flex w-14 items-center justify-center text-white transition hover:bg-black/40 disabled:pointer-events-none disabled:opacity-0"
+                    class="cv2-vt-nav cv2-vt-nav--prev"
                     aria-label="Previous version">
-                <i class="fa-solid fa-chevron-left text-lg drop-shadow-md"></i>
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             </button>
             <button id="vt-brw-next-@uid" type="button"
-                    class="absolute right-0 top-0 bottom-0 flex w-14 items-center justify-center text-white transition hover:bg-black/40 disabled:pointer-events-none disabled:opacity-0"
+                    class="cv2-vt-nav cv2-vt-nav--next"
                     aria-label="Next version">
-                <i class="fa-solid fa-chevron-right text-lg drop-shadow-md"></i>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             </button>
 
-            <div id="vt-brw-badge-@uid" class="pointer-events-none absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.15em] text-white">@first.Item.Years</div>
+            <div id="vt-brw-badge-@uid" class="cv2-vt-badge" style="left:8px">@first.Item.Years</div>
         </div>
 
-        <div class="mt-3 flex items-baseline justify-between">
+        <div class="cv2-vt-meta">
             <div>
-                <div id="vt-brw-years-@uid" class="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">@first.Item.Years</div>
-                <div id="vt-brw-name-@uid"  class="text-[0.8125rem] font-semibold text-slate-700">@first.Item.Name</div>
+                <div id="vt-brw-years-@uid" class="cv2-vt-years">@first.Item.Years</div>
+                <div id="vt-brw-name-@uid"  class="cv2-vt-name">@first.Item.Name</div>
             </div>
-            <div id="vt-brw-counter-@uid" class="text-[9px] font-bold tabular-nums text-slate-400">1 / @count</div>
+            <div id="vt-brw-counter-@uid" class="cv2-count">1 / @count</div>
         </div>
 
-        <div id="vt-brw-desc-wrap-@uid" class="mt-2 border border-slate-200 p-3" style="@(string.IsNullOrWhiteSpace(first.Item.Description) ? "display:none" : "")">
-            <p id="vt-brw-desc-@uid" class="text-xs leading-[1.7] text-slate-600">@(first.Item.Description ?? "")</p>
+        <div id="vt-brw-desc-wrap-@uid" class="cv2-vt-desc" style="margin-top:8px;@(string.IsNullOrWhiteSpace(first.Item.Description) ? "display:none" : "")">
+            <p id="vt-brw-desc-@uid" style="margin:0">@(first.Item.Description ?? "")</p>
         </div>
     </div>
 
-    @* ── Thumbnail strip (shared) ─────────────────────── *@
-    <div class="relative mt-5">
-        <p class="mb-2 text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">All versions</p>
-        <div class="flex gap-2 overflow-x-auto pb-1" style="scrollbar-width:thin" id="vt-strip-@uid">
+    @* Thumbnail strip (shared) *@
+    <div style="margin-top:18px">
+        <p class="cv2-label" style="margin:0">All versions</p>
+        <div class="cv2-vt-strip" id="vt-strip-@uid">
             @foreach (var entry in resolved)
             {
                 var thumbSrc   = entry.Url != null ? Images.Card(entry.Url) : "";
@@ -161,32 +151,24 @@
                 var isCurrent  = entry.IsLast;
 
                 <button type="button"
-                        class="vt-thumb shrink-0 overflow-hidden border-2 transition-all duration-150 @(isSelected ? "border-slate-900" : "border-slate-200 opacity-60 hover:opacity-90 hover:border-slate-400") @(isCurrent ? "ring-1 ring-emerald-400 ring-offset-1" : "")"
-                        style="width:88px"
+                        class="vt-thumb cv2-vt-thumb @(isCurrent ? "cv2-vt-thumb--current" : "")"
+                        style="@(isSelected ? "border-color:#0f1f3d" : "opacity:.6")"
                         data-src="@thumbSrc"
                         data-name="@entry.Item.Name"
                         data-years="@entry.Item.Years"
                         data-desc="@(entry.Item.Description ?? "")"
                         data-index="@entry.Index"
                         data-is-current="@entry.IsLast.ToString().ToLowerInvariant()">
-                    <div style="aspect-ratio:3/2;background:#1e293b">
+                    <div>
                         @if (!string.IsNullOrWhiteSpace(thumbSrc))
                         {
-                            <img src="@thumbSrc" alt="@entry.Item.Name"
-                                 class="h-full w-full object-contain"
-                                 style="@(isCurrent ? "" : "opacity:0.8")"
-                                 loading="lazy">
+                            <img src="@thumbSrc" alt="@entry.Item.Name" loading="lazy">
                         }
                     </div>
-                    <div class="bg-white px-1.5 py-1 text-center">
-                        <span class="block truncate text-[8px] font-bold uppercase tracking-[0.08em] @(isCurrent ? "text-emerald-700" : "text-slate-500")">
-                            @(isCurrent ? "Current" : entry.Item.Years)
-                        </span>
-                    </div>
+                    <span>@(isCurrent ? "Current" : entry.Item.Years)</span>
                 </button>
             }
         </div>
-        <div class="pointer-events-none absolute right-0 top-0 bottom-1 w-10 bg-gradient-to-l from-white to-transparent" aria-hidden="true"></div>
     </div>
 
 </div>
@@ -233,8 +215,8 @@
     var strip  = document.getElementById('vt-strip-' + uid);
 
     // ── Tab switching ─────────────────────────────────────
-    var S_ACTIVE   = 'background:#0f172a;color:#fff;border-color:#0f172a';
-    var S_INACTIVE = 'background:#fff;color:#475569;border-color:#e2e8f0';
+    var S_ACTIVE   = 'background:#0f1f3d;color:#fff;border-color:#0f1f3d';
+    var S_INACTIVE = 'background:#fff;color:#0f1f3d;border-color:#dfe5ee';
 
     function setMode(m) {
         mode = m;
@@ -301,7 +283,7 @@
         thumbs.forEach(function (t, i) {
             var isCur    = t.dataset.isCurrent === 'true';
             var isActive = i === activeIdx;
-            t.style.borderColor = isActive ? '#0f172a' : '#e2e8f0';
+            t.style.borderColor = isActive ? '#0f1f3d' : '#dfe5ee';
             t.style.opacity     = (isActive || isCur) ? '1' : '0.6';
         });
     }
@@ -320,7 +302,7 @@
                 if (befYears) befYears.textContent = t.dataset.years || '';
                 if (befName)  befName.textContent  = t.dataset.name  || '';
                 if (befBadge) befBadge.textContent = t.dataset.years || '';
-                if (befDescL) befDescL.textContent = (t.dataset.years || '') + ' — ' + (t.dataset.name || '');
+                if (befDescL) befDescL.textContent = (t.dataset.years || '') + ' \u2014 ' + (t.dataset.name || '');
                 if (befDesc)  befDesc.textContent  = t.dataset.desc  || '';
                 if (afterImg) afterImg.style.clipPath = 'inset(0 0 0 50%)';
                 if (line)     line.style.left = '50%';

@@ -65,12 +65,12 @@
     }
 }
 
-<div class="overflow-hidden border border-slate-200 bg-white">
+<div class="cv2 cv2-sectiontable">
     @if (!string.IsNullOrWhiteSpace(Model.Caption))
     {
-        <div class="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
-            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Comparison Table</p>
-            <p class="mt-1 text-sm leading-6 text-slate-700">@Model.Caption.RenderMarkdown()</p>
+        <div class="cv2-sectiontable-cap">
+            <p class="cv2-eyebrow">Comparison Table</p>
+            <p>@Model.Caption.RenderMarkdown()</p>
         </div>
     }
 
@@ -143,7 +143,7 @@
         </table>
     </div>
 
-    <div class="space-y-3 p-3 md:hidden">
+    <div class="cv2-rowcards md:hidden">
         @for (var rowIndex = 0; rowIndex < Model.Rows.Count; rowIndex++)
         {
             var row = Model.Rows[rowIndex];
@@ -151,10 +151,10 @@
             var startIndex = Model.FirstColumnIsHeader ? 1 : 0;
             var stateSlug = firstColumnIsState ? SlugifyStateName(rowTitle) : string.Empty;
 
-            <article class="border border-slate-200 bg-slate-50/40 p-4">
+            <article class="cv2-rowcard">
                 @if (!string.IsNullOrWhiteSpace(rowTitle))
                 {
-                    <div class="mb-3 flex items-start gap-3 border-b border-slate-200 pb-3">
+                    <div class="cv2-rowcard-title">
                         @if (Model.ShowRowNumbers)
                         {
                             <span class="ranking-rank mt-0.5 shrink-0">@(rowIndex + 1)</span>
@@ -162,43 +162,38 @@
                         @if (!string.IsNullOrWhiteSpace(stateSlug))
                         {
                             <img src="@Images.Thumb($"/images/flags/{stateSlug}/flag.webp")" alt="@StateFlagAlt(stateSlug)"
-                                 class="mt-0.5 h-4 w-auto shrink-0 object-contain"
                                  loading="lazy" decoding="async"
                                  onerror="this.style.display='none'" />
                         }
                         <div class="min-w-0">
-                            <div class="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+                            <div class="cv2-label">
                                 @(headers.Count > 0 ? headers[0] : "Row")
                             </div>
-                            <div class="mt-1 text-sm font-bold leading-6 text-slate-900">
+                            <div class="cv2-h4" style="margin-top:2px">
                                 @rowTitle.RenderMarkdown()
                             </div>
                         </div>
                     </div>
                 }
 
-                <div class="space-y-3">
+                <dl>
                     @for (var cellIndex = startIndex; cellIndex < headers.Count; cellIndex++)
                     {
                         var cell = GetCell(row, cellIndex);
                         <div>
-                            <div class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                                @headers[cellIndex]
-                            </div>
-                            <div class="mt-1 text-sm font-medium leading-6 text-slate-800">
-                                @cell.RenderMarkdown()
-                            </div>
+                            <dt>@headers[cellIndex]</dt>
+                            <dd>@cell.RenderMarkdown()</dd>
                         </div>
                     }
-                </div>
+                </dl>
             </article>
         }
     </div>
 
     @if (!string.IsNullOrWhiteSpace(Model.Note))
     {
-        <div class="border-t border-slate-200 bg-white px-4 py-3 sm:px-5">
-            <p class="text-sm leading-6 text-slate-600">@Model.Note.RenderMarkdown()</p>
+        <div class="cv2-sectiontable-note">
+            <p>@Model.Note.RenderMarkdown()</p>
         </div>
     }
 </div>

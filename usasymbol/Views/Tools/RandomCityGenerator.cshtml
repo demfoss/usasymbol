@@ -27,7 +27,7 @@
                 <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <span aria-current="page">Random City &amp; State Generator</span>
             </nav>
-            <p class="tl-eyebrow"><span></span> Free tool</p>
+            <p class="tl-eyebrow"><span></span> Tools</p>
             <h1>Random City &amp; State <em>Generator</em></h1>
             <p class="tl-lede">
                 Pick a count and generate real U.S. cities with their state instantly. Filter
@@ -39,6 +39,7 @@
     <article class="tl-shell page-shell-2col">
     <section class="article-content min-w-0">
         <div class="zg-panel" id="city-generator" data-generate-url="/tools/random-city-generator/generate">
+        @await Html.PartialAsync("_ToolPart", "city-gen:head")
             <div class="zg-controls">
                 <div class="zg-field">
                     <label for="cg-count">Count</label>
@@ -63,9 +64,11 @@
                     </button>
                 </div>
             </div>
+            @await Html.PartialAsync("_ToolPart", "city-gen:try")
             <p class="zg-status" id="cg-status" role="status" aria-live="polite"></p>
             <div class="zg-grid" id="cg-grid"></div>
         </div>
+        @await Html.PartialAsync("_ToolPart", "city-gen:extras")
     </section>
 
     <aside class="article-sidebar hidden lg:block" aria-label="Explore more">

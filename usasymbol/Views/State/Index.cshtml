@@ -23,7 +23,10 @@
     var oldestSymbol = Model.Symbols.Where(s => s.AdoptedYear.HasValue).OrderBy(s => s.AdoptedYear).FirstOrDefault();
     var newestSymbols = Model.Symbols.Where(s => s.AdoptedYear.HasValue).OrderByDescending(s => s.AdoptedYear).Take(2).ToList();
     var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
-    var orderedSymbols = Model.Symbols.OrderBy(s => GetSymbolSortRank(s)).ThenBy(s => GetSymbolTypeName(s)).ThenBy(s => s.Name).ToList();
+    var orderedSymbols = Model.Symbols
+        .GroupBy(s => (GetSymbolTypeName(s) + "|" + s.Name).ToLowerInvariant())
+        .Select(g => g.First())
+        .OrderBy(s => GetSymbolSortRank(s)).ThenBy(s => GetSymbolTypeName(s)).ThenBy(s => s.Name).ToList();
     var featured = new[] { "flag", "bird", "flower", "tree" }
         .Select(t => Model.Symbols.Where(s => s.Type.Equals(t, StringComparison.OrdinalIgnoreCase)).OrderBy(s => s.Name).FirstOrDefault())
         .Where(s => s != null).Cast<USASymbol.Models.Symbol>().ToList();

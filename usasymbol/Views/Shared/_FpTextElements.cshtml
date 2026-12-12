@@ -1,0 +1,32 @@
+@using USASymbol.Models.ViewModels
+@using USASymbol.Extensions
+@model IReadOnlyList<SymbolDisplayItem>
+@inject IImageUrlService Images
+@{
+    // fp-styled element cards (seal elements). Image slot is omitted when there is no image.
+    var basePath = (ViewData["FpBasePath"] as string ?? "").TrimEnd('/');
+    string? Resolve(string? img) =>
+        string.IsNullOrWhiteSpace(img) ? null
+        : img.StartsWith("/", StringComparison.Ordinal) || img.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? img
+        : $"{basePath}/{img.TrimStart('/')}";
+}
+@if (Model != null && Model.Count > 0)
+{
+    <div class="fp-cards">
+        @foreach (var el in Model)
+        {
+            var url = Resolve(el.Image);
+            <div class="fp-card">
+                @if (!string.IsNullOrWhiteSpace(url))
+                {
+                    <div class="fpt-card-img"><img src="@Images.Card(url, 480)" alt="@el.Name" loading="lazy" /></div>
+                }
+                <h3>@el.Name</h3>
+                @foreach (var p in el.Paragraphs ?? Array.Empty<string>())
+                {
+                    <p>@p.RenderAutoLinks()</p>
+                }
+            </div>
+        }
+    </div>
+}

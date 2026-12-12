@@ -20,40 +20,38 @@
     }
     else
     {
-        <div class="mt-8 space-y-8">
+        <div class="cv2 cv2-subs">
             @foreach (var sub in section.Subsections)
             {
-                <article class="pt-8 border-t border-slate-100 first:pt-0 first:border-t-0">
-                    <h3 class="text-lg lg:text-xl font-semibold text-slate-900 mb-3">@sub.Subtitle</h3>
+                <article class="cv2-sub">
+                    <h3 class="cv2-h3">@sub.Subtitle</h3>
 
                     @if (!string.IsNullOrEmpty(sub.Text))
                     {
-                        <div class="prose prose-slate prose-base lg:prose-lg max-w-none text-slate-700">
+                        <div class="cv2-prose">
                             <p>@sub.Text.RenderAutoLinks()</p>
                         </div>
                     }
 
                     @if (sub.ListItems?.Any() == true)
                     {
-                        <ul class="mt-4 space-y-2 text-sm text-slate-700">
+                        <ul>
                             @foreach (var li in sub.ListItems)
                             {
-                                <li class="pl-5 relative before:content-['—'] before:absolute before:left-0 before:text-slate-400">
-                                    @li.RenderListItem()
-                                </li>
+                                <li>@li.RenderListItem()</li>
                             }
                         </ul>
                     }
 
                     @if (sub.Link != null && !string.IsNullOrWhiteSpace(sub.Link.Url))
                     {
-                        <div class="mt-4">
+                        <div class="cv2-link-row">
                             <a href="@sub.Link.Url"
                                target="@(sub.Link.Url.IsExternalUrl() ? "_blank" : null)"
                                rel="@(sub.Link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)"
-                               class="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 hover:text-slate-700 transition">
+                               class="cv2-link">
                                 <span>@(string.IsNullOrWhiteSpace(sub.Link.Label) ? "Learn more" : sub.Link.Label)</span>
-                                <i class="fas fa-arrow-right text-xs"></i>
+                                <i class="fas fa-arrow-right" style="font-size:.75rem" aria-hidden="true"></i>
                             </a>
                         </div>
                     }

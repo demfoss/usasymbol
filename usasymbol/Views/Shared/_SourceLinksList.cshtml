@@ -1,21 +1,20 @@
 @model IEnumerable<USASymbol.Models.ViewModels.ISource>
 
-<ul class="space-y-2.5">
+<ul class="sv2-sources-list">
     @foreach (var source in Model.Where(source => !source.Url.IsSuppressedSourceUrl()))
     {
         <li>
             @if (string.IsNullOrWhiteSpace(source.Url))
             {
-                <span class="text-[1rem] leading-7 text-slate-600">@source.Name</span>
+                <span>@source.Name</span>
             }
             else
             {
                 <a href="@source.Url"
                    target="_blank"
-                   rel="@source.Url.ExternalRel()"
-                   class="inline-flex items-center gap-2 text-[1rem] leading-7 text-slate-600 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-900 hover:decoration-slate-500">
+                   rel="@source.Url.ExternalRel()">
                     <span>@source.Name</span>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px] opacity-70"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
                 </a>
             }
         </li>

@@ -25,27 +25,27 @@
     }).ToArray());
 }
 
-<div class="mb-8 overflow-hidden border border-slate-200" id="@uid">
+<div class="cv2 cv2-tool" id="@uid">
 
     @* Header *@
-    <div class="flex items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3">
-        <div class="min-w-0">
-            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Build the flag</div>
-            <div id="@uid-lbl" class="mt-0.5 truncate text-sm font-semibold text-slate-700">What makes up this flag?</div>
+    <div class="cv2-tool-head">
+        <div>
+            <div class="cv2-eyebrow">Build the flag</div>
+            <div id="@uid-lbl" class="cv2-tool-title">What makes up this flag?</div>
         </div>
-        <div class="flex shrink-0 items-center gap-2">
-            <span id="@uid-cnt" class="text-[10px] font-bold tabular-nums text-slate-400">0 / @total</span>
-            <div class="flex gap-1">
+        <div style="display:flex;align-items:center;gap:10px;flex:none">
+            <span id="@uid-cnt" class="cv2-count">0 / @total</span>
+            <div class="cv2-dots">
                 @for (var d = 0; d < total; d++)
                 {
-                    <div class="flr-dot h-2 w-2 rounded-full border border-slate-300 transition-all duration-300"></div>
+                    <div class="flr-dot cv2-dot"></div>
                 }
             </div>
         </div>
     </div>
 
     @* Canvas *@
-    <div class="relative overflow-hidden" style="aspect-ratio:3/2">
+    <div class="cv2-stage">
 
         @if (hasSteps)
         {
@@ -72,7 +72,7 @@
             <div class="absolute inset-0" style="background-color:@bgColor"></div>
         }
 
-        @* Final full-color flag — shown on last step in both modes *@
+        @* Final full-color flag, shown on last step in both modes *@
         <img id="@uid-final"
              src="@flagUrl"
              alt="Complete flag"
@@ -83,27 +83,25 @@
     </div>
 
     @* Description *@
-    <div id="@uid-desc" class="border-t border-slate-200 bg-white px-5 py-4" style="display:none">
-        <div id="@uid-name" class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400"></div>
-        <div id="@uid-text" class="mt-1 text-sm leading-relaxed text-slate-700"></div>
+    <div id="@uid-desc" class="cv2-tool-desc" style="display:none">
+        <div id="@uid-name" class="cv2-eyebrow"></div>
+        <div id="@uid-text" class="cv2-tool-desc-text"></div>
     </div>
 
     @* Controls *@
-    <div class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
-        <button id="@uid-prev" type="button" disabled
-                class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 disabled:pointer-events-none disabled:opacity-30">
-            <i class="fa-solid fa-chevron-left text-[10px]"></i> Back
+    <div class="cv2-tool-foot">
+        <button id="@uid-prev" type="button" disabled class="cv2-link-btn">
+            <i class="fa-solid fa-chevron-left" style="font-size:.7rem" aria-hidden="true"></i> Back
         </button>
-        <button id="@uid-next" type="button"
-                class="inline-flex items-center gap-2 border border-slate-900 bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-700">
+        <button id="@uid-next" type="button" class="cv2-btn cv2-btn--dark">
             @if (hasSteps)
             {
-                <i class="fa-solid fa-plus text-[10px]"></i>
+                <i class="fa-solid fa-plus" style="font-size:.7rem" aria-hidden="true"></i>
                 <text>Add @layers[0].Name</text>
             }
             else
             {
-                <i class="fa-solid fa-flag text-[10px]"></i>
+                <i class="fa-solid fa-flag" style="font-size:.7rem" aria-hidden="true"></i>
                 <text>Reveal Flag</text>
             }
         </button>
@@ -159,7 +157,7 @@
 
         // Header label
         if (lbl) {
-            if (isFinal)          lbl.textContent = 'The complete flag ✓';
+            if (isFinal)          lbl.textContent = 'The complete flag';
             else if (step === 0)  lbl.textContent = hasSteps ? 'What makes up this flag?' : 'Tap to reveal the flag';
             else                  lbl.textContent = 'Added: ' + data[step - 1].name;
         }
@@ -170,8 +168,8 @@
         // Dots
         dots.forEach(function (d, i) {
             var on = i < step;
-            d.style.background  = on ? '#0f172a' : '';
-            d.style.borderColor = on ? '#0f172a' : '';
+            d.style.background  = on ? '#0f1f3d' : '';
+            d.style.borderColor = on ? '#0f1f3d' : '';
         });
 
         // Buttons
@@ -179,12 +177,12 @@
         if (next) {
             next.disabled = done;
             if (done) {
-                next.innerHTML = '<i class="fa-solid fa-check text-[10px]"></i> Complete';
+                next.innerHTML = '<i class="fa-solid fa-check" style="font-size:.7rem"></i> Complete';
             } else if (!hasSteps || step === n) {
-                next.innerHTML = '<i class="fa-solid fa-flag text-[10px]"></i> Reveal Complete Flag';
+                next.innerHTML = '<i class="fa-solid fa-flag" style="font-size:.7rem"></i> Reveal Complete Flag';
             } else {
                 var s = data[step];
-                next.innerHTML = '<i class="fa-solid fa-plus text-[10px]"></i> Add ' + (s ? s.name : '');
+                next.innerHTML = '<i class="fa-solid fa-plus" style="font-size:.7rem"></i> Add ' + (s ? s.name : '');
             }
         }
     }

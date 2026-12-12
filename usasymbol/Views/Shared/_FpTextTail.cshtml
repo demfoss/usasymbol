@@ -1,0 +1,50 @@
+@using USASymbol.Extensions
+@model USASymbol.Models.ViewModels.ISymbolDetailViewModel
+@if (Model.HasFaq)
+{
+    <section id="faq" class="fp-section">
+        <h2>Quick answers</h2>
+        <div class="fp-faq">
+            @{ var faqIndex = 0; }
+            @foreach (var item in Model.Faq!)
+            {
+                <details open="@(faqIndex++ == 0)">
+                    <summary>@item.Question</summary>
+                    <p>@item.Answer.RenderAutoLinks()</p>
+                </details>
+            }
+        </div>
+    </section>
+}
+
+@if (Model.HasSources)
+{
+    <section id="sources" class="fp-section">
+        <h2>Sources</h2>
+        <ul class="fp-sources">
+            @foreach (var src in Model.Sources!)
+            {
+                <li>
+                    @if (!string.IsNullOrWhiteSpace(src.Url))
+                    {
+                        <a href="@src.Url" target="_blank" rel="noopener">@src.Name</a>
+                    }
+                    else
+                    {
+                        <span>@src.Name</span>
+                    }
+                </li>
+            }
+        </ul>
+        <p class="fp-note">Found an error? <a href="/contact">Report it here</a>.</p>
+    </section>
+}
+
+@if (!Model.IsNationalSymbol)
+{
+    @await Component.InvokeAsync("SymbolContext", new { model = Model, part = "prevnext" })
+}
+
+<div class="fp-mobile-extras">
+    @await Html.PartialAsync("_FpTextRail", Model)
+</div>

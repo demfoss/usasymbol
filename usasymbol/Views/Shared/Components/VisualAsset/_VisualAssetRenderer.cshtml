@@ -1,4 +1,4 @@
-﻿@using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels
 @model VisualAsset
 @inject IImageUrlService Images
 
@@ -31,21 +31,15 @@
             : "aspect-[4/3]";
     }
 
-    var floatClass = isLeft ? "lg:float-left lg:mr-10"
-                  : isRight ? "lg:float-right lg:ml-10"
-                  : "";
-
     var figureClass = isFull
-        ? "mb-8 w-full clear-both"
-        : $"{floatClass} lg:clear-both lg:mb-4 lg:max-w-[340px] mb-6 w-full group";
+        ? "cv2 cv2-figure"
+        : $"cv2 cv2-figure cv2-figure--float {(isLeft ? "cv2-figure--left" : "cv2-figure--right")}";
 
     var wrapClass = isFull
-        ? $"relative {aspectClass} overflow-hidden bg-slate-50"
-        : $"relative {aspectClass} overflow-hidden bg-slate-100";
+        ? $"cv2-figure-frame {aspectClass}"
+        : $"cv2-figure-frame cv2-figure-frame--float {aspectClass}";
 
-    var imgClass = isFull
-        ? "w-full h-full object-cover"
-        : "absolute inset-0 w-full h-full object-cover object-top";
+    var imgClass = "";
 
     var alt = string.IsNullOrWhiteSpace(Model.Alt) ? "" : Model.Alt;
     var caption = string.IsNullOrWhiteSpace(Model.Caption) ? alt : Model.Caption;
@@ -77,26 +71,23 @@
                  srcset="@imageSrcSet"
                  sizes="@imageSizes"
                  alt="@alt"
-                 class="@imgClass"
                  loading="@(isFull ? "eager" : "lazy")"
                  @(isFull ? "fetchpriority=\"high\"" : "") />
 
             <button type="button"
-                    class="js-visual-lightbox absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center bg-slate-900/88 text-white transition hover:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-white/70"
+                    class="js-visual-lightbox cv2-expand"
                     data-lightbox-src="@fullImageUrl"
                     data-lightbox-alt="@alt"
                     data-lightbox-caption="@caption"
                     onclick="window.__openVisualLightboxFromButton && window.__openVisualLightboxFromButton(this)"
                     aria-label="Open image in popup">
-                <i class="fa-solid fa-expand text-sm"></i>
+                <i class="fa-solid fa-expand" aria-hidden="true"></i>
             </button>
         </div>
 
         @if (!string.IsNullOrWhiteSpace(Model.Caption))
         {
-            <figcaption class="mt-2 px-1 text-[0.95rem] leading-6 text-slate-700">
-                @Model.Caption
-            </figcaption>
+            <figcaption>@Model.Caption</figcaption>
         }
     </figure>
 }

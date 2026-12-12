@@ -1,0 +1,13 @@
+@model USASymbol.Models.ViewModels.ISymbolDetailViewModel
+@{
+    var quizUrl = ViewData["FpQuizUrl"] as string;
+    var quizLabel = ViewData["FpQuizLabel"] as string;
+}
+<div class="fpt-rail">
+    @await Html.PartialAsync("_RelatedSymbols", Model)
+    @await Html.PartialAsync("_RelatedStatesSidebar", Model)
+    @if (!string.IsNullOrWhiteSpace(quizUrl) && !string.IsNullOrWhiteSpace(quizLabel))
+    {
+        <a class="fpt-quizlink" href="@quizUrl"><span>@quizLabel</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    }
+</div>

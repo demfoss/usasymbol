@@ -43,26 +43,26 @@
 
 @if (Model?.Count > 0)
 {
-    <section class="bg-transparent px-0 py-0">
-        <dl class="grid grid-cols-1 gap-x-7 gap-y-0 md:grid-cols-2 xl:grid-cols-1">
+    <section class="sv2-facts">
+        <dl class="sv2-facts-grid">
             @foreach (var fact in Model.Where(f => !string.IsNullOrWhiteSpace(f?.Value)))
             {
                 var isStatus = (fact.Label ?? "").Trim().Equals("Status", StringComparison.OrdinalIgnoreCase)
                     || (fact.Label ?? "").Trim().Equals("IUCN Status", StringComparison.OrdinalIgnoreCase);
                 var iconClass = GetFactIcon(fact?.Label);
 
-                <div class="min-w-0 border-t border-slate-200/80 py-3.5 first:border-t-0 first:pt-0">
-                    <dt class="flex items-start gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">
-                        <i class="@iconClass mt-[2px] shrink-0 text-[12px] text-[#A36A3C]"></i>
-                        <span class="min-w-0 leading-5 break-words">@fact!.Label</span>
+                <div class="sv2-fact">
+                    <dt>
+                        <i class="@iconClass" aria-hidden="true"></i>
+                        <span>@fact!.Label</span>
                     </dt>
 
-                    <dd class="mt-2 text-[15px] leading-7 text-slate-700 break-words @(fact.Italic ? "italic" : "")">
+                    <dd class="@(fact.Italic ? "is-italic" : "")">
                         @if (isStatus)
                         {
-                            <span class="inline-flex items-center gap-2">
-                                <span class="inline-flex h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>
-                                <span class="min-w-0 break-words">@fact.Value</span>
+                            <span class="sv2-fact-status">
+                                <span class="sv2-fact-dot" aria-hidden="true"></span>
+                                <span>@fact.Value</span>
                             </span>
                         }
                         else

@@ -2,6 +2,24 @@
 @inject IImageUrlService Images
 
 @{
+    var groupDefs = new (string Name, string[] Keys)[]
+    {
+        ("Emblems", new[] { "flag of the united", "great seal", "bald eagle", "national colors", "seal" }),
+        ("Plants & animals", new[] { "rose", "bison", "oak", "tree" }),
+        ("Words & music", new[] { "anthem", "banner", "motto", "god we trust", "pledge" }),
+        ("Founding documents", new[] { "declaration", "constitution", "bill of rights" }),
+        ("Places & icons", new[] { "washington", "liberty", "statue", "uncle sam", "holiday", "capitol", "white house" })
+    };
+    string GroupOf(string title)
+    {
+        var lower = (title ?? "").ToLowerInvariant();
+        foreach (var g in groupDefs) { if (g.Keys.Any(k => lower.Contains(k))) return g.Name; }
+        return "More symbols";
+    }
+    var grouped = Model.Items
+        .GroupBy(i => GroupOf(i.Title))
+        .OrderBy(g => { var idx = Array.FindIndex(groupDefs, d => d.Name == g.Key); return idx < 0 ? 99 : idx; })
+        .ToList();
     ViewData["Title"] = "National Symbols of the United States";
     ViewData["Description"] = "Explore official and civic symbols of the United States, including the flag, seal, anthem, founding documents, national animals, plants, motto, and pledge.";
     ViewData["Canonical"] = "/national-symbols";
@@ -12,35 +30,21 @@
 </nav>
 
 <div class="national-hub">
-    <header class="national-hub-hero">
-        <div class="national-hub-hero__content">
-            <p class="national-hub-hero__eyebrow">United States of America</p>
-            <h1>National Symbols of the United States</h1>
-            <p class="national-hub-hero__lead">
-                Explore the emblems, founding documents, living symbols, and civic traditions that help tell the story of the United States.
-            </p>
-            <p class="national-hub-hero__note">
-                Their status is not identical: some are named by federal law, while others are foundational documents, official emblems, or widely recognized civic traditions.
-            </p>
-            <span class="national-hub-hero__count">@Model.Items.Count complete guides</span>
-        </div>
-        <div class="national-hub-hero__mark" aria-hidden="true"><i class="fa-solid fa-star"></i></div>
+    <header class="nh-head">
+        <h1>National Symbols of the United States</h1>
+        <p>@Model.Items.Count emblems, documents and traditions. Not all are equal: some are named by federal law, others are founding documents or long-standing civic customs.</p>
     </header>
 
     <article class="page-shell-2col">
     <div class="article-content min-w-0">
     @if (Model.Items.Count > 0)
     {
-        <section class="national-hub-guides" aria-labelledby="national-symbol-guides">
-            <div class="national-hub-guides__heading">
-                <div>
-                    <p>Reference library</p>
-                    <h2 id="national-symbol-guides">Browse National Symbols</h2>
-                </div>
-                <span>Official status, history, meaning, timelines and sources</span>
-            </div>
+        <section class="national-hub-guides" aria-label="National symbols">
+        @foreach (var group in grouped)
+        {
+            <h2 class="nh-group">@group.Key</h2>
             <div class="national-hub-grid">
-                @foreach (var item in Model.Items)
+                @foreach (var item in group)
                 {
                     <a href="@item.Url" class="national-hub-card">
                         <div class="national-hub-card__media">
@@ -68,6 +72,7 @@
                     </a>
                 }
             </div>
+        }
         </section>
     }
     </div>

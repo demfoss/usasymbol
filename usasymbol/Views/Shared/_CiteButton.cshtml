@@ -1,10 +1,23 @@
-@model USASymbol.Models.ViewModels.ISymbolDetailViewModel
+@model object
 @{
-    var author = string.IsNullOrWhiteSpace(Model.Author) ? "USA Symbol" : Model.Author;
-    var modified = Model.DateModified?.ToString("yyyy-MM-dd") ?? string.Empty;
+    // Works for symbol pages (ISymbolDetailViewModel) and content pages (PageDetailViewModel).
+    string? rawAuthor = null;
+    DateTime? rawModified = null;
+    if (Model is USASymbol.Models.ViewModels.ISymbolDetailViewModel symbolModel)
+    {
+        rawAuthor = symbolModel.Author;
+        rawModified = symbolModel.DateModified;
+    }
+    else if (Model is USASymbol.Models.ViewModels.PageDetailViewModel pageModel)
+    {
+        rawAuthor = pageModel.AuthorBox.Author;
+        rawModified = pageModel.AuthorBox.DateModified;
+    }
+    var author = string.IsNullOrWhiteSpace(rawAuthor) ? "USA Symbol" : rawAuthor;
+    var modified = rawModified?.ToString("yyyy-MM-dd") ?? string.Empty;
 }
 
-<div class="cite" data-nosnippet data-cite-modified="@modified">
+<div class="cite sv2-cite" data-nosnippet data-cite-modified="@modified">
     <button type="button" class="cite-btn" aria-haspopup="dialog" aria-expanded="false">
         <i class="fa-solid fa-quote-right" aria-hidden="true"></i>
         <span>Cite this page</span>

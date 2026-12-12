@@ -33,7 +33,7 @@
     if (section?.Subsections?.Any() != true) { return; }
 }
 
-<div class="grid grid-cols-1 gap-3 clear-both">
+<div class="cv2 cv2-stack">
     @foreach (var sub in section!.Subsections!)
     {
         var thumb = GetConnectionThumb(sub.Link?.Url);
@@ -43,23 +43,22 @@
             <a href="@sub.Link.Url"
                target="@(sub.Link.Url.IsExternalUrl() ? "_blank" : null)"
                rel="@(sub.Link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)"
-               class="group flex items-center gap-4 p-4 rounded-2xl border border-slate-100 bg-white hover:border-slate-300 hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-slate-900/20">
-                <div class="w-14 h-14 rounded-xl overflow-hidden bg-slate-50 shrink-0 border border-slate-100 flex items-center justify-center relative">
-                    <i class="fas fa-link text-slate-200 absolute z-0"></i>
-                    @if (!string.IsNullOrEmpty(thumb))
-                    {
+               class="cv2-conn">
+                @if (!string.IsNullOrEmpty(thumb))
+                {
+                    <div class="cv2-conn-thumb">
                         <img src="@Images.Thumb(thumb)"
                              alt="@(sub.Link?.Label ?? sub.Subtitle ?? "Related symbol")"
-                             class="absolute inset-0 w-full h-full object-cover z-10" />
-                    }
+                             loading="lazy" />
+                    </div>
+                }
+
+                <div class="cv2-conn-body">
+                    <h4 class="cv2-h4">@sub.Subtitle</h4>
+                    <p class="cv2-label" style="margin:2px 0 0">Related Symbol</p>
                 </div>
 
-                <div class="min-w-0 flex-1">
-                    <h4 class="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">@sub.Subtitle</h4>
-                    <p class="text-[10px] text-slate-400 font-bold uppercase mt-0.5">Related Symbol</p>
-                </div>
-
-                <i class="fas fa-chevron-right text-slate-200 group-hover:text-slate-900 transition-all mr-2 text-xs"></i>
+                <i class="fas fa-chevron-right" aria-hidden="true"></i>
             </a>
         }
     }

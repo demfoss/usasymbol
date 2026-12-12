@@ -1,19 +1,34 @@
 @model USASymbol.Models.ViewModels.DinosaurDetailViewModel
 @using System.Globalization
 @using USASymbol.Extensions
+@using USASymbol.Models.Content
 @using USASymbol.Models.ViewModels
 @inject IImageUrlService Images
 
+
 @{
+    // Dinosaur detail page (2026-12 redesign). Same fp-* system as Flag.cshtml.
+    // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky.
+    // Removed vs the old template: left TOC + mobile TOC button, hero partial, "Symbolic meaning" box,
+    // inline "more symbols", state quiz, author box, latest-content rail.
+    ViewData["BodyClass"] = "dinosaur-detail-page";
+
+    var us = CultureInfo.GetCultureInfo("en-US");
+    string? audioSrc = null;
+    var heroContain = false;
+    var showMeaning = false;
+    var meaningRendered = false;
+
     var dinosaurName = SymbolDetailViewModel.FirstNonEmpty(Model.DinosaurContent?.Title, Model.Symbol?.Name) ?? "State Dinosaur";
     var stateName = Model.State.Name;
     var adoptedYear = Model.DinosaurContent?.AdoptedYear ?? Model.Symbol.AdoptedYear ?? 0;
-    var colors = Model.Colors;
     var designationRaw = (Model.Symbol.Designation ?? "").Trim();
     var designation = string.IsNullOrWhiteSpace(designationRaw)
         ? "State Dinosaur"
         : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(designationRaw.ToLowerInvariant());
+    var subjectName = dinosaurName;
     var h1 = $"{stateName} {designation}: {dinosaurName}";
+    var scientificName = Model.DinosaurContent?.ScientificName ?? Model.Symbol.ScientificName ?? "";
 
     ViewData["Title"] = Model.DinosaurContent?.SeoTitle ?? h1;
     var descRaw = Model.DinosaurContent?.SeoDescription ?? "";
@@ -24,114 +39,244 @@
     ViewData["OgType"] = "article";
     ViewData["Canonical"] = Model.Symbol.ToSymbolUrl(Model.State.Slug);
 
+    var heroImage = Model.Symbol.ImageUrl;
+    var heroAlt = dinosaurName;
+    var heroCaption = "";
+
     var quickFacts = (Model.DinosaurContent?.QuickFacts ?? new List<QuickFactItem>())
         .Where(x => !string.IsNullOrWhiteSpace(x?.Value))
         .ToList();
     var introText = Model.DinosaurContent?.IntroText ?? string.Empty;
-    var heroDescriptionSource = !string.IsNullOrWhiteSpace(descRaw)
-        ? descRaw
-        : !string.IsNullOrWhiteSpace(introText)
-            ? introText
-            : $"The {dinosaurName} is recognized as the official {designation.ToLowerInvariant()} of {stateName}.";
-    heroDescriptionSource = System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, @"\[(.*?)\]\((.*?)\)", "$1");
-    var heroDescription = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, "<.*?>", " ")).Trim();
-    var heroModel = new SymbolHeroViewModel
-    {
-        PageModel = Model,
-        BackgroundClass = "bg-[linear-gradient(180deg,#1b2230_0%,#1f2735_100%)]",
-        TopRuleClass = "bg-gradient-to-r from-sky-300/0 via-sky-300/70 to-amber-200/0",
-        PrimaryGlowClass = "bg-amber-300/10",
-        SecondaryGlowClass = "bg-sky-200/10",
-        AccentDotClass = "bg-amber-300",
-        MediaBackgroundClass = "bg-slate-100/10",
-        FallbackIconClass = "fa-solid fa-bone",
-        Title = h1,
-        Subtitle = Model.DinosaurContent?.ScientificName,
-        Description = heroDescription,
-        LegalReference = Model.Legislation,
-        ImageUrl = Model.Symbol.ImageUrl,
-        ImageAlt = dinosaurName,
-        FigureTitle = dinosaurName,
-        FigureSubtitle = $"Official {designation} of {stateName}",
-        ImageLinkUrl = Model.Symbol.ImageUrl,
-        EyebrowItems = new List<string> { stateName, designation, adoptedYear > 0 ? $"Adopted {adoptedYear}" : string.Empty }
-    };
+    var briefText = !string.IsNullOrWhiteSpace(introText)
+        ? introText
+        : $"The {dinosaurName} is recognized as the official {designation.ToLowerInvariant()} of {stateName}.";
+
+    var tabSections = (Model.DinosaurContent?.Sections ?? new List<DinosaurSection>())
+        .Select(s => (Id: s.Id, Label: string.IsNullOrWhiteSpace(((IContentSection)s).NavLabel) ? s.Title : ((IContentSection)s).NavLabel!))
+        .ToList();
+
+    var heroFacts = quickFacts.Take(5).ToList();
+    var glanceFacts = quickFacts.Skip(5).ToList();
+    var hasAudio = !string.IsNullOrWhiteSpace(audioSrc);
+    var hasGlance = glanceFacts.Any() || hasAudio;
+    var hasBrief = !string.IsNullOrWhiteSpace(briefText);
+
+    var leadSource = !string.IsNullOrWhiteSpace(descRaw) ? descRaw
+        : !string.IsNullOrWhiteSpace(introText) ? introText
+        : $"The {subjectName} is recognized as the official {designation.ToLowerInvariant()} of {stateName}.";
+    var lead = System.Net.WebUtility.HtmlDecode(
+        System.Text.RegularExpressions.Regex.Replace(
+            System.Text.RegularExpressions.Regex.Replace(
+                System.Text.RegularExpressions.Regex.Replace(leadSource, @"\[(.*?)\]\((.*?)\)", "$1"),
+                "<.*?>", " "),
+            @"\*\*(.*?)\*\*", "$1")).Trim();
+
+    var eyebrow = new List<string> { stateName, designation };
+    if (adoptedYear > 0) { eyebrow.Add($"Since {adoptedYear}"); }
+
+    var heroSrcSet = string.IsNullOrWhiteSpace(heroImage) ? "" : string.Join(", ",
+        $"{Images.Hero(heroImage, 480)} 480w", $"{Images.Hero(heroImage, 768)} 768w", $"{Images.Hero(heroImage, 1200)} 1200w");
+
+    var typePlural = Model.SymbolTypePlural ?? "";
+    var typePluralLabel = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(typePlural.Replace("-", " ").ToLowerInvariant());
+
+    var tabs = new List<(string Href, string Label)>();
+    if (hasBrief) { tabs.Add(("#overview", "Overview")); }
+    if (hasGlance) { tabs.Add(("#at-a-glance", "At a glance")); }
+    foreach (var t in tabSections) { tabs.Add(($"#section-{t.Id}", t.Label)); }
+    if (Model.HasFaq) { tabs.Add(("#faq", "FAQ")); }
 }
 
-<nav class="border-b border-slate-200/70 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/60" aria-label="Breadcrumb">
-    <div class="max-w-[1440px] mx-auto px-4 py-3 xl:px-8">
-        @await Html.PartialAsync("_Breadcrumbs", Model)
-    </div>
-</nav>
+@section Styles {
+    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/symbol-animals.css" asp-append-version="true" />
+}
 
-<div id="top"></div>
-
-<div class="max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 py-6 lg:py-10">
-    <article class="symbol-editorial w-full">
-        <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[200px_minmax(0,1fr)_300px] xl:gap-[2px] 2xl:grid-cols-[216px_minmax(0,760px)_320px] 2xl:justify-center 2xl:gap-12 relative">
-            @await Html.PartialAsync("_SymbolHero", heroModel)
-
-            <aside class="hidden xl:block relative h-full">
-                <div class="sticky top-24 pb-10">
-                    @await Html.PartialAsync("_TocSidebar", Model)
-                </div>
-            </aside>
-
-            <div class="min-w-0">
-                @{
-                    IHtmlContent dinosaurOverviewBody = !string.IsNullOrEmpty(introText)
-                        ? introText.RenderAutoLinks()
-                        : new HtmlString($"<p>The {Html.Encode(dinosaurName)} is recognized as the official {Html.Encode(designation.ToLowerInvariant())} of {Html.Encode(stateName)}.</p>");
-                }
-                @await Html.PartialAsync("_Overview", null, new ViewDataDictionary(ViewData) {
-                    { "Heading", $"{designation} of {stateName}" },
-                    { "Body", dinosaurOverviewBody }
-                })
-
-                @if (quickFacts.Any())
+<div class="fp-page">
+    <header class="fp-head">
+        <div class="fp-wrap fp-head-grid@(string.IsNullOrWhiteSpace(heroImage) ? " fp-head-grid--solo" : "")">
+            <div class="fp-head-copy">
+                <nav class="fp-crumbs" aria-label="Breadcrumb">
+                    @if (Model.IsNationalSymbol)
+                    {
+                        <a href="/national-symbols">National symbols</a>
+                    }
+                    else
+                    {
+                        <a href="/states/@Model.State.Slug">@stateName</a><span> / </span><a href="/symbols">State symbols</a>@if (!string.IsNullOrWhiteSpace(typePlural)) { <span> / </span><a href="/symbols/@typePlural">@typePluralLabel</a> }
+                    }
+                </nav>
+                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
+                <h1>@h1</h1>
+                @if (!string.IsNullOrWhiteSpace(scientificName))
                 {
-                    <div class="lg:hidden">
-                        @await Html.PartialAsync("_QuickFacts", quickFacts)
-                    </div>
+                    <p class="fp-sci">@scientificName</p>
+                }
+                <p class="fp-lead">@lead</p>
+
+                @if (heroFacts.Any())
+                {
+                    <dl class="fp-facts" aria-label="Key facts">
+                        @foreach (var fact in heroFacts)
+                        {
+                            <div>
+                                <dt>@fact.Label</dt>
+                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
+                            </div>
+                        }
+                    </dl>
                 }
 
-                <div class="article-content relative site-content">
-                    @await Html.PartialAsync("_DinosaurSections", Model)
-                </div>
-
-                <div class="content-divider">
-                    @await Html.PartialAsync("_Faq", Model)
-                </div>
-
-                @await Component.InvokeAsync("InlineQuiz", new { mode = "state", stateName = Model.State?.Name })
-
-                <section id="sources" class="content-divider">
-                    @await Html.PartialAsync("_Sources", Model)
-                </section>
-
-
-                <div class="content-divider">
-                    @await Html.PartialAsync("_AuthorBox", Model.AuthorBox)
+                <div class="fp-meta" data-nosnippet>
+                    <a href="/about/artsiom-dusau">Reviewed by Artsiom Dusau</a>
+                    @if (Model.DateModified.HasValue)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <time datetime="@Model.DateModified.Value.ToString("yyyy-MM-dd")">Updated @Model.DateModified.Value.ToString("MMM d, yyyy", us)</time>
+                    }
+                    <span aria-hidden="true">·</span>
+                    @await Html.PartialAsync("_CiteButton", Model)
                 </div>
             </div>
 
-            <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-                <div class="sidebar-content space-y-10">
-                    @await Html.PartialAsync("_RelatedSymbols", Model)
-                    @await Html.PartialAsync("_RelatedStatesSidebar", Model)
+            @if (!string.IsNullOrWhiteSpace(heroImage))
+            {
+                <div class="fp-hero-media">
+                    <figure class="fp-hero-figure fp-hero-figure--@(heroContain ? "contain" : "photo")">
+                        <img src="@Images.Hero(heroImage, 1200)" srcset="@heroSrcSet"
+                             sizes="(max-width: 1023px) 100vw, 500px"
+                             alt="@heroAlt" width="1200" height="900"
+                             loading="eager" fetchpriority="high" />
+                    </figure>
+                    @if (!string.IsNullOrWhiteSpace(heroCaption))
+                    {
+                        <p class="fp-hero-caption">@heroCaption</p>
+                    }
                 </div>
-            </aside>
+            }
         </div>
 
-        @if (ViewData["LatestContentRail"] is USASymbol.Models.ViewModels.LatestContentRailViewModel latestContentRail && latestContentRail.Items.Any())
+        @if (tabs.Count > 1)
         {
-            <div class="mt-14">
-                @await Html.PartialAsync("_LatestContentRail", latestContentRail)
-            </div>
+            <nav class="fp-tabs" aria-label="On this page">
+                <div class="fp-wrap">
+                    @foreach (var tab in tabs)
+                    {
+                        <a href="@tab.Href">@tab.Label</a>
+                    }
+                </div>
+            </nav>
         }
+    </header>
+
+    <article class="fp-wrap fp-layout">
+        <div class="article-content">
+            <div id="top"></div>
+
+            @if (hasBrief)
+            {
+                <section id="overview" class="fp-brief">
+                    <p class="fp-eyebrow">In brief</p>
+                    <p>@briefText.RenderAutoLinks()</p>
+                </section>
+            }
+
+            @if (hasGlance)
+            {
+                <section id="at-a-glance" class="fp-section">
+                    <h2>@subjectName at a glance</h2>
+                    @if (glanceFacts.Any())
+                    {
+                        <dl class="fp-facts fp-facts--flat">
+                            @foreach (var fact in glanceFacts)
+                            {
+                                <div>
+                                    <dt>@fact.Label</dt>
+                                    <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
+                                </div>
+                            }
+                        </dl>
+                    }
+                    @if (hasAudio)
+                    {
+                        <div class="fp-audio">
+                            <p class="fp-audio-title"><i class="fa-solid fa-headphones" aria-hidden="true"></i> Songs and calls</p>
+                            <div class="plyr__audio-container">
+                                <audio id="birdPlayer" class="plyr w-full" controls preload="none">
+                                    <source src="@audioSrc" type="audio/mp3" />
+                                </audio>
+                            </div>
+                            <p class="fp-note">
+                                Audio licensed under
+                                <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="nofollow noopener noreferrer">CC BY-NC-SA 4.0</a>
+                            </p>
+                        </div>
+                    }
+                </section>
+            }
+
+            @await Html.PartialAsync("_DinosaurSections", Model)
+
+            @if (Model.HasFaq)
+            {
+                <section id="faq" class="fp-section">
+                    <h2>Quick answers</h2>
+                    <div class="fp-faq">
+                        @{ var faqIndex = 0; }
+                        @foreach (var item in Model.Faq!)
+                        {
+                            <details open="@(faqIndex++ == 0)">
+                                <summary>@item.Question</summary>
+                                <p>@item.Answer.RenderAutoLinks()</p>
+                            </details>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (Model.HasSources)
+            {
+                <section id="sources" class="fp-section">
+                    <h2>Sources</h2>
+                    <ul class="fp-sources">
+                        @foreach (var src in Model.Sources!)
+                        {
+                            <li>
+                                @if (!string.IsNullOrWhiteSpace(src.Url))
+                                {
+                                    <a href="@src.Url" target="_blank" rel="noopener">@src.Name</a>
+                                }
+                                else
+                                {
+                                    <span>@src.Name</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <p class="fp-note">Found an error? <a href="/contact">Report it here</a>.</p>
+                </section>
+            }
+
+            @if (!Model.IsNationalSymbol)
+            {
+                @await Component.InvokeAsync("SymbolContext", new { model = Model, part = "prevnext" })
+            }
+
+            <div class="fp-mobile-extras">
+                @await Html.PartialAsync("_RelatedSymbols", Model)
+                @await Html.PartialAsync("_RelatedStatesSidebar", Model)
+            </div>
+        </div>
+
+        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
+            <div class="sidebar-content space-y-10">
+                @await Html.PartialAsync("_RelatedSymbols", Model)
+                @await Html.PartialAsync("_RelatedStatesSidebar", Model)
+
+            </div>
+        </aside>
     </article>
 </div>
 
-@await Html.PartialAsync("_TocMobileFab", Model)
 @await Html.PartialAsync("_StructuredData", Model)
 @await Html.PartialAsync("_Scripts")

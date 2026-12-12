@@ -38,133 +38,57 @@
                                  string.IsNullOrWhiteSpace(asset.Section));
     var fallbackMeaningSectionId = sections.Cast<SealSection>().FirstOrDefault()?.Id ?? string.Empty;
 
-    var imIdx = -1;
-    var imAt = USASymbol.Models.ViewModels.InlineMoreViewModel.AfterIndexFor(sections.Cast<SealSection>().Cast<object>().Count()) + 1;
-    var imAt2 = USASymbol.Models.ViewModels.InlineMoreViewModel.SecondAfterIndexFor(sections.Cast<SealSection>().Cast<object>().Count()) + 1;
     foreach (var item in sections.Cast<SealSection>())
     {
-        imIdx++;
-        if (imIdx == imAt && imAt > 0 && ViewData["SuppressInlineMore"] as bool? != true && Model is USASymbol.Models.ViewModels.ISymbolDetailViewModel imModel)
+        var sectionAssets = visualAssets
+            .Where(asset => asset != null &&
+                            !string.IsNullOrWhiteSpace(asset.Src) &&
+                            string.Equals(asset.Section, item.Id, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        // Elements and versions render inside their section, after the prose.
+        var extraBuilder = new List<Microsoft.AspNetCore.Html.IHtmlContent>();
+        if (item.Elements?.Any() == true)
         {
-            @await Html.PartialAsync("_InlineMoreSymbols", imModel)
+            var elementItems = item.Elements
+                .Select(s => new SymbolDisplayItem
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    Image = s.Image,
+                    Paragraphs = (IReadOnlyList<string>)(s.Paragraphs ?? new List<string>()),
+                })
+                .ToList();
+            extraBuilder.Add(await Html.PartialAsync(
+                "_FpTextElements",
+                (IReadOnlyList<SymbolDisplayItem>)elementItems,
+                new ViewDataDictionary(ViewData) { ["FpBasePath"] = $"{Model.AssetBasePath}/{stateSlug}/elements" }));
         }
-        if (imIdx == imAt2 && imAt2 > 0 && ViewData["SuppressInlineMore"] as bool? != true && Model is USASymbol.Models.ViewModels.ISymbolDetailViewModel imModel2)
+        if (item.Versions?.Any() == true)
         {
-            @await Html.PartialAsync("_InlineMoreSymbols", imModel2, new ViewDataDictionary(ViewData) { ["InlineMorePart"] = 2 })
+            var versionItems = item.Versions
+                .Select(v => new VersionDisplayItem
+                {
+                    Name = v.Name,
+                    Years = v.Years,
+                    Image = v.Image,
+                    Description = v.Description
+                })
+                .ToList();
+            extraBuilder.Add(await Html.PartialAsync(
+                "_FpTextVersions",
+                (IReadOnlyList<VersionDisplayItem>)versionItems,
+                new ViewDataDictionary(ViewData) { ["FpBasePath"] = $"{Model.AssetBasePath}/{stateSlug}/versions" }));
+        }
+        Microsoft.AspNetCore.Html.IHtmlContent? extraHtml = null;
+        if (extraBuilder.Count > 0)
+        {
+            var combined = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
+            foreach (var part in extraBuilder) { combined.AppendHtml(part); }
+            extraHtml = combined;
         }
 
-        var isVersionsSection = item.Versions?.Any() == true;
-        var isElementsSection = item.Elements?.Any() == true;
-
-        <div id="section-@item.Id" class="scroll-mt-28 py-10 lg:py-12 border-t border-slate-200/70 first:border-t-0 first:pt-0">
-            @if (isVersionsSection || isElementsSection)
-            {
-                <header class="mb-6 lg:mb-8">
-                    <div class="flex items-start gap-3">
-                        <h2 class="text-[2rem] leading-[1.04] font-bold tracking-tight text-slate-900 lg:text-[3.1rem]">
-                            @item.Title
-                        </h2>
-                    </div>
-                </header>
-            }
-            else
-            {
-                @await Html.PartialAsync("Components/Content/_SectionHeader", (IContentSection)item)
-            }
-
-            @{
-                var sectionAssets = visualAssets
-                    .Where(asset => asset != null &&
-                                    !string.IsNullOrWhiteSpace(asset.Src) &&
-                                    string.Equals(asset.Section, item.Id, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-            }
-
-            @foreach (var asset in sectionAssets)
-            {
-                @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", asset)
-            }
-
-            @if (item.Paragraphs?.Any() == true)
-            {
-                <div class="prose prose-slate prose-base lg:prose-lg max-w-none text-slate-800">
-                    @for (var i = 0; i < item.Paragraphs.Count; i++)
-                    {
-                        <p class="@(i == 0 ? "text-[1.12rem] font-medium leading-8 text-slate-900" : "")">
-                            @item.Paragraphs[i].RenderAutoLinks()
-                        </p>
-                    }
-                </div>
-            }
-
-            @if (item.Subsections?.Any() == true)
-            {
-                <div class="mt-8 space-y-10">
-                    @foreach (var sub in item.Subsections)
-                    {
-                        <article class="pt-8 border-t border-slate-200/70 first:border-t-0 first:pt-0">
-                            <h3 class="text-[1.15rem] lg:text-[1.35rem] font-semibold text-slate-900 mb-3">@sub.Subtitle</h3>
-                            @if (!string.IsNullOrWhiteSpace(sub.Text))
-                            {
-                                <div class="prose prose-slate prose-base lg:prose-lg max-w-none text-slate-700">
-                                    <p>@sub.Text.RenderAutoLinks()</p>
-                                </div>
-                            }
-                            @if (sub.ListItems?.Any() == true)
-                            {
-                        <ul class="mt-4 space-y-2 text-sm text-slate-700">
-                                    @foreach (var listItem in sub.ListItems)
-                                    {
-                                        <li class="pl-5 relative before:content-['-'] before:absolute before:left-0 before:text-slate-400">
-                                            @listItem.RenderListItem()
-                                        </li>
-                                    }
-                                </ul>
-                            }
-                        </article>
-                    }
-                </div>
-            }
-
-            @if (item.Elements?.Any() == true)
-            {
-                var elementItems = item.Elements
-                    .Select(s => new SymbolDisplayItem
-                    {
-                        Id = s.Id,
-                        Name = s.Name,
-                        Image = s.Image,
-                        Paragraphs = (IReadOnlyList<string>)(s.Paragraphs ?? new List<string>()),
-                    })
-                    .ToList();
-                @await Html.PartialAsync(
-                    "Components/Widgets/_SymbolsShowcase",
-                    ((IReadOnlyList<SymbolDisplayItem>)elementItems, $"{Model.AssetBasePath}/{stateSlug}/elements"))
-            }
-
-            @if (item.Versions?.Any() == true)
-            {
-                var versionItems = item.Versions
-                    .Select(v => new VersionDisplayItem
-                    {
-                        Name = v.Name,
-                        Years = v.Years,
-                        Image = v.Image,
-                        Description = v.Description
-                    })
-                    .ToList();
-                @await Html.PartialAsync(
-                    "Components/Widgets/_VersionsTimeline",
-                    ((IReadOnlyList<VersionDisplayItem>)versionItems, $"{Model.AssetBasePath}/{stateSlug}/versions"))
-            }
-
-            @if (item.Facts?.Any() == true)
-            {
-                @await Html.PartialAsync("Components/Widgets/_FactsCarousel", (IEnumerable<string>)item.Facts)
-            }
-
-            <div class="clear-both"></div>
-        </div>
+        @await Html.PartialAsync("_FpTextSection", (IContentSection)item, new ViewDataDictionary(ViewData) { ["FpAssets"] = sectionAssets, ["FpExtra"] = extraHtml })
 
         @if (!quoteRendered &&
             !string.IsNullOrWhiteSpace(quoteAfterSectionId) &&
@@ -197,7 +121,10 @@
             string.Equals(item.Id, string.IsNullOrWhiteSpace(meaningAfterSectionId) ? fallbackMeaningSectionId : meaningAfterSectionId, StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(meaningText))
         {
-            @await Html.PartialAsync("Components/Story/_MeaningBanner", (meaningTitle, meaningText))
+            <aside class="fp-callout">
+                <p class="fp-eyebrow">@meaningTitle</p>
+                <p>@meaningText.RenderAutoLinks()</p>
+            </aside>
             meaningRendered = true;
         }
     }
@@ -219,7 +146,10 @@
 
     if (!meaningRendered && !string.IsNullOrWhiteSpace(meaningText))
     {
-        @await Html.PartialAsync("Components/Story/_MeaningBanner", (meaningTitle, meaningText))
+        <aside class="fp-callout">
+            <p class="fp-eyebrow">@meaningTitle</p>
+            <p>@meaningText.RenderAutoLinks()</p>
+        </aside>
     }
 
     if (orphanVisualAssets.Any())
@@ -237,7 +167,5 @@
 }
 else
 {
-    <div class="text-sm text-slate-500">
-        @Model.EmptySectionsMessage
-    </div>
+    <p class="fp-note">@Model.EmptySectionsMessage</p>
 }

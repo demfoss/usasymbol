@@ -1,0 +1,384 @@
+@model string
+@functions {
+    private sealed class Tool
+    {
+        public string Name = "";
+        public string Url = "";
+        public string Icon = "";
+        public string Desc = "";
+        public string Head = "";
+        public string Helper = "";
+        public string[] Chips = new string[0];
+        public string Hint = "";
+        public string[] Steps = new string[0];
+        public string ExplH2 = "";
+        public string[] Paras = new string[0];
+        public string[] Faq = new string[0];
+        public string[] Related = new string[0];
+    }
+
+    private static readonly Dictionary<string, Tool> Catalog = new Dictionary<string, Tool>
+    {
+        ["take-home"] = new Tool { Name = "Take-Home Pay by State", Url = "/tools/take-home-pay-by-state", Icon = "fa-calculator", Desc = "See what a salary leaves you after taxes and rent." },
+        ["move"] = new Tool { Name = "Where Should We Move?", Url = "/tools/where-should-we-move", Icon = "fa-user-group", Desc = "Two sets of priorities, one shortlist of states." },
+        ["zip-lookup"] = new Tool
+        {
+            Name = "ZIP Code Lookup", Url = "/tools/zip-code-lookup", Icon = "fa-magnifying-glass-location", Desc = "Find the city, county and state behind any ZIP code.",
+            Head = "Look up a ZIP code", Helper = "Type a five-digit ZIP code and we will show the city, county and state it belongs to.",
+            Chips = new[] { "Try: 90210|zl-zip=90210|zl-form|", "Try: 10001|zl-zip=10001|zl-form|", "Try: 60601|zl-zip=60601|zl-form|" },
+            Hint = "Your result will appear here: the city, county and state for the ZIP code, plus the state flag.",
+            Steps = new[] { "Enter a ZIP code|Type any five-digit U.S. ZIP code into the box.", "Press Look Up|We match it against our location data in an instant.", "Read the result|See the city, county and state, then jump to the state page." },
+            ExplH2 = "What a ZIP code really tells you",
+            Paras = new[] {
+                "ZIP codes were created by the Postal Service to sort mail faster, not to draw neat map borders. The five digits narrow things down step by step: the first digit points to a broad group of states, the next two to a regional mail hub, and the last two to a local post office or delivery area.",
+                "Because ZIP codes follow delivery routes, they do not always line up with city or county lines. One ZIP code can touch two towns, and a single city can have dozens. That is why this tool shows the county too: it is a handy way to see where a code sits on the political map.",
+                "Students can use it to practice geography, teachers can build quick scavenger hunts, and anyone filling out a form can double-check that a code matches the right place." },
+            Faq = new[] {
+                "Does every ZIP code belong to exactly one city?|Not always. ZIP codes are built around mail delivery, so a code can cover parts of more than one community. The city shown is the one most associated with the code.",
+                "Can a ZIP code cross a county or state line?|It can happen, because delivery routes ignore borders when that is the practical way to reach homes. Most codes stay inside a single state.",
+                "Is this the same as a postal address check?|No. This is a geography lookup. It tells you where a ZIP code is, not whether a specific street address exists.",
+                "What if my ZIP code is not found?|Double-check the digits. Some codes are reserved for single organizations or P.O. boxes and may not appear in a place-based list." },
+            Related = new[] { "county", "distance", "population" } },
+        ["county"] = new Tool
+        {
+            Name = "County Finder", Url = "/tools/county-finder", Icon = "fa-map-location-dot", Desc = "Find which county a ZIP code or city belongs to.",
+            Head = "Find a county", Helper = "Search by ZIP code or by city name, then add a state if the city name is common.",
+            Chips = new[] { "Try: 30301|cf-mode=zip;cf-zip=30301|cf-form|", "Try: Austin|cf-mode=city;cf-city=Austin;cf-state=TX|cf-form|", "Try: Denver|cf-mode=city;cf-city=Denver;cf-state=CO|cf-form|" },
+            Hint = "Your result will appear here: the county (or counties) for the ZIP code or city you search.",
+            Steps = new[] { "Choose how to search|Pick ZIP code or City from the Search by menu.", "Enter the place|Type the ZIP code or city, and narrow by state if you like.", "Find the county|Press Find County and see which county it belongs to." },
+            ExplH2 = "Why counties matter",
+            Paras = new[] {
+                "Counties are the workhorses of local government. They run courts, keep land records, manage elections and often handle roads and public health. If you are registering a car, filing a deed or looking up a property record, the county is usually where that paperwork lives.",
+                "Not every state uses the word county. Louisiana has parishes, and Alaska has boroughs. Cities can also sit inside more than one county, which is why a city search may return several matches.",
+                "Use the finder for homework, for a move, or just to satisfy your curiosity about where your town fits on the map." },
+            Faq = new[] {
+                "Can a city be in more than one county?|Yes. Larger cities sometimes spread across a county line, so you may see more than one county in the result.",
+                "Why add a state when searching by city?|Many city names repeat across the country. Choosing a state makes sure you get the Springfield you meant.",
+                "Does every state have counties?|Almost every state does, but Louisiana calls them parishes and Alaska has boroughs and census areas.",
+                "Is the county the same as the city?|No. A county is a larger regional unit that usually contains several cities and towns." },
+            Related = new[] { "zip-lookup", "population", "timezone" } },
+        ["population"] = new Tool
+        {
+            Name = "Population Lookup", Url = "/tools/population-lookup", Icon = "fa-people-group", Desc = "Look up the population of a ZIP code or city.",
+            Head = "Look up a population", Helper = "Search by ZIP code or by city, then read the population figure we have on file.",
+            Chips = new[] { "Try: 60601|pl-mode=zip;pl-zip=60601|pl-form|", "Try: Chicago|pl-mode=city;pl-city=Chicago;pl-state=IL|pl-form|", "Try: Seattle|pl-mode=city;pl-city=Seattle;pl-state=WA|pl-form|" },
+            Hint = "Your result will appear here: the population for the ZIP code or city you search, with its state.",
+            Steps = new[] { "Pick ZIP code or City|Use the Search by menu to choose your starting point.", "Enter the place|Type it in, and select a state for city searches.", "See the population|Press the button to get the figure and place details." },
+            ExplH2 = "Reading population numbers wisely",
+            Paras = new[] {
+                "Population figures are snapshots. They come from counts and estimates made at a certain moment, and places grow or shrink over time. Treat any number as a good guide to size, not an exact head count for today.",
+                "ZIP code populations and city populations are not the same thing. A ZIP code is a mail delivery zone, so its number can be tiny or huge compared with the city it sits in. Comparing like with like keeps your conclusions honest.",
+                "For a classroom, try looking up a big city and a small town in the same state, then talk about why people gather where they do." },
+            Faq = new[] {
+                "Where do the numbers come from?|They come from the location data used across USA Symbol, which is based on public population counts and estimates.",
+                "Why can a ZIP code be larger than I expect?|ZIP codes follow mail routes, not neat neighborhoods, so some cover wide areas or many homes.",
+                "Is this a live count?|No. Population is measured periodically, so figures describe a past moment rather than this very second.",
+                "Can I compare two places?|Run two lookups one after the other, or explore the state rankings for side-by-side comparisons." },
+            Related = new[] { "county", "zip-lookup", "area-code" } },
+        ["area-code"] = new Tool
+        {
+            Name = "Area Code Lookup", Url = "/tools/area-code-lookup", Icon = "fa-phone", Desc = "Find the state and main cities for a telephone area code.",
+            Head = "Look up an area code", Helper = "Enter a three-digit telephone area code to see where it is used.",
+            Chips = new[] { "Try: 212|ac-code=212|ac-form|", "Try: 310|ac-code=310|ac-form|", "Try: 512|ac-code=512|ac-form|" },
+            Hint = "Your result will appear here: the state for the area code and its primary cities.",
+            Steps = new[] { "Type three digits|Enter the area code from a phone number, such as 212.", "Press Look Up|We search our area code list.", "See where it belongs|Read the state and the main cities it serves." },
+            ExplH2 = "A short story of area codes",
+            Paras = new[] {
+                "Area codes are the three digits at the front of a U.S. phone number. They were introduced so long-distance calls could be routed automatically, and they are part of a shared system used across the United States, Canada and several nearby countries.",
+                "A single big city may have several area codes layered on top of each other, while a thinly populated state may share one code across its whole territory. When a region runs short of numbers, a new code is often added instead of splitting the old one.",
+                "Mobile phones have blurred the link between code and place. Many people keep their original number after moving, so an area code shows where a number started, not necessarily where its owner lives." },
+            Faq = new[] {
+                "Does an area code prove where someone lives?|No. Phone numbers travel with people, so the code shows where the number was first assigned.",
+                "Why do some cities have more than one area code?|When one code runs out of numbers, a second code can be laid over the same area.",
+                "Are all area codes for U.S. states?|Most are, but the same numbering system also covers Canada and some other countries, so a few codes belong elsewhere.",
+                "What if my code is not found?|Check the digits. Some codes are reserved for special services and are not tied to a state." },
+            Related = new[] { "timezone", "zip-lookup", "state-abbr" } },
+        ["timezone"] = new Tool
+        {
+            Name = "Time Zone Finder", Url = "/tools/timezone-finder", Icon = "fa-clock", Desc = "Find the time zone and UTC offset for a state or ZIP code.",
+            Head = "Find a time zone", Helper = "Choose a state or enter a ZIP code to see its time zone, UTC offset and a live clock.",
+            Chips = new[] { "Try: Texas|tz-mode=state;tz-state=TX|tz-form|", "Try: Hawaii|tz-mode=state;tz-state=HI|tz-form|", "Try: 60601|tz-mode=zip;tz-zip=60601|tz-form|" },
+            Hint = "Your result will appear here: the time zone, its UTC offset and the current local time.",
+            Steps = new[] { "Choose State or ZIP code|Use the Search by menu to pick your starting point.", "Select the place|Pick a state or type a ZIP code.", "Read the time|See the zone, the UTC offset and the current local time." },
+            ExplH2 = "How U.S. time zones work",
+            Paras = new[] {
+                "The contiguous United States is split into the Eastern, Central, Mountain and Pacific zones, with Alaska and Hawaii in zones of their own. Zone boundaries follow state and county lines rather than straight lines of longitude, which keeps neighbors on the same clock.",
+                "Several states are divided by a zone line, so one state can have two clocks. Most of the country also moves its clocks for daylight saving time, though Hawaii and most of Arizona stay put all year.",
+                "UTC offsets are handy for scheduling calls across the country. Subtract or add the difference between the two offsets and you know how many hours apart the places are." },
+            Faq = new[] {
+                "Can a state have two time zones?|Yes. A number of states are split by a zone boundary, so ZIP code search can be more precise than state search.",
+                "What is a UTC offset?|It is how many hours a local clock is ahead of or behind Coordinated Universal Time.",
+                "Does every state change its clocks?|Most do. Hawaii and most of Arizona stay on standard time all year.",
+                "Why does the clock change in summer?|Daylight saving time moves clocks forward to shift evening daylight, so the offset is different for part of the year." },
+            Related = new[] { "area-code", "distance", "zip-lookup" } },
+        ["distance"] = new Tool
+        {
+            Name = "ZIP Code Distance Calculator", Url = "/tools/distance-calculator", Icon = "fa-ruler", Desc = "Measure the straight-line distance between two ZIP codes.",
+            Head = "Compare two ZIP codes", Helper = "Enter a starting ZIP code and a destination ZIP code to get the straight-line distance.",
+            Chips = new[] { "Try: New York to Los Angeles|dc-from=10001;dc-to=90001|dc-form|", "Try: Chicago to Dallas|dc-from=60601;dc-to=75201|dc-form|" },
+            Hint = "Your result will appear here: the distance in miles and kilometers between the two ZIP codes.",
+            Steps = new[] { "Enter two ZIP codes|Fill in the From and To boxes, or use the swap button.", "Press Calculate|We measure the line between the two places.", "Read the distance|See miles and kilometers side by side." },
+            ExplH2 = "Straight-line distance versus the road",
+            Paras = new[] {
+                "This calculator measures as the crow flies: the shortest path over the curved surface of the Earth between two points. That is the distance a bird or a plane would cover, ignoring detours.",
+                "Driving distance is nearly always longer, because roads bend around mountains, rivers and cities. Use the straight-line number as a quick sense of scale, then check a map app for the actual route.",
+                "Teachers can turn it into a game: guess the distance between two far-apart ZIP codes first, then check how close you came." },
+            Faq = new[] {
+                "Is this the driving distance?|No. It is the straight-line distance between the center points of the two ZIP codes.",
+                "Why does it show miles and kilometers?|Both are common, so you can use whichever fits your project or classroom.",
+                "Which point of a ZIP code is measured?|We use a central point for each ZIP code, so very large ZIP areas may differ slightly from where you actually are inside them.",
+                "Can I swap the two ZIP codes?|Yes, the swap button flips From and To. The distance stays the same." },
+            Related = new[] { "parks", "timezone", "zip-lookup" } },
+        ["parks"] = new Tool
+        {
+            Name = "Nearest National Park Finder", Url = "/tools/nearest-national-parks", Icon = "fa-tree", Desc = "Find the closest national parks to any ZIP code.",
+            Head = "Find parks near you", Helper = "Enter your ZIP code and we will rank national parks by straight-line distance.",
+            Chips = new[] { "Try: 80202|np-zip=80202|np-form|", "Try: 89101|np-zip=89101|np-form|", "Try: 98101|np-zip=98101|np-form|" },
+            Hint = "Your result will appear here: the closest national parks, ranked by distance, with map links.",
+            Steps = new[] { "Enter your ZIP code|Type the ZIP code you are starting from.", "Press Find Nearest Parks|We measure the distance to each park.", "Pick a destination|Browse the ranked list and open a map link." },
+            ExplH2 = "Planning a national park trip",
+            Paras = new[] {
+                "National parks protect landscapes and stories that belong to everyone, from deserts and glaciers to forests and shorelines. Many people live closer to one than they realize, which makes a weekend trip easier to dream up.",
+                "Distances here are in a straight line, so treat them as a starting point. Mountain roads, seasonal closures and entrance gates can change how long a journey takes, and it is always smart to check the park's own page before you go.",
+                "Teachers and families can use the list to pick a park for a project, a bucket list or a road trip with a map and a snack bag." },
+            Faq = new[] {
+                "Is the distance the driving distance?|No. It is a straight-line estimate from your ZIP code to the park.",
+                "Does the list include other park units?|The list focuses on national parks. Monuments, seashores and historic sites are separate park units.",
+                "Why check the park website first?|Roads, trails and entrances can close because of weather or maintenance, so current conditions matter.",
+                "Can I search from any ZIP code?|Yes, any valid U.S. ZIP code works." },
+            Related = new[] { "distance", "zip-lookup", "county" } },
+        ["state-abbr"] = new Tool
+        {
+            Name = "State Abbreviation Finder", Url = "/tools/state-abbreviation-finder", Icon = "fa-flag-usa", Desc = "Look up any state's two-letter postal abbreviation.",
+            Head = "Search the abbreviation table", Helper = "Type a state name or a two-letter code and the table below filters as you type.",
+            Chips = new[] { "Try: Texas|abbr-search=Texas||", "Try: NY|abbr-search=NY||", "Try: Cal|abbr-search=Cal||" },
+            Steps = new[] { "Start typing|Enter a state name or abbreviation in the search box.", "Watch the table filter|Only matching states stay on screen.", "Copy the code|Use the copy button next to any abbreviation." },
+            ExplH2 = "Why states have two-letter codes",
+            Paras = new[] {
+                "The two-letter codes you see on envelopes and forms come from the Postal Service, which standardized them so that addresses could be read quickly by machines. They are all capital letters with no periods.",
+                "Some codes are easy to guess, like TX for Texas, but others surprise people. Several states share a first letter, so the code often uses a second letter from the name instead, which is how you end up with MA, MI, MN and MS.",
+                "Older abbreviations such as Calif. or Mass. still appear in writing and newspapers, but for addresses, forms and databases the two-letter postal code is the standard." },
+            Faq = new[] {
+                "Are postal abbreviations the same as traditional ones?|No. Traditional abbreviations like Penn. are different from the modern two-letter postal codes.",
+                "Do abbreviations include periods?|No. Postal abbreviations are two capital letters with no punctuation.",
+                "Do territories have codes too?|Yes, U.S. territories and the District of Columbia also have postal abbreviations.",
+                "Why are MA, ME and MD so similar?|Many states share a first letter, so the code borrows another letter from the name to stay unique." },
+            Related = new[] { "flashcards", "area-code", "zip-lookup" } },
+        ["flashcards"] = new Tool
+        {
+            Name = "State Capital Flashcards", Url = "/tools/state-capital-flashcards", Icon = "fa-clone", Desc = "Practice all 50 state capitals with flip cards.",
+            Head = "Practice the capitals", Helper = "Look at the state, guess the capital, then flip the card to check yourself.",
+            Steps = new[] { "Read the state|Each card shows a state name and its flag.", "Guess, then flip|Say the capital out loud, then click the card.", "Mark your score|Press Got it right and move to the next card." },
+            ExplH2 = "Tips for learning the capitals",
+            Paras = new[] {
+                "Memorizing fifty capitals sounds like a lot, but short, frequent practice works better than one long session. Run through a handful of cards, shuffle, and come back tomorrow. Your memory loves repetition spread over days.",
+                "Look for hooks. Some capitals share a name with a famous person, some are not the largest city in their state, and a few are surprisingly small. A story or a picture attached to a capital makes it stick.",
+                "Teachers can use the shuffle button for quick classroom warm-ups, and families can turn it into a road-trip quiz." },
+            Faq = new[] {
+                "Is the largest city always the capital?|No. In many states the capital is smaller than the biggest city, which is a classic trivia trap.",
+                "What does Shuffle do?|It mixes the order of the cards so you cannot rely on memorizing the sequence.",
+                "Does the score save?|The score tracks your current practice session on this page.",
+                "Can I learn more about a state?|Yes. The back of each card links to the full state page." },
+            Related = new[] { "state-abbr", "area-code", "move" } },
+        ["zip-gen"] = new Tool
+        {
+            Name = "Random ZIP Code Generator", Url = "/tools/random-zip-code-generator", Icon = "fa-envelope-open-text", Desc = "Generate real ZIP codes with city and state.",
+            Head = "Generate ZIP codes", Helper = "Choose how many ZIP codes you need and, if you like, a single state.",
+            Chips = new[] { "Try: Texas|zg-state=TX||zg-generate", "Try: California|zg-state=CA||zg-generate", "Try: Florida|zg-state=FL||zg-generate" },
+            Steps = new[] { "Set a count|Pick how many ZIP codes you want.", "Choose a state|Leave it on All states or narrow it down.", "Copy or download|Copy any code, or save the whole list as a text file." },
+            ExplH2 = "When a random ZIP code helps",
+            Paras = new[] {
+                "Developers, testers and teachers often need realistic sample data. A random ZIP code that actually exists makes a demo form or a spreadsheet exercise feel real, without using anybody's personal details.",
+                "Every result here pairs the ZIP code with its city and state, so you can check how the pieces fit together. Filtering by state is useful when you are testing something that only applies to one region.",
+                "These are place codes, not people. They do not point to a private home, and they are meant for practice, testing and learning." },
+            Faq = new[] {
+                "Are these real ZIP codes?|Yes. Each one comes from real location data and is paired with its city and state.",
+                "Can I get codes for one state only?|Yes. Choose a state before pressing the generate button.",
+                "How do I save the list?|Use the Download .txt button to save all results in a plain text file.",
+                "Can I get the same code twice?|Because results are random, repeats can happen across different rounds." },
+            Related = new[] { "city-gen", "address-gen", "zip-lookup" } },
+        ["city-gen"] = new Tool
+        {
+            Name = "Random City & State Generator", Url = "/tools/random-city-generator", Icon = "fa-city", Desc = "Generate real U.S. cities with their state.",
+            Head = "Generate cities", Helper = "Choose how many cities you want and, if you like, a single state.",
+            Chips = new[] { "Try: Ohio|cg-state=OH||cg-generate", "Try: Oregon|cg-state=OR||cg-generate", "Try: Georgia|cg-state=GA||cg-generate" },
+            Steps = new[] { "Set a count|Pick how many cities you want.", "Choose a state|Leave it on All states or pick one.", "Copy or download|Copy any result, or download the whole list." },
+            ExplH2 = "Fun ways to use random cities",
+            Paras = new[] {
+                "A random city is a quick spark for a geography game, a writing prompt or a classroom warm-up. Draw one, find it on a map, and ask what you can guess about the place before looking it up.",
+                "The list also works for testing apps and spreadsheets that need realistic place names. Each city is paired with its state, so the data always looks sensible.",
+                "Try drawing a handful and sorting them by state, or by which ones you have heard of. You may be surprised how many places you have never met." },
+            Faq = new[] {
+                "Are the cities real?|Yes. Every result is a real U.S. city shown with its state.",
+                "Can I limit results to one state?|Yes. Pick a state before generating.",
+                "Can I download the list?|Yes. The Download .txt button saves the results as a text file.",
+                "Are repeats possible?|Results are random, so the same city can show up again in a later round." },
+            Related = new[] { "zip-gen", "address-gen", "county" } },
+        ["address-gen"] = new Tool
+        {
+            Name = "Random Address Generator", Url = "/tools/random-address-generator", Icon = "fa-house", Desc = "Make a non-deliverable sample address for testing.",
+            Head = "Generate an address", Helper = "Pick a state or leave it on Any state, then press the button for a fresh sample address.",
+            Chips = new[] { "Try: Texas|ag-state=TX||ag-generate", "Try: New York|ag-state=NY||ag-generate", "Try: Washington|ag-state=WA||ag-generate" },
+            Steps = new[] { "Choose a state|Select one, or keep Any state.", "Press Generate|We pair a real city, state and ZIP code with a made-up street.", "Copy the address|Use the copy button to paste it into your form or test." },
+            ExplH2 = "A safe address for testing",
+            Paras = new[] {
+                "Testing a checkout form or filling a database with sample records needs addresses that look real. Using a real person's address is a bad idea, so a made-up street on a real city, state and ZIP code is the safer choice.",
+                "The street here is invented, which means the address is not deliverable and does not point to anyone's home. The city, state and ZIP code are real, so format checks and state lookups still behave like the real thing.",
+                "Please use these addresses only for testing, practice and demos, never to ship a package or fill out an official document." },
+            Faq = new[] {
+                "Is the address real?|The city, state and ZIP code are real, but the street is made up, so the address is not deliverable.",
+                "Can I use it to sign up for services?|No. It is intended for testing, QA and sample data only.",
+                "Can I pick a state?|Yes. Choose one from the menu or leave it on Any state.",
+                "How do I copy it?|Press the copy button and paste the address wherever you need it." },
+            Related = new[] { "zip-gen", "city-gen", "state-abbr" } },
+    };
+
+    private static readonly (string Url, string Title, string Desc)[] SiteLinks =
+    {
+        ("/states", "Explore all 50 states", "Flags, capitals, symbols and facts for every state."),
+        ("/rankings", "Browse state rankings", "See how the states stack up on many topics."),
+        ("/compare", "Compare two states", "Put two states side by side."),
+        ("/state-match", "Find your best-fit state", "Answer a few questions and see which states suit you."),
+        ("/collections", "Curated collections", "Hand-picked sets of symbols and facts to explore."),
+    };
+
+    private static string[] LinkSet(string key) => key switch
+    {
+        "zip-lookup" or "county" or "population" => new[] { "/states", "/rankings", "/compare" },
+        "area-code" or "timezone" or "state-abbr" => new[] { "/states", "/collections", "/compare" },
+        "distance" or "parks" => new[] { "/states", "/state-match", "/rankings" },
+        "flashcards" => new[] { "/states", "/collections", "/rankings" },
+        _ => new[] { "/states", "/rankings", "/state-match" }
+    };
+}
+@{
+    var parts = Model.Split(':');
+    var key = parts[0];
+    var part = parts.Length > 1 ? parts[1] : "";
+    Catalog.TryGetValue(key, out var t);
+}
+@if (t != null)
+{
+    if (part == "head")
+    {
+        <div class="tl-panel-head">
+            <span class="tl-panel-icon"><i class="fa-solid @t.Icon" aria-hidden="true"></i></span>
+            <div>
+                <h2>@t.Head</h2>
+                <p>@t.Helper</p>
+            </div>
+        </div>
+    }
+    else if (part == "try")
+    {
+        if (t.Chips.Length > 0)
+        {
+            <div class="tl-try" role="group" aria-label="Examples">
+                @foreach (var c in t.Chips)
+                {
+                    var f = c.Split('|');
+                    <button type="button" class="tl-chip" data-tl-fill="@f[1]" data-tl-form="@f[2]" data-tl-click="@f[3]">@f[0]</button>
+                }
+            </div>
+            <script>
+                document.addEventListener('click', function (e) {
+                    var b = e.target.closest ? e.target.closest('[data-tl-fill]') : null;
+                    if (!b) return;
+                    b.getAttribute('data-tl-fill').split(';').forEach(function (p) {
+                        var i = p.indexOf('=');
+                        var el = document.getElementById(p.slice(0, i));
+                        if (!el) return;
+                        el.value = p.slice(i + 1);
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    var f = b.getAttribute('data-tl-form');
+                    if (f) {
+                        var form = document.getElementById(f);
+                        if (form) {
+                            if (form.requestSubmit) { form.requestSubmit(); }
+                            else { form.dispatchEvent(new Event('submit', { cancelable: true })); }
+                        }
+                    }
+                    var c = b.getAttribute('data-tl-click');
+                    if (c) {
+                        var t = document.getElementById(c);
+                        if (t) { t.click(); }
+                    }
+                });
+            </script>
+        }
+    }
+    else if (part == "hint")
+    {
+        if (!string.IsNullOrEmpty(t.Hint))
+        {
+            <div class="tl-empty">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <p>@t.Hint</p>
+            </div>
+        }
+    }
+    else if (part == "extras")
+    {
+        <section class="tl-extra" aria-labelledby="tl-how-h">
+            <h2 class="tl-h2" id="tl-how-h">How it works</h2>
+            <ol class="tl-steps">
+                @{ var n = 0; }
+                @foreach (var s in t.Steps)
+                {
+                    n++;
+                    var sp = s.Split('|');
+                    <li class="tl-step">
+                        <span class="tl-step-num">@n</span>
+                        <h3>@sp[0]</h3>
+                        <p>@sp[1]</p>
+                    </li>
+                }
+            </ol>
+        </section>
+
+        <section class="tl-extra tl-prose">
+            <h2 class="tl-h2">@t.ExplH2</h2>
+            @foreach (var p in t.Paras)
+            {
+                <p>@p</p>
+            }
+        </section>
+
+        <section class="tl-extra" aria-labelledby="tl-faq-h">
+            <h2 class="tl-h2" id="tl-faq-h">Frequently asked questions</h2>
+            <div class="tl-faq">
+                @foreach (var q in t.Faq)
+                {
+                    var qa = q.Split('|');
+                    <details>
+                        <summary>@qa[0]</summary>
+                        <p>@qa[1]</p>
+                    </details>
+                }
+            </div>
+        </section>
+
+        <section class="tl-extra" aria-labelledby="tl-rel-h">
+            <h2 class="tl-h2" id="tl-rel-h">Related tools</h2>
+            <div class="tl-rel-grid">
+                @foreach (var rk in t.Related)
+                {
+                    if (!Catalog.TryGetValue(rk, out var r)) { continue; }
+                    <a class="tl-rel-card" href="@r.Url">
+                        <span class="tl-tool-icon"><i class="fa-solid @r.Icon" aria-hidden="true"></i></span>
+                        <span class="tl-rel-body"><strong>@r.Name</strong><span>@r.Desc</span></span>
+                    </a>
+                }
+            </div>
+            <div class="tl-link-row">
+                @foreach (var lu in LinkSet(key))
+                {
+                    var l = SiteLinks.First(x => x.Url == lu);
+                    <a class="tl-link-card" href="@l.Url"><strong>@l.Title</strong><span>@l.Desc</span></a>
+                }
+            </div>
+        </section>
+    }
+}

@@ -1,10 +1,24 @@
 @model USASymbol.Models.ViewModels.MammalDetailViewModel
 @using System.Globalization
 @using USASymbol.Extensions
+@using USASymbol.Models.Content
 @using USASymbol.Models.ViewModels
 @inject IImageUrlService Images
 
+
 @{
+    // Mammal detail page (2026-12 redesign). Same fp-* system as Flag.cshtml.
+    // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky.
+    // Removed vs the old template: left TOC + mobile TOC button, hero partial, "Symbolic meaning" box,
+    // inline "more symbols", state quiz, author box, latest-content rail.
+    ViewData["BodyClass"] = "mammal-detail-page";
+
+    var us = CultureInfo.GetCultureInfo("en-US");
+    string? audioSrc = null;
+    var heroContain = false;
+    var showMeaning = false;
+    var meaningRendered = false;
+
     var mammalName = SymbolDetailViewModel.FirstNonEmpty(
         Model.MammalContent?.CommonName,
         Model.MammalContent?.Title,
@@ -12,49 +26,19 @@
     var scientificName = Model.MammalContent?.ScientificName ?? Model.Symbol.ScientificName ?? "";
     var stateName = Model.State.Name;
     var adoptedYear = Model.MammalContent?.AdoptedYear ?? Model.Symbol.AdoptedYear ?? 0;
-    var colors = Model.Colors;
 
     var designationRaw = (Model.Symbol.Designation ?? "").Trim();
     var designation = string.IsNullOrWhiteSpace(designationRaw)
         ? "State Symbol"
         : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(designationRaw.ToLowerInvariant());
+    var subjectName = mammalName;
 
     var h1 = Model.IsNationalSymbol ? mammalName : $"{stateName} {designation}: {mammalName}";
     var descRaw = Model.MammalContent?.SeoDescription ?? "";
     var introText = Model.MammalContent?.IntroText ?? string.Empty;
-    var heroDescriptionSource = !string.IsNullOrWhiteSpace(descRaw)
-        ? descRaw
-        : !string.IsNullOrWhiteSpace(introText)
-            ? introText
-            : $"The {mammalName} is recognized as the official {designation.ToLowerInvariant()} of {stateName}.";
-    heroDescriptionSource = System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, @"\[(.*?)\]\((.*?)\)", "$1");
-    var heroDescription = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(heroDescriptionSource, "<.*?>", " ")).Trim();
-    var heroModel = new SymbolHeroViewModel
-    {
-        PageModel = Model,
-        BackgroundClass = "bg-[linear-gradient(180deg,#1b2230_0%,#1f2735_100%)]",
-        TopRuleClass = "bg-gradient-to-r from-sky-300/0 via-sky-300/70 to-amber-200/0",
-        PrimaryGlowClass = "bg-amber-300/10",
-        SecondaryGlowClass = "bg-sky-200/10",
-        AccentDotClass = "bg-amber-300",
-        MediaBackgroundClass = "bg-slate-100/10",
-        FallbackIconClass = "fa-solid fa-paw",
-        Title = h1,
-        Subtitle = scientificName,
-        Description = heroDescription,
-        LegalReference = Model.Legislation,
-        ImageUrl = Model.Symbol.ImageUrl,
-        ImageAlt = mammalName,
-        FigureTitle = mammalName,
-        FigureSubtitle = $"Official {designation} of {stateName}",
-        ImageLinkUrl = Model.Symbol.ImageUrl,
-        EyebrowItems = new List<string>
-        {
-            stateName,
-            !string.IsNullOrWhiteSpace(Model.Symbol.Designation) ? designation : string.Empty,
-            adoptedYear > 0 ? $"Adopted {adoptedYear}" : string.Empty
-        }
-    };
+    var briefText = !string.IsNullOrEmpty(introText)
+        ? introText
+        : $"The {mammalName} is recognized as the official {designation.ToLowerInvariant()} of {stateName}.";
 
     ViewData["Title"] = Model.MammalContent?.SeoTitle ?? h1;
     ViewData["Description"] = string.IsNullOrWhiteSpace(descRaw)
@@ -64,92 +48,385 @@
     ViewData["OgType"] = "article";
     ViewData["Canonical"] = Model.CanonicalUrl ?? Model.Symbol.ToSymbolUrl(Model.State.Slug);
 
+    var heroImage = Model.Symbol.ImageUrl;
+    var heroAlt = mammalName;
+    var heroCaption = "";
+
     var quickFacts = (Model.MammalContent?.QuickFacts ?? new List<QuickFactItem>())
         .Where(x => !string.IsNullOrWhiteSpace(x?.Value))
         .ToList();
+
+    var sectionList = (Model.Sections ?? new List<IContentSection>()).ToList();
+    var tabSections = sectionList
+        .Select(s => (Id: s.Id, Label: string.IsNullOrWhiteSpace(s.NavLabel) ? s.Title : s.NavLabel!))
+        .ToList();
+
+    // Story-block placement: explicit YAML ids win, then the legacy default sections; leftovers render after the last section.
+    var quoteAfterId = !string.IsNullOrWhiteSpace(Model.MammalContent?.ExpertQuoteAfterSectionId) ? Model.MammalContent!.ExpertQuoteAfterSectionId : "state-symbolism";
+    var timelineAfterId = !string.IsNullOrWhiteSpace(Model.MammalContent?.TimelineAfterSectionId) ? Model.MammalContent!.TimelineAfterSectionId : "official-designation";
+    var statAfterId = !string.IsNullOrWhiteSpace(Model.MammalContent?.BigStatAfterSectionId) ? Model.MammalContent!.BigStatAfterSectionId : "in-the-state";
+
+    showMeaning = !string.IsNullOrWhiteSpace(Model.Meaning);
+
+    var heroFacts = quickFacts.Take(5).ToList();
+    var glanceFacts = quickFacts.Skip(5).ToList();
+    var hasAudio = !string.IsNullOrWhiteSpace(audioSrc);
+    var hasGlance = glanceFacts.Any() || hasAudio;
+    var hasBrief = !string.IsNullOrWhiteSpace(briefText);
+
+    var leadSource = !string.IsNullOrWhiteSpace(descRaw) ? descRaw
+        : !string.IsNullOrWhiteSpace(introText) ? introText
+        : $"The {subjectName} is recognized as the official {designation.ToLowerInvariant()} of {stateName}.";
+    var lead = System.Net.WebUtility.HtmlDecode(
+        System.Text.RegularExpressions.Regex.Replace(
+            System.Text.RegularExpressions.Regex.Replace(
+                System.Text.RegularExpressions.Regex.Replace(leadSource, @"\[(.*?)\]\((.*?)\)", "$1"),
+                "<.*?>", " "),
+            @"\*\*(.*?)\*\*", "$1")).Trim();
+
+    var eyebrow = new List<string> { stateName, designation };
+    if (adoptedYear > 0) { eyebrow.Add($"Since {adoptedYear}"); }
+
+    var heroSrcSet = string.IsNullOrWhiteSpace(heroImage) ? "" : string.Join(", ",
+        $"{Images.Hero(heroImage, 480)} 480w", $"{Images.Hero(heroImage, 768)} 768w", $"{Images.Hero(heroImage, 1200)} 1200w");
+
+    var typePlural = Model.SymbolTypePlural ?? "";
+    var typePluralLabel = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(typePlural.Replace("-", " ").ToLowerInvariant());
+
+    var tabs = new List<(string Href, string Label)>();
+    if (hasBrief) { tabs.Add(("#overview", "Overview")); }
+    if (hasGlance) { tabs.Add(("#at-a-glance", "At a glance")); }
+    foreach (var t in tabSections) { tabs.Add(($"#section-{t.Id}", t.Label)); }
+    if (Model.HasFaq) { tabs.Add(("#faq", "FAQ")); }
 }
 
-<nav class="border-b border-slate-200/70 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/70">
-    <div class="max-w-screen-xl mx-auto px-4 py-3">
-        @await Html.PartialAsync("_Breadcrumbs", Model)
-    </div>
-</nav>
+@section Styles {
+    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/symbol-animals.css" asp-append-version="true" />
+}
 
-<div id="top"></div>
-
-<div class="max-w-screen-xl mx-auto px-4 lg:px-6 py-6 lg:py-10">
-
-    <article class="symbol-editorial lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[200px_minmax(0,1fr)_300px] xl:gap-[2px] 2xl:grid-cols-[216px_minmax(0,760px)_320px] 2xl:justify-center 2xl:gap-12">
-
-        @await Html.PartialAsync("_SymbolHero", heroModel)
-
-        <aside class="hidden xl:block">
-            <div class="sticky top-24 space-y-6">
-                @await Html.PartialAsync("_TocSidebar", Model)
-            </div>
-        </aside>
-
-        <div class="min-w-0">
-            <div class="article-content content-flow site-content">
-                @{
-                    IHtmlContent mammalOverviewBody = !string.IsNullOrEmpty(introText)
-                        ? introText.RenderAutoLinks()
-                        : new HtmlString($"<p>The {Html.Encode(mammalName)} is recognized as the official {Html.Encode(designation.ToLowerInvariant())} of {Html.Encode(stateName)}.</p>");
-                }
-                @await Html.PartialAsync("_Overview", null, new ViewDataDictionary(ViewData) {
-                    { "Heading", $"{designation} of {stateName}" },
-                    { "Body", mammalOverviewBody }
-                })
-
-                @if (quickFacts.Any())
+<div class="fp-page">
+    <header class="fp-head">
+        <div class="fp-wrap fp-head-grid@(string.IsNullOrWhiteSpace(heroImage) ? " fp-head-grid--solo" : "")">
+            <div class="fp-head-copy">
+                <nav class="fp-crumbs" aria-label="Breadcrumb">
+                    @if (Model.IsNationalSymbol)
+                    {
+                        <a href="/national-symbols">National symbols</a>
+                    }
+                    else
+                    {
+                        <a href="/states/@Model.State.Slug">@stateName</a><span> / </span><a href="/symbols">State symbols</a>@if (!string.IsNullOrWhiteSpace(typePlural)) { <span> / </span><a href="/symbols/@typePlural">@typePluralLabel</a> }
+                    }
+                </nav>
+                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
+                <h1>@h1</h1>
+                @if (!string.IsNullOrWhiteSpace(scientificName))
                 {
-                    <div class="lg:hidden">
-                        @await Html.PartialAsync("_QuickFacts", quickFacts)
-                    </div>
+                    <p class="fp-sci">@scientificName</p>
                 }
+                <p class="fp-lead">@lead</p>
 
-                @if (!string.IsNullOrEmpty(Model.Meaning))
+                @if (heroFacts.Any())
                 {
-                    <section id="symbolic-meaning" class="content-divider">
-                        <div class="rounded-[1.6rem] border border-slate-200/80 bg-white/40 p-6 sm:p-7">
-                            <div class="flex items-start gap-4 lg:gap-5">
-                                <div class="inline-flex h-11 w-11 shrink-0 min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-full bg-white/70 text-slate-600">
-                                    <i class="fa-solid fa-book-open text-sm"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Symbolic Meaning</div>
-                                    <div class="mt-3 max-w-3xl text-slate-700">
-                                        @Model.Meaning.RenderAutoLinks()
-                                    </div>
-                                </div>
+                    <dl class="fp-facts" aria-label="Key facts">
+                        @foreach (var fact in heroFacts)
+                        {
+                            <div>
+                                <dt>@fact.Label</dt>
+                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
                             </div>
-                        </div>
-                    </section>
+                        }
+                    </dl>
                 }
 
-                @await Html.PartialAsync("_Sections", Model)
+                <div class="fp-meta" data-nosnippet>
+                    <a href="/about/artsiom-dusau">Reviewed by Artsiom Dusau</a>
+                    @if (Model.DateModified.HasValue)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <time datetime="@Model.DateModified.Value.ToString("yyyy-MM-dd")">Updated @Model.DateModified.Value.ToString("MMM d, yyyy", us)</time>
+                    }
+                    <span aria-hidden="true">·</span>
+                    @await Html.PartialAsync("_CiteButton", Model)
+                </div>
             </div>
 
-            <div class="content-divider">
-                @await Html.PartialAsync("_Faq", Model)
-            </div>
+            @if (!string.IsNullOrWhiteSpace(heroImage))
+            {
+                <div class="fp-hero-media">
+                    <figure class="fp-hero-figure fp-hero-figure--@(heroContain ? "contain" : "photo")">
+                        <img src="@Images.Hero(heroImage, 1200)" srcset="@heroSrcSet"
+                             sizes="(max-width: 1023px) 100vw, 500px"
+                             alt="@heroAlt" width="1200" height="900"
+                             loading="eager" fetchpriority="high" />
+                    </figure>
+                    @if (!string.IsNullOrWhiteSpace(heroCaption))
+                    {
+                        <p class="fp-hero-caption">@heroCaption</p>
+                    }
+                </div>
+            }
+        </div>
 
-            @await Component.InvokeAsync("InlineQuiz", new { mode = "state", stateName = Model.State?.Name })
+        @if (tabs.Count > 1)
+        {
+            <nav class="fp-tabs" aria-label="On this page">
+                <div class="fp-wrap">
+                    @foreach (var tab in tabs)
+                    {
+                        <a href="@tab.Href">@tab.Label</a>
+                    }
+                </div>
+            </nav>
+        }
+    </header>
 
-            <section id="sources" class="content-divider">
-                @await Html.PartialAsync("_Sources", Model)
-            </section>
+    <article class="fp-wrap fp-layout">
+        <div class="article-content">
+            <div id="top"></div>
 
-            <div class="content-divider">
-                @await Html.PartialAsync("_AuthorBox", Model.AuthorBox)
-            </div>
+            @if (hasBrief)
+            {
+                <section id="overview" class="fp-brief">
+                    <p class="fp-eyebrow">In brief</p>
+                    <p>@briefText.RenderAutoLinks()</p>
+                </section>
+            }
 
-            <div class="mt-12 lg:hidden">
+            @if (hasGlance)
+            {
+                <section id="at-a-glance" class="fp-section">
+                    <h2>@subjectName at a glance</h2>
+                    @if (glanceFacts.Any())
+                    {
+                        <dl class="fp-facts fp-facts--flat">
+                            @foreach (var fact in glanceFacts)
+                            {
+                                <div>
+                                    <dt>@fact.Label</dt>
+                                    <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
+                                </div>
+                            }
+                        </dl>
+                    }
+                    @if (hasAudio)
+                    {
+                        <div class="fp-audio">
+                            <p class="fp-audio-title"><i class="fa-solid fa-headphones" aria-hidden="true"></i> Songs and calls</p>
+                            <div class="plyr__audio-container">
+                                <audio id="birdPlayer" class="plyr w-full" controls preload="none">
+                                    <source src="@audioSrc" type="audio/mp3" />
+                                </audio>
+                            </div>
+                            <p class="fp-note">
+                                Audio licensed under
+                                <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="nofollow noopener noreferrer">CC BY-NC-SA 4.0</a>
+                            </p>
+                        </div>
+                    }
+                </section>
+            }
 
+            @{
+                var quoteDone = false;
+                var timelineDone = false;
+                var statDone = false;
+                var visuals = (Model.VisualAssets ?? new List<VisualAsset>()).ToList();
+                var storyContent = Model.MammalContent;
+                var hasQuote = storyContent?.ExpertQuote != null && !string.IsNullOrWhiteSpace(storyContent.ExpertQuote.Text);
+                var hasTimeline = storyContent?.Timeline?.Any() == true;
+                var hasBigStat = storyContent?.BigStat != null && !string.IsNullOrWhiteSpace(storyContent.BigStat.Number);
+            }
+
+            @foreach (var sec in sectionList)
+            {
+                var sectionAssets = visuals
+                    .Where(a => !string.IsNullOrWhiteSpace(a.Src) && string.Equals(a.Section, sec.Id, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                <section id="section-@sec.Id" class="fp-section">
+                    <h2>@sec.Title</h2>
+
+                    @foreach (var asset in sectionAssets)
+                    {
+                        <figure class="fp-figure">
+                            <img src="@Images.Card(asset.Src, 640)" alt="@(string.IsNullOrWhiteSpace(asset.Alt) ? sec.Title : asset.Alt)" loading="lazy" />
+                            @if (!string.IsNullOrWhiteSpace(asset.Caption))
+                            {
+                                <figcaption>@asset.Caption</figcaption>
+                            }
+                        </figure>
+                    }
+
+                    @if (sec.Paragraphs?.Any() == true)
+                    {
+                        <div class="fp-prose">
+                            @foreach (var p in sec.Paragraphs)
+                            {
+                                <p>@p.RenderAutoLinks()</p>
+                            }
+                        </div>
+                    }
+
+                    @if (sec is ColorSection colorSection)
+                    {
+                        @if (!string.IsNullOrWhiteSpace(colorSection.Intro))
+                        {
+                            <div class="fp-prose"><p>@colorSection.Intro.RenderAutoLinks()</p></div>
+                        }
+                        @if (sec.Style == "color-meaning-cards" && colorSection.ColorCards.Any())
+                        {
+                            @await Html.PartialAsync("Components/Cards/_ColorMeaningCards", colorSection.ColorCards)
+                        }
+                        else if (sec.Style == "color-appear-cards" && colorSection.AppearCards.Any())
+                        {
+                            @await Html.PartialAsync("Components/Cards/_ColorAppearCards", colorSection.AppearCards)
+                        }
+                    }
+
+                    @if (sec.Subsections?.Any() == true)
+                    {
+                        @foreach (var sub in sec.Subsections)
+                        {
+                            <h3 class="fp-h3">@sub.Subtitle</h3>
+                            @if (!string.IsNullOrWhiteSpace(sub.Text))
+                            {
+                                <div class="fp-prose"><p>@sub.Text.RenderAutoLinks()</p></div>
+                            }
+                            @if (sub.ListItems?.Any() == true)
+                            {
+                                <ul class="fp-list">
+                                    @foreach (var li in sub.ListItems)
+                                    {
+                                        <li>@li.RenderListItem()</li>
+                                    }
+                                </ul>
+                            }
+                            @if (sub.Link != null && !string.IsNullOrWhiteSpace(sub.Link.Url))
+                            {
+                                <p class="fp-note">
+                                    <a href="@sub.Link.Url"
+                                       target="@(sub.Link.Url.IsExternalUrl() ? "_blank" : null)"
+                                       rel="@(sub.Link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)">@(string.IsNullOrWhiteSpace(sub.Link.Label) ? "Learn more" : sub.Link.Label)</a>
+                                </p>
+                            }
+                        }
+                    }
+
+                    @if (sec.Facts?.Any() == true)
+                    {
+                        <ul class="fp-facts-grid">
+                            @foreach (var fact in sec.Facts)
+                            {
+                                <li>@fact.RenderAutoLinks()</li>
+                            }
+                        </ul>
+                    }
+                </section>
+
+                @if (!meaningRendered && showMeaning && string.Equals(sec.Id, "history", StringComparison.OrdinalIgnoreCase))
+                {
+                    meaningRendered = true;
+                    <aside class="fp-callout">
+                        <p class="fp-eyebrow">What the @subjectName means</p>
+                        <p>@Model.Meaning.RenderAutoLinks()</p>
+                    </aside>
+                }
+
+                @if (!quoteDone && hasQuote && string.Equals(sec.Id, quoteAfterId, StringComparison.OrdinalIgnoreCase))
+                {
+                    quoteDone = true;
+                    @await Html.PartialAsync("Components/Story/_ExpertQuote", storyContent!.ExpertQuote!)
+                }
+                @if (!timelineDone && hasTimeline && string.Equals(sec.Id, timelineAfterId, StringComparison.OrdinalIgnoreCase))
+                {
+                    timelineDone = true;
+                    @await Html.PartialAsync("Components/Story/_Timeline", storyContent!.Timeline)
+                }
+                @if (!statDone && hasBigStat && string.Equals(sec.Id, statAfterId, StringComparison.OrdinalIgnoreCase))
+                {
+                    statDone = true;
+                    @await Html.PartialAsync("Components/Story/_BigStat", storyContent!.BigStat!)
+                }
+            }
+
+            @if (!meaningRendered && showMeaning)
+            {
+                <aside class="fp-callout">
+                    <p class="fp-eyebrow">What the @subjectName means</p>
+                    <p>@Model.Meaning.RenderAutoLinks()</p>
+                </aside>
+            }
+            @if (!quoteDone && hasQuote)
+            {
+                @await Html.PartialAsync("Components/Story/_ExpertQuote", storyContent!.ExpertQuote!)
+            }
+            @if (!timelineDone && hasTimeline)
+            {
+                @await Html.PartialAsync("Components/Story/_Timeline", storyContent!.Timeline)
+            }
+            @if (!statDone && hasBigStat)
+            {
+                @await Html.PartialAsync("Components/Story/_BigStat", storyContent!.BigStat!)
+            }
+
+            @{
+                var fullWidthAsset = visuals.FirstOrDefault(v => (v.Layout == "full-width" || v.Layout == "full-width-tall") && string.IsNullOrEmpty(v.Section) && !string.IsNullOrEmpty(v.Src));
+            }
+            @if (fullWidthAsset != null)
+            {
+                @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", fullWidthAsset)
+            }
+
+            @if (Model.HasFaq)
+            {
+                <section id="faq" class="fp-section">
+                    <h2>Quick answers</h2>
+                    <div class="fp-faq">
+                        @{ var faqIndex = 0; }
+                        @foreach (var item in Model.Faq!)
+                        {
+                            <details open="@(faqIndex++ == 0)">
+                                <summary>@item.Question</summary>
+                                <p>@item.Answer.RenderAutoLinks()</p>
+                            </details>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (Model.HasSources)
+            {
+                <section id="sources" class="fp-section">
+                    <h2>Sources</h2>
+                    <ul class="fp-sources">
+                        @foreach (var src in Model.Sources!)
+                        {
+                            <li>
+                                @if (!string.IsNullOrWhiteSpace(src.Url))
+                                {
+                                    <a href="@src.Url" target="_blank" rel="noopener">@src.Name</a>
+                                }
+                                else
+                                {
+                                    <span>@src.Name</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <p class="fp-note">Found an error? <a href="/contact">Report it here</a>.</p>
+                </section>
+            }
+
+            @if (!Model.IsNationalSymbol)
+            {
+                @await Component.InvokeAsync("SymbolContext", new { model = Model, part = "prevnext" })
+            }
+
+            <div class="fp-mobile-extras">
                 @await Html.PartialAsync("_RelatedSymbols", Model)
-
                 @await Html.PartialAsync("_RelatedStatesSidebar", Model)
-
             </div>
         </div>
 
@@ -157,18 +434,11 @@
             <div class="sidebar-content space-y-10">
                 @await Html.PartialAsync("_RelatedSymbols", Model)
                 @await Html.PartialAsync("_RelatedStatesSidebar", Model)
+
             </div>
         </aside>
     </article>
-
-    @if (ViewData["LatestContentRail"] is USASymbol.Models.ViewModels.LatestContentRailViewModel latestContentRail && latestContentRail.Items.Any())
-    {
-        <div class="mt-14">
-            @await Html.PartialAsync("_LatestContentRail", latestContentRail)
-        </div>
-    }
 </div>
 
-@await Html.PartialAsync("_TocMobileFab", Model)
 @await Html.PartialAsync("_StructuredData", Model)
 @await Html.PartialAsync("_Scripts")

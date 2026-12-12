@@ -556,6 +556,13 @@
             }
         });
 
+        // Desktop: priority sliders are open from the start (phones keep them in the sheet, collapsed).
+        if (window.matchMedia && window.matchMedia("(min-width: 900px)").matches) {
+            sliderHost.hidden = false;
+            fineToggle.setAttribute("aria-expanded", "true");
+            fineLabel.textContent = "Hide";
+        }
+
         tabList.addEventListener("click", function () { setView("list"); });
         tabMap.addEventListener("click", function () { setView("map"); });
 

@@ -409,6 +409,7 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/quiz.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/quiz-play.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/quiz-v2.css" asp-append-version="true">
 }
 
 <nav class="pdh-breadcrumb-shell" aria-label="Breadcrumb">
@@ -425,6 +426,7 @@
 
 <header class="qz-hero">
     <div class="qz-hero-inner">
+        <p class="qz-kicker">@(string.IsNullOrWhiteSpace(Model.Category) ? "Quiz" : Model.Category.Trim() + " quiz")</p>
         <h1 class="qz-title">@pageTitle</h1>
         <p class="qz-lead">@lead</p>
     </div>
@@ -529,7 +531,7 @@
     </div>
 </section>
 
-<section class="max-w-6xl mx-auto px-4 pb-8">
+<section class="qz-credit pb-8">
     <div class="text-xs text-slate-500">
         Created by <span class="font-medium text-slate-700">@(string.IsNullOrWhiteSpace(Model.Author) ? "USA Symbol Team" : Model.Author)</span>
         · Updated <span class="font-medium text-slate-700">@Model.DateModified.ToString("MMMM d, yyyy")</span>
@@ -700,7 +702,7 @@
                 </dl>
 
                 <div class="quiz-facts-cta">
-                    <button class="w-full rounded-xl bg-slate-900 text-white px-5 py-3 font-semibold hover:bg-slate-800 transition"
+                    <button type="button" class="qz-btn qz-btn-primary qz-jump"
                             onclick="document.getElementById('quizApp').scrollIntoView({behavior:'smooth'});">
                         Jump to quiz
                     </button>

@@ -16,8 +16,8 @@
 
 @if (Model.Tables.Any())
 {
-    <div id="cardsView" class="hidden px-4 py-4 md:px-5 md:py-5">
-        <div class="grid gap-3 md:gap-4">
+    <div id="cardsView" class="hidden tables-v2 px-4 py-4 md:px-5 md:py-5">
+        <div class="tables-v2__cards grid gap-3 md:gap-4">
 
             @foreach (var table in Model.Tables)
             {
@@ -145,12 +145,12 @@
                     var flagDesign = row.GetString("design") ?? "Not specified";
                     var flagMeaning = row.GetString("meaning") ?? "Not specified";
 
-    <article class="rankingCard group block overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-all duration-200 hover:border-slate-300 hover:shadow-md"
+    <article class="rankingCard group block overflow-hidden rounded-xl border border-slate-200/80 bg-white transition-all duration-200 hover:border-slate-300"
              data-state="@stateName.ToLowerInvariant()"
              data-search="@cardSearchText"
              @if (isFlagListing) { <text>data-design-family="@flagDesignFamily" data-seal="@flagHasSeal" data-text="@flagHasText" data-dominant-color="@flagDominantColor"</text> }
              @if (tableQuickFilter != null) { <text>data-chip-value="@TableFilterHelper.GetQuickFilterValue(tableQuickFilter, row)"</text> }>
-        <a href="@(string.IsNullOrWhiteSpace(primaryUrl) ? null : primaryUrl)" class="block">
+        <a href="@(string.IsNullOrWhiteSpace(primaryUrl) ? null : primaryUrl)" class="tables-v2__card-link block">
 
         <!-- ── Top section ──────────────────────────────────── -->
         <div class="p-4 md:p-5">
@@ -177,13 +177,7 @@
                                  loading="lazy" decoding="async" />
                         </div>
                     }
-                    else
-                    {
-                        <div class="w-[72px] h-[72px] rounded-xl border border-slate-200 bg-slate-50
-                                    flex items-center justify-center text-slate-300 text-xl">
-                            —
-                        </div>
-                    }
+
 
                     @if (rankValue != null)
                     {
@@ -301,7 +295,7 @@
         </div>
 
         <div id="cardsEmptyState" class="hidden py-12 text-center" aria-live="polite">
-            <div class="text-6xl mb-4">🔍</div>
+            <div class="tables-v2__empty-icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></div>
             <h3 class="text-xl font-black text-slate-900 mb-2">No matching entries</h3>
             <p class="text-slate-600">Adjust the filter to show more entries.</p>
         </div>

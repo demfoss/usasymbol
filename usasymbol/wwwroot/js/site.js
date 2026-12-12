@@ -156,3 +156,33 @@ function initVisualAssetLightbox() {
         }
     });
 }
+
+// Horizontal anchor tabs under the page head: built from the on-page contents list (which is hidden on desktop).
+(function () {
+    function build() {
+        var toc = document.querySelector('nav.toc-minimal');
+        if (!toc || document.querySelector('.usas-anchortabs')) return;
+        var links = Array.prototype.filter.call(toc.querySelectorAll('a[href^="#"]'), function (a) {
+            return a.textContent.trim().length > 0 && document.getElementById(a.getAttribute('href').slice(1));
+        });
+        // Section headings are often sentence fragments; keep generic labels only.
+        var ok = /^(overview|key takeaways|adoption|history|design|colors?|meaning|origin|facts?|details|table|list|map|analysis|versions|earlier versions|similar flags|faq|sources|data|methodology)$/i;
+        var good = links.filter(function (a) { return ok.test(a.textContent.trim()); });
+        if (good.length >= 3) links = good;
+        if (links.length < 3) return;
+        var nav = document.createElement('nav');
+        nav.className = 'usas-anchortabs';
+        nav.setAttribute('aria-label', 'On this page');
+        links.forEach(function (a) {
+            var t = document.createElement('a');
+            t.href = a.getAttribute('href');
+            t.textContent = a.textContent.trim();
+            nav.appendChild(t);
+        });
+        var hero = document.getElementById('symbol-detail-hero');
+        if (hero) { hero.after(nav); return; }
+        var grid = toc.closest('aside') && toc.closest('aside').parentElement;
+        if (grid) grid.before(nav);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();

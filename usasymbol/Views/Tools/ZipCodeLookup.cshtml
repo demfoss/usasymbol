@@ -17,7 +17,7 @@
                 <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <span aria-current="page">ZIP Code Lookup</span>
             </nav>
-            <p class="tl-eyebrow"><span></span> Free tool</p>
+            <p class="tl-eyebrow"><span></span> Tools</p>
             <h1>ZIP Code <em>Lookup</em></h1>
             <p class="tl-lede">
                 Enter any 5-digit U.S. ZIP code to find its city, county, state, and flag.
@@ -28,6 +28,7 @@
     <article class="tl-shell page-shell-2col">
     <section class="article-content min-w-0">
         <div class="zg-panel" id="zip-lookup" data-lookup-url="/tools/zip-code-lookup/lookup">
+            @await Html.PartialAsync("_ToolPart", "zip-lookup:head")
             <form class="tl-lookup-form" id="zl-form">
                 <div class="zg-field">
                     <label for="zl-zip">ZIP code</label>
@@ -39,9 +40,12 @@
                     </button>
                 </div>
             </form>
+            @await Html.PartialAsync("_ToolPart", "zip-lookup:try")
             <p class="zg-status" id="zl-status" role="status" aria-live="polite"></p>
+            @await Html.PartialAsync("_ToolPart", "zip-lookup:hint")
             <div id="zl-result"></div>
         </div>
+        @await Html.PartialAsync("_ToolPart", "zip-lookup:extras")
     </section>
 
     <aside class="article-sidebar hidden lg:block" aria-label="Explore more">

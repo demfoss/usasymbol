@@ -12,15 +12,15 @@
     var hasNava = !string.IsNullOrWhiteSpace(navaFact?.Value);
 }
 
-<div id="@uid" class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border border-slate-100 bg-slate-50 px-5 py-4">
+<div id="@uid" class="sv2-rate">
 
     <div class="shrink-0">
-        <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Rate this flag design</div>
-        <div class="mt-2 flex gap-0.5" role="group" aria-label="Rate this flag 1 to 5 stars">
+        <div class="sv2-eyebrow">Rate this flag design</div>
+        <div class="sv2-rate-stars" role="group" aria-label="Rate this flag 1 to 5 stars">
             @for (var s = 1; s <= 5; s++)
             {
                 <button type="button"
-                        class="js-star cursor-pointer text-[1.85rem] leading-none text-slate-200 transition-colors duration-75"
+                        class="js-star"
                         data-val="@s"
                         aria-label="@s star@(s > 1 ? "s" : "")">★</button>
             }
@@ -29,13 +29,13 @@
 
     @if (hasNava)
     {
-        <div class="min-w-0 border-l border-slate-200 pl-5">
-            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Expert ranking</div>
-            <div class="mt-1 text-sm text-slate-700">@navaFact!.Value</div>
+        <div class="sv2-rate-expert">
+            <div class="sv2-eyebrow">Expert ranking</div>
+            <div>@navaFact!.Value</div>
         </div>
     }
 
-    <div class="js-msg ml-auto hidden text-sm font-semibold text-amber-600"></div>
+    <div class="js-msg hidden"></div>
 </div>
 
 <script>
@@ -51,7 +51,7 @@
 
     function paint(n) {
         stars.forEach(function (s) {
-            s.style.color = parseInt(s.dataset.val, 10) <= n ? '#f59e0b' : '';
+            s.style.color = parseInt(s.dataset.val, 10) <= n ? '#d8a645' : '';
         });
     }
 

@@ -24,7 +24,7 @@
                 <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <span aria-current="page">State Abbreviation Finder</span>
             </nav>
-            <p class="tl-eyebrow"><span></span> Free tool</p>
+            <p class="tl-eyebrow"><span></span> Tools</p>
             <h1>State Abbreviation <em>Finder</em></h1>
             <p class="tl-lede">
                 Search any of the 50 states to find its official two-letter postal
@@ -35,7 +35,9 @@
 
     <article class="tl-shell page-shell-2col">
     <section class="article-content min-w-0">
+        @await Html.PartialAsync("_ToolPart", "state-abbr:head")
         <input type="text" id="abbr-search" class="tl-abbr-search" placeholder="Search a state or abbreviation…" autocomplete="off" />
+        @await Html.PartialAsync("_ToolPart", "state-abbr:try")
 
         <div class="tl-abbr-table-wrap">
             <table class="tl-abbr-table" id="abbr-table">
@@ -50,6 +52,7 @@
             </table>
             <div class="tl-abbr-no-match hidden" id="abbr-no-match">No states match your search.</div>
         </div>
+        @await Html.PartialAsync("_ToolPart", "state-abbr:extras")
     </section>
 
     <aside class="article-sidebar hidden lg:block" aria-label="Explore more">

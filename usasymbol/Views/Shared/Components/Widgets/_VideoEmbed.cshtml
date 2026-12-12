@@ -19,23 +19,20 @@
     var embedId = "video-" + Guid.NewGuid().ToString("N")[..8];
 }
 
-<figure class="my-8 clear-both" id="@embedId">
-    <div class="relative aspect-video w-full overflow-hidden border border-slate-200 bg-slate-900 js-video-embed"
+<figure class="cv2 cv2-embed" id="@embedId">
+    <div class="cv2-video js-video-embed"
          data-video-id="@videoId" data-video-title="@title" role="button" tabindex="0"
          aria-label="Play video: @title">
         <img src="https://img.youtube.com/vi/@videoId/hqdefault.jpg"
              alt="@title"
-             class="absolute inset-0 h-full w-full object-cover opacity-90" loading="lazy" />
-        <div class="absolute inset-0 bg-black/25"></div>
-        <span class="absolute inset-0 flex items-center justify-center">
-            <span class="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 shadow-lg transition-transform group-hover:scale-105">
-                <i class="fa-solid fa-play text-xl text-slate-900 translate-x-0.5" aria-hidden="true"></i>
-            </span>
+             loading="lazy" />
+        <span class="cv2-play">
+            <i class="fa-solid fa-play" style="margin-left:3px" aria-hidden="true"></i>
         </span>
     </div>
     @if (!string.IsNullOrWhiteSpace(Model.Caption))
     {
-        <figcaption class="mt-2 text-sm text-slate-500">@Model.Caption</figcaption>
+        <figcaption>@Model.Caption</figcaption>
     }
 </figure>
 
