@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Quiz player: practice / classic / timed rounds, segment progress, 1-4 keys, pause,
  * results with share + missed-answer links, anonymous analytics events.
  * Config comes from window.QUIZ (see Views/Quiz/Details.cshtml).
@@ -10,6 +10,9 @@
   if (!Q || !Array.isArray(Q.questions) || !Q.questions.length) return;
 
   var $ = function (id) { return document.getElementById(id); };
+  // iPhone/iPad only: one quiet line on the result screen pointing to the app, at most once per 14 days.
+  var appNoteDue = (function () { try { var k = "usas.app.note", t = +localStorage.getItem(k) || 0; if (Date.now() - t < 12096e5) return false; localStorage.setItem(k, Date.now()); return true; } catch (e) { return false; } });
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var app = $("quizApp"), startScreen = $("quizStartScreen"), stage = $("quizStage"), resultBox = $("quizResult");
   var startBtn = $("startQuizBtn"), roundLine = $("qzRound");
   if (!app || !startScreen || !stage || !resultBox || !startBtn) return;
@@ -467,6 +470,7 @@
     if (misses.length && !timed) html += '<button type="button" class="qz-btn" id="qzMissed">Replay ' + misses.length + " missed</button>";
     if (!timed && mode !== "daily") html += '<button type="button" class="qz-btn" id="qzTimed"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Try it timed</button>';
     html += "</div>";
+    if (isIOS && Q.slug !== "us-rankings-trivia-quiz" && appNoteDue()) html += '<p class="qz-app-note">These quizzes are also an <a href="https://apps.apple.com/us/app/usa-symbols-50-states-quiz/id6843498154" target="_blank" rel="noopener">iPhone app</a>, with stickers and a map to color in.</p>';
 
     if (misses.length) {
       html += '<div class="qz-review"><h3>Review your misses</h3><ul>';

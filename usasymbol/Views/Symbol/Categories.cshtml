@@ -5,110 +5,110 @@
 @{
     ViewData["Title"] = "U.S. State Symbol Categories";
     ViewData["Description"] = "All U.S. state symbols in one place, from birds and flowers to flags, mottos, and other official emblems adopted by each state.";
+
+    var all = (Model ?? Enumerable.Empty<USASymbol.Models.ViewModels.SymbolCategoryViewModel>()).ToList();
+    var groups = new (string Key, string Title, string[] Types)[]
+    {
+        ("nature", "Nature & Wildlife Symbols", new[] { "amphibians", "birds", "butterflies", "cats", "dogs", "fish", "flowers", "horses", "insects", "mammals", "marine-mammals", "mushrooms", "reptiles", "trees" }),
+        ("earth", "Earth & Geology Symbols", new[] { "dinosaurs", "fossils", "gemstones", "minerals", "rocks", "soils" }),
+        ("food", "Food & Drink Symbols", new[] { "beverages", "breads", "cookies", "crops", "desserts", "dishes", "fruits", "nuts", "pies", "snacks", "vegetables" }),
+        ("identity", "Identity & Government Symbols", new[] { "coats-of-arms", "colors", "dances", "firearms", "flags", "license-plate-slogans", "mottos", "nicknames", "sports", "songs", "state-seals" })
+    };
+    var grouped = groups.SelectMany(g => g.Types).ToHashSet();
+    var rest = all.Where(c => !grouped.Contains(c.Type)).ToList();
+    var sections = groups
+        .Select(g => (g.Key, g.Title, Items: all.Where(c => g.Types.Contains(c.Type)).OrderBy(c => c.Name).ToList()))
+        .Where(g => g.Items.Count > 0)
+        .ToList();
+    if (rest.Count > 0) sections.Add(("more", "More State Symbols", rest.OrderBy(c => c.Name).ToList()));
 }
 
-<!-- HERO SECTION -->
-<section class="bg-blue-900 text-white py-12 md:py-16">
-    <div class="max-w-7xl mx-auto px-4 text-center">
-        <span class="inline-flex items-center px-3 py-1 mb-4 text-xs font-semibold uppercase tracking-wide rounded-full bg-blue-800/70 border border-blue-500/40">
-            <i class="fa-solid fa-layer-group mr-2"></i>
-            State Symbols Directory
-        </span>
+@section Styles {
+    <link rel="stylesheet" href="~/css/symbols-directory.css" asp-append-version="true" />
+}
 
-        <h1 class="text-4xl md:text-5xl font-extrabold mb-3">
-            Browse State Symbol Categories
-        </h1>
-
-        <p class="text-lg md:text-xl text-blue-100 mb-4">
-            Explore official birds, flowers, trees, flags, and other symbols chosen by each U.S. state.
-        </p>
-    </div>
-</section>
-
-<article class="page-shell-2col max-w-[1440px] mx-auto lg:px-6 xl:px-8">
+<div class="sd-page">
+<article class="page-shell-2col page-shell-2col--xl">
 <div class="article-content min-w-0">
-<!-- NATIONAL SYMBOLS -->
-<section class="border-b border-blue-100 bg-blue-50 py-8">
-    <div class="max-w-7xl mx-auto px-4">
-        <a href="/national-symbols"
-           class="group grid overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md md:grid-cols-3">
-            <div class="h-48 overflow-hidden bg-blue-100 md:col-span-1 md:h-full">
-                <img src="@Images.Card("/images/amphibians/national-symbols/bald-eagle-1.webp")"
-                     srcset="@Images.CardSrcSet("/images/amphibians/national-symbols/bald-eagle-1.webp", 320, 480, 640)"
-                     sizes="(max-width: 767px) 100vw, 240px"
-                     alt="Bald eagle representing the national symbols of the United States"
-                     class="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-            </div>
-            <div class="flex flex-col justify-center p-6 md:col-span-2 md:p-8">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-red-700">United States</div>
-                <h2 class="mt-2 text-2xl font-bold text-blue-950">National Symbols</h2>
-                <p class="mt-2 max-w-3xl text-slate-600">
-                    Explore the U.S. flag, Great Seal, anthem, founding documents, national bird, mammal, flower, tree, motto, holidays, and other national emblems.
-                </p>
-                <span class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-800">
-                    Browse 16 national symbol guides <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
-                </span>
-            </div>
+    <header class="sd-head">
+        <div>
+            <nav class="sd-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span aria-current="page">Symbols</span></nav>
+            <h1>State Symbols</h1>
+            <p class="sd-lead">Official birds, flowers, flags, fossils and more. Every category, with how many states have adopted one.</p>
+        </div>
+        <a class="sd-national" href="/national-symbols">
+            <img src="@Images.Crop("/images/amphibians/national-symbols/bald-eagle-1.webp", 176, 112)" alt="" width="88" height="56" loading="lazy" decoding="async" />
+            <span><b>National symbols <span aria-hidden="true">→</span></b><span>U.S. flag, Great Seal, anthem, national bird and more</span></span>
         </a>
-    </div>
-</section>
+    </header>
 
-<!-- CATEGORIES GRID -->
-<section class="py-10 md:py-12 bg-gray-50">
-    <div class="max-w-7xl mx-auto px-4">
-
-        @if (Model != null && Model.Any())
-        {
-            <div class="category-grid category-grid--listing">
-
-                @foreach (var category in Model)
+    @if (all.Count > 0)
+    {
+        <div class="sd-toolbar">
+            <label class="sd-sr-only" for="sd-filter">Find a category</label>
+            <input id="sd-filter" class="sd-filter" type="search" placeholder="Find a category" autocomplete="off" />
+            <div class="sd-groups" role="group" aria-label="Show group">
+                <button type="button" data-sd-group="" aria-pressed="true">All</button>
+                @foreach (var s in sections)
                 {
-                    var stateLabel = category.StateCount == 1 ? "1 state" : $"{category.StateCount} states";
-                    <a href="@category.Url"
-                       class="category-card category-card--listing">
-                        <div class="category-card__media">
-                            @if (!string.IsNullOrEmpty(category.ImageUrl))
-                            {
-                                <img src="@Images.Card(category.ImageUrl)"
-                                     srcset="@Images.CardSrcSet(category.ImageUrl, 240, 360, 480)"
-                                     sizes="(max-width: 639px) 44vw, (max-width: 1023px) 30vw, 18vw"
-                                     alt="@category.Name"
-                                     loading="lazy">
-                            }
-                            else
-                            {
-                                <div class="category-card__icon" aria-hidden="true">
-                                    <i class="@category.Icon"></i>
-                                </div>
-                            }
-                            <span class="category-card__pill">@stateLabel</span>
-                        </div>
-                        <div class="category-card__body">
-                            <div class="category-card__eyebrow">State Symbol Directory</div>
-                            <h3 class="category-card__title">@category.Name</h3>
-                            <div class="category-card__footer">
-                                <span class="category-card__count">@stateLabel</span>
-                                <span class="category-card__link">Open <i class="fa-solid fa-arrow-right"></i></span>
-                            </div>
-                        </div>
-                    </a>
+                    <button type="button" data-sd-group="@s.Key" aria-pressed="false">@s.Title.Split(' ')[0]</button>
                 }
             </div>
-        }
-        else
-        {
-            <div class="text-center py-12">
-                <p class="text-gray-500 text-lg">No symbol categories available yet.</p>
-            </div>
-        }
+            <label class="sd-sort"><span>Sort</span>
+                <select id="sd-sort">
+                    <option value="az">A–Z</option>
+                    <option value="states">Most states</option>
+                </select>
+            </label>
+        </div>
 
-    </div>
-</section>
+        var cardIndex = 0;
+        @foreach (var s in sections)
+        {
+            <section class="sd-section" data-sd-section="@s.Key" aria-labelledby="sd-@s.Key">
+                <h2 id="sd-@s.Key">@s.Title <span>@s.Items.Count categories</span></h2>
+                <div class="sd-grid">
+                    @foreach (var c in s.Items)
+                    {
+                        var pct = Math.Clamp(c.StateCount * 100 / 50, 0, 100);
+                        var eager = cardIndex++ < 8;
+                        <a class="sd-card" href="@c.Url" data-sd-name="@c.Name.ToLowerInvariant()" data-sd-states="@c.StateCount">
+                            <span class="sd-photo">
+                                @if (!string.IsNullOrEmpty(c.ImageUrl))
+                                {
+                                    <img src="@Images.Crop(c.ImageUrl, 360, 270)" alt="" width="360" height="270" loading="@(eager ? "eager" : "lazy")" decoding="async" />
+                                }
+                                else
+                                {
+                                    <i class="@c.Icon" aria-hidden="true"></i>
+                                }
+                            </span>
+                            <span class="sd-body">
+                                <span class="sd-name">@c.Name</span>
+                                <span class="sd-bar" aria-label="@c.StateCount of 50 states"><i style="width:@pct%"></i></span>
+                                <span class="sd-count" aria-hidden="true">@c.StateCount/50</span>
+                            </span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+        <p class="sd-empty" data-sd-empty hidden>No category matches that search.</p>
+    }
+    else
+    {
+        <p class="sd-empty">No symbol categories available yet.</p>
+    }
 </div>
 
-<aside class="article-sidebar hidden lg:block py-10" aria-label="Explore more">
+<aside class="article-sidebar hidden xl:block" aria-label="Explore more">
     <div class="sidebar-content">
         @await Html.PartialAsync("_GuidesAndRankingsSidebar")
     </div>
 </aside>
 </article>
+</div>
+
+@section Scripts {
+    <script defer src="~/js/symbols-directory.js" asp-append-version="true"></script>
+}

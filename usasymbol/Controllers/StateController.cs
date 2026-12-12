@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using usasymbol.Services.Interface;
@@ -109,6 +109,17 @@ namespace USASymbol.Controllers
             return View(model);
         }
 
+        private async Task<State?> GetNextStateAsync(State state)
+        {
+            var all = (await _stateService.GetAllStatesAsync())
+                .Where(s => !string.Equals(s.Abbreviation, "DC", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(s => s.Name, StringComparer.Ordinal)
+                .ToList();
+            if (all.Count == 0) return null;
+            var index = all.FindIndex(s => s.Id == state.Id);
+            return index < 0 ? all[0] : all[(index + 1) % all.Count];
+        }
+
         public async Task<IActionResult> Index(string slug)
         {
             var state = await _stateService.GetStateBySlugAsync(slug);
@@ -128,7 +139,8 @@ namespace USASymbol.Controllers
                 Symbols = symbols,
                 RelatedStates = relatedStates.Where(s => s.Id != state.Id).Take(3).ToList(),
                 CompareStates = await BuildCompareStatesAsync(state),
-                HubContent = hubContent
+                HubContent = hubContent,
+                NextState = await GetNextStateAsync(state)
             };
 
             ViewData["OgImage"] = state.FlagImageUrl;

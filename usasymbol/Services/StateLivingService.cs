@@ -14,8 +14,8 @@ public sealed class StateLivingService : IStateLivingService
 
     private static readonly string[] KeyMetricSlugs =
     {
-        "cost-of-living", "median-income", "median-rent",
-        "violent-crime", "best-healthcare", "public-school-rank"
+        "cost-of-living", "home-value", "median-rent",
+        "median-income", "violent-crime", "average-temperature"
     };
 
     private static readonly (string Name, string Icon, string[] Slugs)[] Groups =
@@ -51,6 +51,7 @@ public sealed class StateLivingService : IStateLivingService
     private readonly IComparisonStatsService _statsService;
     private readonly IParkService _parkService;
     private readonly ICountyService _countyService;
+    private readonly IBorderService _borderService;
     private readonly IWebHostEnvironment _environment;
     private readonly IMemoryCache _cache;
 
@@ -59,6 +60,7 @@ public sealed class StateLivingService : IStateLivingService
         IComparisonStatsService statsService,
         IParkService parkService,
         ICountyService countyService,
+        IBorderService borderService,
         IWebHostEnvironment environment,
         IMemoryCache cache)
     {
@@ -66,6 +68,7 @@ public sealed class StateLivingService : IStateLivingService
         _statsService = statsService;
         _parkService = parkService;
         _countyService = countyService;
+        _borderService = borderService;
         _environment = environment;
         _cache = cache;
     }
@@ -129,9 +132,25 @@ public sealed class StateLivingService : IStateLivingService
         var overview = BuildOverview(state, metricCache, strengths, tradeoffs);
         var movingOverview = BuildMovingOverview(state, metricCache, strengths, tradeoffs);
         var costSummary = BuildCostOfLivingSummary(state, metricCache);
-        var bestForSummary = BuildBestForSummary(state, metricCache, strengths);
-        var verdict = BuildVerdict(state, scored);
-        var faqs = BuildFaqs(state, verdict, overview, movingOverview, costSummary, metricCache);
+        var (leadHeadline, leadDetail) = BuildLead(state, metricCache);
+        var faqs = BuildFaqs(state, $"{leadHeadline}{leadDetail}", overview, movingOverview, costSummary, metricCache);
+        var neighbors = await GetNeighborsAsync(state, states);
+        var comparisonRows = new[] { state }
+            .Concat(neighbors)
+            .Select(item =>
+            {
+                statsBySlug.TryGetValue(item.Slug, out var itemStats);
+                return new StateLivingNeighborRowViewModel
+                {
+                    State = item,
+                    IsCurrent = item.Id == state.Id,
+                    CostOfLiving = BuildMetric("cost-of-living", item, itemStats, states, statsBySlug)?.DisplayValue,
+                    ViolentCrime = StripPer100k(BuildMetric("violent-crime", item, itemStats, states, statsBySlug)?.DisplayValue),
+                    AverageTemperature = BuildMetric("average-temperature", item, itemStats, states, statsBySlug)?.DisplayValue,
+                    Livability = BuildMetric("livability-score", item, itemStats, states, statsBySlug)?.DisplayValue
+                };
+            })
+            .ToList();
         var sources = metricCache.Values
             .Where(metric => !string.IsNullOrWhiteSpace(metric.SourceName))
             .GroupBy(metric => $"{metric.SourceName}|{metric.SourceUrl}|{metric.DataYear}", StringComparer.OrdinalIgnoreCase)
@@ -156,23 +175,20 @@ public sealed class StateLivingService : IStateLivingService
         {
             State = state,
             FlagImageUrl = ResolveFlagUrl(state),
-            Verdict = verdict,
-            Overview = overview,
-            MovingOverview = movingOverview,
-            CostOfLivingSummary = costSummary,
-            BestForSummary = bestForSummary,
+            LeadHeadline = leadHeadline,
+            LeadDetail = leadDetail,
+            HeadlineStats = BuildHeadlineStats(keyMetrics),
+            CostOfLivingIndex = metricCache.TryGetValue("cost-of-living", out var costIndex) ? costIndex.RawValue : null,
             KeyMetrics = keyMetrics,
             MetricGroups = groups,
-            Pros = strengths.Select(item => BuildPoint(item.Metric, positive: true)).ToList(),
-            Cons = tradeoffs.Select(item => BuildPoint(item.Metric, positive: false)).ToList(),
+            Pros = BuildProsCons(scored, metricCache, positive: true),
+            Cons = BuildProsCons(scored, metricCache, positive: false),
             Faqs = faqs,
             Sources = sources,
             Parks = parks,
             Photos = photos,
-            RelatedStates = states
-                .Where(item => item.Id != state.Id && string.Equals(item.Region, state.Region, StringComparison.OrdinalIgnoreCase))
-                .Take(4)
-                .ToList(),
+            RelatedStates = neighbors,
+            NeighborRows = comparisonRows,
             DataReviewedOn = DataReviewedOn,
             StateCount = states.Count,
             CountyHighlights = countyHighlights
@@ -251,6 +267,8 @@ public sealed class StateLivingService : IStateLivingService
         var better = values.Count(item => definition.HigherIsBetter
             ? item.Value > current.Value
             : item.Value < current.Value);
+        var lower = values.Count(item => item.Value < current.Value);
+        var higher = values.Count(item => item.Value > current.Value);
         var position = max <= min ? 50 : ((current.Value - min) / (max - min)) * 100;
 
         return new StateLivingMetricViewModel
@@ -264,6 +282,8 @@ public sealed class StateLivingService : IStateLivingService
             MaxValue = max,
             RangePosition = Math.Clamp(position, 0, 100),
             Rank = better + 1,
+            LowestRank = lower + 1,
+            HighestRank = higher + 1,
             AvailableStateCount = values.Count,
             HigherIsBetter = definition.HigherIsBetter,
             SourceName = definition.SourceName,
@@ -354,17 +374,126 @@ public sealed class StateLivingService : IStateLivingService
         return $"/images/flags/{state.Slug}/flag.webp";
     }
 
-    private static string BuildVerdict(State state, IReadOnlyList<ScoredMetric> scored)
+    // Neighbours that share a land border (borders content); island/exclave states fall back to
+    // their census region so the comparison table and sidebar are never empty.
+    private async Task<IReadOnlyList<State>> GetNeighborsAsync(State state, IReadOnlyList<State> states)
     {
-        if (scored.Count == 0)
-            return $"A practical, data-first look at living in {state.Name}.";
-        var average = scored.Average(item => item.Score);
-        return average switch
+        var candidates = states
+            .Where(item => item.Id != state.Id && !string.Equals(item.Abbreviation, "DC", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var border = await _borderService.GetBorderContentAsync(state.Slug);
+        var bordering = (border?.BorderSummary?.BorderingStatesList ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => candidates.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
+            .OfType<State>()
+            .DistinctBy(item => item.Id)
+            .OrderBy(item => item.Name)
+            .ToList();
+        if (bordering.Count > 0)
+            return bordering;
+
+        return candidates
+            .Where(item => string.Equals(item.Region, state.Region, StringComparison.OrdinalIgnoreCase))
+            .Take(4)
+            .ToList();
+    }
+
+    // The answer to "is it cheap / what's the catch" in one line, from the same numbers as the tiles.
+    private static (string Headline, string Detail) BuildLead(
+        State state,
+        IReadOnlyDictionary<string, StateLivingMetricViewModel> metrics)
+    {
+        if (!metrics.TryGetValue("cost-of-living", out var cost))
+            return ($"Living in {state.Name} by the numbers", " — costs, income, safety and climate compared with every other state.");
+
+        var cheap = cost.RawValue < 100;
+        var headline = cost switch
         {
-            >= 67 => $"{state.Name} performs strongly across many everyday living measures, with a few trade-offs to check before moving.",
-            >= 43 => $"{state.Name} offers a mixed but competitive living profile—the right fit depends on which costs and services matter most to you.",
-            _ => $"{state.Name} has clear lifestyle advantages, but several statewide metrics deserve a closer look before moving."
+            { RawValue: < 100 } when cost.LowestRank <= 10 => "One of the cheapest states to live in",
+            { RawValue: > 100 } when cost.HighestRank <= 10 => "One of the most expensive states to live in",
+            { RawValue: < 97 } => "Cheaper to live in than the U.S. average",
+            { RawValue: > 103 } => "Pricier to live in than the U.S. average",
+            _ => "Close to the U.S. average cost of living"
         };
+        var position = cheap ? $"#{cost.LowestRank} lowest" : $"#{cost.HighestRank} highest";
+
+        var goods = new List<string>();
+        var bads = new List<string>();
+        if (metrics.TryGetValue("median-income", out var income))
+            Classify(income, "incomes are higher", "incomes are lower");
+        if (metrics.TryGetValue("violent-crime", out var crime))
+            Classify(crime, "violent crime is lower", "violent crime is higher");
+
+        var contrast = cheap ? bads : goods;
+        var agree = cheap ? goods : bads;
+        var tail = contrast.Count > 0
+            ? $" — but {string.Join(" and ", contrast)} than in most states."
+            : agree.Count > 0 ? $" — and {string.Join(" and ", agree)} than in most states." : ".";
+        return (headline, $" — cost of living {cost.DisplayValue} (U.S. = 100, {position}){tail}");
+
+        // "Most states" only when the state is clearly on one side (outer 40% of the field).
+        void Classify(StateLivingMetricViewModel metric, string good, string bad)
+        {
+            var count = metric.AvailableStateCount;
+            if (metric.Rank <= count * 0.4) goods.Add(good);
+            else if (metric.Rank > count * 0.6) bads.Add(bad);
+        }
+    }
+
+    private static IReadOnlyList<StateLivingStatTileViewModel> BuildHeadlineStats(
+        IReadOnlyList<StateLivingMetricViewModel> metrics)
+    {
+        var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["cost-of-living"] = "Cost of living",
+            ["home-value"] = "Median home",
+            ["median-rent"] = "Median rent",
+            ["median-income"] = "Household income",
+            ["violent-crime"] = "Violent crime",
+            ["average-temperature"] = "Avg temperature"
+        };
+
+        return metrics.Select(metric =>
+        {
+            var n = metric.AvailableStateCount;
+            var isTemperature = metric.Slug == "average-temperature";
+            var note = isTemperature ? BuildClimateLabel(metric.RawValue).Replace(" annual", "").Replace(" climate", "").ToLowerInvariant() : RankLabel(metric);
+            var value = metric.DisplayValue;
+            if (metric.Slug == "violent-crime")
+            {
+                value = StripPer100k(value) ?? value;
+                note += " · per 100k";
+            }
+
+            return new StateLivingStatTileViewModel
+            {
+                Label = labels.TryGetValue(metric.Slug, out var label) ? label : metric.Name,
+                Value = value,
+                Note = note,
+                Tone = isTemperature || n < 3 ? string.Empty
+                    : metric.Rank <= n / 3d ? "good"
+                    : metric.Rank > n * 2 / 3d ? "bad" : string.Empty
+            };
+        }).ToList();
+    }
+
+    // "#5 lowest" / "#3 highest": counted from whichever end of the field the state is nearer.
+    private static string RankLabel(StateLivingMetricViewModel metric)
+        => metric.LowestRank <= metric.HighestRank ? $"#{metric.LowestRank} lowest" : $"#{metric.HighestRank} highest";
+
+    private static string? StripPer100k(string? value)
+        => value?.Replace(" per 100k", string.Empty, StringComparison.Ordinal);
+
+    private static string Ordinal(int number)
+    {
+        var suffix = (number % 100) is 11 or 12 or 13 ? "th" : (number % 10) switch
+        {
+            1 => "st",
+            2 => "nd",
+            3 => "rd",
+            _ => "th"
+        };
+        return $"{number}{suffix}";
     }
 
     private static string BuildOverview(
@@ -426,28 +555,6 @@ public sealed class StateLivingService : IStateLivingService
         return $"The {state.Name} cost-of-living index is {cost.DisplayValue}, which is {relation} the national benchmark of 100.{rent}{home}{income}";
     }
 
-    private static string BuildBestForSummary(
-        State state,
-        IReadOnlyDictionary<string, StateLivingMetricViewModel> metrics,
-        IReadOnlyList<ScoredMetric> strengths)
-    {
-        var features = strengths
-            .Take(2)
-            .Select(item => item.Metric.Name.ToLowerInvariant())
-            .ToList();
-        var climate = metrics.TryGetValue("average-temperature", out var temperature)
-            ? BuildClimateLabel(temperature.RawValue).ToLowerInvariant()
-            : "varied climate";
-        var featureText = features.Count switch
-        {
-            0 => "a balanced statewide profile",
-            1 => features[0],
-            _ => $"{features[0]} and {features[1]}"
-        };
-
-        return $"{state.Name} may fit people who value {featureText} and prefer a {climate}. It may be a weaker fit when the statewide trade-offs listed below conflict with a household's budget, work, health, or education priorities.";
-    }
-
     private static IReadOnlyList<StateLivingFaqViewModel> BuildFaqs(
         State state,
         string verdict,
@@ -463,7 +570,7 @@ public sealed class StateLivingService : IStateLivingService
             ? $"{climateMetric.DisplayValue} as a long-term statewide annual average"
             : "best checked through city-level climate normals";
 
-        return new[]
+        var faqs = new List<StateLivingFaqViewModel>
         {
             new StateLivingFaqViewModel
             {
@@ -491,6 +598,30 @@ public sealed class StateLivingService : IStateLivingService
                 Answer = $"The climate measure used here is {climate}. Statewide averages smooth out elevation, coastal, urban, and north–south differences."
             }
         };
+
+        if (metrics.TryGetValue("median-rent", out var rent))
+        {
+            faqs.Insert(2, new StateLivingFaqViewModel
+            {
+                Question = $"How much is rent in {state.Name}?",
+                Answer = $"Median gross rent in {state.Name} is {rent.DisplayValue}, {ExtremePlace(rent)} of {rent.AvailableStateCount} states. Rents in the biggest metro areas usually run above the statewide median, and small towns below it."
+            });
+        }
+
+        if (metrics.TryGetValue("cost-of-living", out var cost) && cost.RawValue > 0)
+        {
+            var needed = Math.Round(60_000 * cost.RawValue / 100 / 10) * 10;
+            var income = metrics.TryGetValue("median-income", out var incomeMetric)
+                ? $" For reference, median household income in {state.Name} is {incomeMetric.DisplayValue}."
+                : string.Empty;
+            faqs.Insert(3, new StateLivingFaqViewModel
+            {
+                Question = $"What salary do you need to live in {state.Name}?",
+                Answer = $"With a cost-of-living index of {cost.DisplayValue}, about ${needed:N0} in {state.Name} buys what $60,000 buys in an average-cost state.{income} Taxes, rent, and your household size shift the real number."
+            });
+        }
+
+        return faqs;
     }
 
     private static string BuildHubSummary(
@@ -532,14 +663,58 @@ public sealed class StateLivingService : IStateLivingService
         };
     }
 
+    // Metrics that only restate cost of living, or whose "better" direction is a matter of taste,
+    // never become a pro or con on their own.
+    private static readonly HashSet<string> ProsConsExcluded = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "cost-of-living", "purchasing-power", "single-person-living-wage",
+        "average-temperature", "annual-precipitation"
+    };
+
+    // Cost of living always leads (pro when below 100, con above), matching the lead line;
+    // the rest are the metrics furthest toward the best / worst end of the field.
+    private static IReadOnlyList<string> BuildProsCons(
+        IReadOnlyList<ScoredMetric> scored,
+        IReadOnlyDictionary<string, StateLivingMetricViewModel> metrics,
+        bool positive)
+    {
+        var points = new List<string>();
+        if (metrics.TryGetValue("cost-of-living", out var cost) && cost.RawValue != 100 && (cost.RawValue < 100) == positive)
+            points.Add(BuildPoint(cost, positive));
+
+        var candidates = scored.Where(item => !ProsConsExcluded.Contains(item.Metric.Slug));
+        candidates = positive
+            ? candidates.Where(item => item.Score > 50).OrderByDescending(item => item.Score)
+            : candidates.Where(item => item.Score < 50).OrderBy(item => item.Score);
+        points.AddRange(candidates.Take(3 - points.Count).Select(item => BuildPoint(item.Metric, positive)));
+        return points;
+    }
+
     private static string BuildPoint(StateLivingMetricViewModel metric, bool positive)
     {
-        var standing = metric.Rank <= Math.Max(5, metric.AvailableStateCount / 5)
-            ? "top-tier"
-            : metric.Rank > metric.AvailableStateCount * 4 / 5 ? "near the bottom of the range" : "better than many states";
-        return positive
-            ? $"{metric.Name}: {metric.DisplayValue}, ranking #{metric.Rank} of {metric.AvailableStateCount} ({standing})."
-            : $"{metric.Name}: {metric.DisplayValue}, ranking #{metric.Rank} of {metric.AvailableStateCount}; check how this affects your household.";
+        var n = metric.AvailableStateCount;
+        if (metric.Slug == "cost-of-living")
+        {
+            var gap = Math.Abs(100 - metric.RawValue);
+            return metric.RawValue < 100
+                ? $"Cost of living is {gap:0}% below the U.S. average — {ExtremePlace(metric)} of {n}."
+                : $"Cost of living is {gap:0}% above the U.S. average — {ExtremePlace(metric)} of {n}.";
+        }
+
+        // Rank-type metrics ("#8") already carry their place.
+        if (metric.DisplayValue.StartsWith('#'))
+            return $"{metric.Name}: {metric.DisplayValue} of {n}.";
+
+        return $"{metric.Name}: {metric.DisplayValue} — {ExtremePlace(metric)} of {n}.";
+    }
+
+    // "the lowest" / "2nd highest", counted from the nearer end of the field.
+    private static string ExtremePlace(StateLivingMetricViewModel metric)
+    {
+        var nearLow = metric.LowestRank <= metric.HighestRank;
+        var rank = nearLow ? metric.LowestRank : metric.HighestRank;
+        var word = nearLow ? "lowest" : "highest";
+        return rank == 1 ? $"the {word}" : $"the {Ordinal(rank)} {word}";
     }
 
     private sealed record ScoredMetric(StateLivingMetricViewModel Metric, double Score);

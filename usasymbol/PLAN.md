@@ -10,6 +10,90 @@
 
 Главный вывод: сайт уже широкий. Рост — в **качестве существующих страниц**, а не в новых темах.
 
+### 0d. Редизайн страниц по образцу новой главной (на выходных, добавлено 2026-12-12)
+> Образец: `docs/design/home-redesign-mockup-2026-12.png` (главная) и `docs/design/illustration-set-2026-12.png` (набор SVG-иллюстраций). Главную переносим первой, остальные страницы потом по тем же правилам. Перед правкой каждого шаблона сверяться с ad layout contract (одна `.article-content` в `<article>`, один полный по высоте сайдбар, без липких полос, без «ad» в именах классов).
+
+**Правила стиля (из макета)**
+- Цвета: navy + золото, серифные заголовки, светлый фон `#f3f6fa`, белые карточки с тонкой рамкой.
+- Фото только там, где без него непонятно, что за раздел (птица, цветок, флаг, парк). Декоративные фоны (бледные горы, ночной город, молния, лес) убрать: они тяжёлые (LCP), часть похожа на сток, текст поверх читается хуже.
+- Вместо декоративных фото: плоские SVG-иллюстрации в navy + золото (по паре КБ). Готовы State Match, Rankings, Compare, Parks; дорисовать Counties, Living Guides, Tools.
+- Каждая ссылка в одном месте страницы, без дублей (на старой главной State Match был трижды, Compare дважды).
+- Компактные плитки «иконка/миниатюра + название + подпись» вместо больших фото-карточек (так уже сделано на `/symbols`).
+
+**Очередь**
+- [x] 2026-12-12 (локально, ждёт деплоя) Главная по макету: hero с поиском и картой, раскрашенной по рейтингу (Cost of living / Income / Safety / Schools, места те же, что на страницах рейтингов); State Match + топ-6 рейтингов + форма Compare; 8 плиток символов; одна карточка National Parks; строка Quick lookups. Шапку и футер не трогаем (в футере обязательные CMP-ссылки и карточка приложения).
+- [ ] Меню 8 → 5 пунктов (States, Rankings, Symbols, Parks, Tools), Compare/Quizzes/Collections в футер. Меняет все страницы, решать отдельно.
+- [x] 2026-12-12 (локально, ждёт деплоя; решения: сайдбар с 1280px через `--xl`, ссылки на abbreviation остались в колонке таблицы, DC отдельной строкой под сеткой) `/states` по макету `docs/design/states-redesign-mockup-2026-12.png` (шаблон `Views/State/Listing.cshtml`):
+  - вместо синего hero на полэкрана: крошки, H1 «All 50 U.S. States», одна строка описания; список начинается в первом экране; счётчики «51 states / 4 regions» убрать;
+  - строка управления: поиск по названию и столице, чипсы регионов (All / Northeast / Midwest / South / West), «50 states», переключатель Cards / Table;
+  - карточка = одна ссылка на `/states/{slug}`: флаг, название, «столица · регион», население. Значки региона/аббревиатуры поверх флага и вторую ссылку «XX abbreviation» убрать;
+  - таблица с сортировкой: штат, столица, регион, население, год вступления (данные уже в модели State: Capital, Region, Population, StateHoodDate). Год населения в подписи брать из источника данных, а не писать «2020» наугад;
+  - внизу «Go further»: Compare two states, State rankings, State symbols; блок «Explore State Symbols» с одной кнопкой удалить;
+  - ⚠ макет убирает сайдбар и ставит 5 карточек в ряд. Это ломает ad layout contract (сайдбар Journey). Варианты: оставить сайдбар и 4 колонки, или `.page-shell-2col--xl` (сайдбар с 1280px). Решить перед переносом;
+  - ⚠ ссылки «XX abbreviation» — 50 внутренних ссылок на `/states/*/abbreviation`. Убирать вместе с решением по этим 50 страницам (пункт в волне 2: уникальный контент или 301 на хаб аббревиатур);
+  - ⚠ сейчас в списке 51 (с DC), в макете 50. DC оставить отдельной строкой внизу или убрать — решить;
+  - в сайдбаре сейчас есть «Last Names», а страницы фамилий растут (раздел 0c): ссылку на `/guides/surnames` сохранить где-нибудь на странице.
+- [ ] Остальные хабы: `/rankings`, `/national-parks`, `/tools`, `/collections` — убрать фото-фоны, плитки вместо крупных карточек.
+- [x] 2026-12-12 (локально, ждёт деплоя) `/symbols` по макету `docs/design/symbols-redesign-mockup-2026-12.png`: поиск, чипсы групп, сортировка A–Z / Most states, 4 группы фото-карточек со шкалой «N/50», компактная ссылка на National symbols; сайдбар с 1280px (`--xl`). Первые 8 фото без lazy (LCP).
+- [x] 2026-12-12 (локально, ждёт деплоя) Страница штата (шаблон `Views/State/Index.cshtml` на все 50 + DC) по макету `docs/design/state-page-redesign-mockup-2026-12.png`. Шапка: маленький флаг, H1, лид, факты в строку (Capital, Statehood, Population, Region, Abbr); не липкие вкладки. Дальше: 4 главных символа, таблица «All X Symbols» с чипсами групп, Name meaning, Oldest/Newest, FAQ, Sources, автор, пейджер на следующий штат. Сайдбар: карта-локатор → `/states/x/map`, «More on X», тёмная карточка Compare. Убрано: синий hero, Overview/Quick Facts, Most Recognized, Editorial, Guides & Collections, большая карта, Related States, нижний Compare. Вопрос про снег в FAQ скрыт фильтром, YAML не трогали. Селекторы Journey: `docs/design/journey-ad-selectors-2026-12.png`.
+- [ ] Данные: у Alabama виски Clyde May's записан дважды (beverage и food «State Spirit»), в таблице две строки. Проверить дубли типов по всем штатам.
+- [x] 2026-12-12 (локально, ждёт деплоя) Шаблон рейтинга по макету `docs/design/ranking-redesign-mockup-2026-12.png` (`Views/Rankings/Ranking.cshtml`, `_RankingHero.cshtml`, `_RankingBody.cshtml`, `css/ranking-page.css`). Порядок: hero (H1, ответ, строка Source · Updated · By, 4 цифры U.S./Typical/Highest/Lowest, Top 3) → вкладки → «Where does your state rank?» (геолокация → штат с прошлого рейтинга → типичный штат) → Key takeaways → таблица (полоски, строка United States между штатами, «vs U.S.» зелёным/красным только при `higher_is_better`) → карта → анализ → FAQ → About this data. Убрано: левое меню с фото, тег категории, опрос реакций, квиз и промо квиза, StateMatch CTA, двойной пикер сравнения, блок Highest/Lowest (компоненты не удалены). Рейтинги без чисел (законы) оставляют старый hero. Значение по США теперь с точностью колонки (было 0.5% вместо 0.45%).
+- [ ] Реклама на рейтингах: в панели Journey убрать вставки посреди таблицы и снизить плотность в тексте (дизайнер: максимум один блок после анализа). В коде слотов не рисуем.
+- [ ] Новая страница «{State} in all rankings» (все рейтинги одного штата: место и значение). Ссылка из виджета «Where does your state rank?» по макету.
+- [x] 2026-12-12 (локально, ждёт деплоя) Гид по штату `/states/{slug}/living` по макету LivingAlabama (`Views/StateLiving/Index.cshtml`, `Services/StateLivingService.cs`, `css/state-living.css`). Порядок: светлая шапка (маленький флаг, ответ первой строкой из данных, 6 цифр с местом, кнопки, вкладки) → плюсы/минусы (стоимость жизни всегда первой; без дублей вроде purchasing power и без температуры/осадков) → калькулятор зарплаты → «Before you move, check locally» → «vs nearby states» (соседи по границе) → All data → округа → парки → FAQ (+ аренда, + нужная зарплата) → источники. Сайдбар: «Nearby living guides». Убрано: карточка с флагом и фактами, «Quick read», три карточки «what to know», шкалы диапазонов, блок «Put in context».
+- [ ] **Гид по штату — где остановились:** проверить вживую DC (данных нет, плюсы/минусы скрыты, не видели после правки); каталог `/states/living` ещё старый — следующий в разделе 4 файла `docs/design/redesign-plan-2026-12.md` (сортируемая таблица вместо 50 карточек, без синего hero).
+- [ ] **▶ Следующее (с 2026-12-13): шаблон коллекции** по макету `docs/design/collection-redesign-mockup-2026-12.png`. Полный план редизайна всех 14 шаблонов, приоритеты, правила рекламы и подробный чек-лист по коллекциям (каркас, Native American Names, списки законов и столиц, порядок работы) — в `docs/design/redesign-plan-2026-12.md`, раздел «2. Коллекции». После коллекций: State Match и сравнение (раздел 3 того же файла).
+- [ ] Национальные символы (`/national-symbols`): переделать по макету `docs/design/national-symbols-redesign-mockup-2026-12.png`. Шапка без градиента, 5 групп, метки статуса с годом (закон / документ / традиция), настоящее фото Bill of Rights вместо средневековой рукописи, без «Explore more». Чек-лист: `docs/design/redesign-plan-2026-12.md`, раздел 6 → «Национальные символы — переделать».
+- [ ] Реклама между hero и первым блоком главной: обсудить с Journey, не разрывать первый экран.
+
+### 0c. Что залетело (GSC «Страницы», выгрузка 2026-12-12) и что писать дальше
+> Период выгрузки не указан, при сравнении с базой из раздела 0 пересчитывать на день. Темы ниже проверены по `Content/` 2026-12-12: таких страниц нет. Перед стартом ещё раз `ls Content/rankings/*/ | grep <ключ>`. Числа и списки штатов только из официального источника.
+
+**Отталкиваться от этого (клики · показы · CTR)**
+
+| Кластер | Что залетело | Почему работает |
+|---|---|---|
+| Узкая госстатистика | fraud-scam-losses 12 · 126 · **9,5%**; state-government-employees-per-capita 17 · 300 · 5,7%; farm-employment 10 · 177 · 5,7%; officers-killed-in-the-line-of-duty 6 · 113 · 5,3%; olympic-medals 6 · 116 · 5,2%; organic-farms 11 · 222 · 5,0%; average-commute-distance 7 · 157 · 4,5%; food-insecurity 17 · 392 · 4,3%; clothing-spending 10 · 241 · 4,2% | Ответ (таблица 50 штатов) не помещается в сниппет, нужен клик. Лучший CTR сайта |
+| Законы «можно ли в штате X» | alcohol-sales-laws 56 · 3408 · 1,6%; sleeping-in-your-car 29 · 2043; public-toplessness 20 · 808 · 2,5%; dry-states 17; age-of-consent 14; drinking-age 12; citizens-arrest 9 · 375 · 2,4%; marital-rape 7 · 178 · 3,9%; duty-to-inform 4 · 172 · 2,3% | Стабильный широкий кластер, много страниц по 5–50 кликов |
+| Weird laws по штатам | michigan 7 · 104 · **6,7%**; connecticut 3,7%; west-virginia 3,4%; north-dakota 10 · 401 · 2,5%; nebraska, delaware, rhode-island, vermont; weird-alcohol-laws (ND, ID, MN 4,3%, DE, HI, CA) | Все 50+50 уже есть, новых не писать, усиливать перелинковку |
+| Еда как символы | cookies 32 · 523 · **6,1%**; license-plate-slogans 36 · 792 · 4,6%; butterflies 3,3%; nuts 20 · 621 · 3,2%; pies 2,8%; desserts 2,8%; fruits 27 · 1267 | Маленькие показы, но клик почти гарантирован |
+| Необычная география | **capitals-by-elevation 139 · 5903 · 2,35% (№1 сайта)**; lighthouses 43 · 1513 · 2,8%; capitals-not-largest-city 36 · 2262; rhode-islands-per-state 28; states-by-starting-letter 66 | Странный вопрос и таблица по 50 штатам |
+| Экономика / крупные компании | fortune-500 103 · 3054 · 3,4%; largest-employer 3,2%; millionaires; purchasing-power | Узкий числовой вопрос |
+| Агро-хвост | artichoke 4,8%, lentil 3,1%, sheep 2,6%, shrimp, banana, sugarbeet, lumber 21, beef, goat | Длинный хвост работает, пишется дёшево |
+| Фамилии `/states/*/surnames` | georgia 9 · 718, california, ohio, mississippi, florida, illinois, wisconsin, maine, hawaii… (~15 штатов в выгрузке) | Растут. Ссылки «Last Names» в сайдбаре не убирать, пока не посмотрим динамику |
+
+Не работает (не писать такое снова, только title/description по волне 3): borders (michigan 4110 · 0,36%), letter-страницы (letter-y 22060 · 0,23%), average-height 16108 · 0,43%, states-with-no-snow 7935 · 0,43%. Сети магазинов приносят клики (PNC 30, Starbucks 25, Chase 16, Target 14), но решение «новые не делать» в силе.
+
+**Написать: законы (по решению «реальные пробелы в законах»)**
+- [ ] stun-gun-taser-laws-by-state
+- [ ] pepper-spray-laws-by-state
+- [ ] brass-knuckles-legal-states
+- [ ] hitchhiking-laws-by-state
+- [ ] cottage-food-laws-by-state (продажа домашней еды)
+- [ ] kratom-legality-by-state
+- [ ] golf-cart-street-legal-states
+- [ ] body-armor-laws-by-state
+- [ ] suppressor-legal-states
+- [ ] metal-detecting-laws-by-state
+- [ ] scattering-ashes-laws-by-state
+
+**Написать: узкая госстатистика (как fraud 9,5% и gov-employees 5,7%)**
+- [ ] local-government-employees-per-capita (Census ASPEP)
+- [ ] state-debt-per-capita (Census / Pew / Truth in Accounting)
+- [ ] pension-funding-ratio-by-state (Pew / Equable)
+- [ ] unclaimed-property-by-state (данные штатов / NAUPA)
+- [ ] car-theft-by-state (NICB / FBI)
+- [ ] catalytic-converter-theft-by-state (NICB)
+- [ ] internet-crime-losses-by-state (FBI IC3, соседняя тема fraud-scam-losses)
+- [ ] robocalls-by-state (FTC Do Not Call data book)
+
+**Написать: новые категории символов (для детей и учителей, связка с приложением)**
+- [ ] state shells (seashells): проверить, во скольких штатах официально
+- [ ] state tartans
+- [ ] state musical instruments
+- [ ] state wildflowers (отдельно от flowers, где есть)
+- [ ] state grasses
+
 ### 0b. Разбор GSC (3 мес., вывод от 2026-11-08) — порядок правок
 > Правила: один пункт = один коммит; перед правкой смотреть код/контент; правки контента только вручную (AGENT_RULES.md); данные для пунктов «по данным» просить у владельца (GSC-выгрузки), не угадывать. Скачок 3–4.11 — выборы, не эффект правок: сравнивать недели после 10.11 с октябрём.
 
@@ -699,6 +783,11 @@
 
 | Дата | Что сделано | Проверить |
 |---|---|---|
+| 2026-12-12 | Редизайн шаблона страницы флага (все 50 штатов + DC, макет docs/design/flag-page-redesign-mockup-2026-12.png): вкладки вместо левого TOC, «Design and colors» = символы + цвета с HEX/copy, простая линия версий, факты сеткой, FAQ-аккордеон. Убраны «build the flag», тёмные плашки, inline «More symbols», квиз, карусель версий, «You might also like». Добавлено скачивание: SVG, PNG 600/1200/2400/3600, раскраска (scripts/generate-flag-downloads.mjs → wwwroot/images/flags/downloads/{slug}-state-flag*). Новое поле yaml `similar_flags`: заполнено у 34 штатов (только правдивые сходства; у Ohio, Colorado, Maryland и др. блока нет), картинки чужих флагов в wwwroot/images/flags/similar/. Картинки залиты в Bunny | В Journey отключить категории Gambling и Dating; через 4–6 недель сравнить показы флагов в Google Images |
+| 2026-12-12 | Редизайн сравнений по макетам docs/design/compare-{pair,hub}-redesign-mockup-2026-12.png. Пара: одна полоска счёта вместо двух карточек, пикер с кнопкой Compare, «Which is better for you?», убрана дублирующая таблица «Where each state leads», калькулятор зарплаты свёрнут в карточку под таблицей (ссылка ?salary= открывает его), «More comparisons» (A vs …, B vs …). Хаб: убран блок «California vs Texas at a glance», заголовок по центру, категории компактной сеткой. Страницы «пара + метрика» НЕ трогали: по выгрузке GSC они дают 140 кликов / 26k показов на 441 URL против 20 кликов у 96 страниц пар — noindex срезал бы основной трафик сравнений | Решить судьбу метрик-страниц (оставить / noindex только тех, у кого 0 показов) и привести их палитру к общей |
+| 2026-12-12 | Разбор новой выгрузки GSC «Страницы»: раздел 0c (что залетело и от чего отталкиваться, список новых страниц: 11 законов, 8 госстатистик, 5 категорий символов). /symbols: 42 большие карточки заменены на 4 группы компактных плиток. Приложение USA Symbols (iOS): Smart App Banner, карточка в футере, FAQ на /quiz, тихая строка в результате квиза (только iOS, только символьные квизы, раз в 14 дней). ads.txt: 301 на Journey | Через 4 недели сравнить кластеры из 0c; проверить /symbols на мобайле; после деплоя открыть https://usasymbol.com/ads.txt (должен быть 301 на adstxt.journeymv.com) |
+| 2026-12-12 | Редизайн по макетам: главная (карта по рейтингам), /states (карточки/таблица, фильтры), /symbols (группы фото-карточек, поиск, сортировка), шаблон страницы штата (таблица символов с группами, сайдбар-локатор, Compare-карточка, пейджер). Сохранён ad layout contract | После деплоя проверить в Journey, что объявления встают в .article-content и сайдбар; через 4 недели сравнить CTR страниц штатов |
+| 2026-12-12 | Шаблон рейтинга по макету (все ~800 рейтингов): таблица поднята под виджет штата, hero с 4 цифрами и строкой источника, строка United States в таблице, убраны реакции/квиз/левое меню. Проверено 120 случайных рейтингов (все 200) | Через 2–4 недели сравнить в GSC CTR и среднее время на /rankings/*; проверить мобильную таблицу на телефоне |
 | 2026-11-10 | Третья партия: 17 новых рейтингов параллельно по ranking.md с фото Pixabay (9 сетей, автомойки, число машин, 65+, мужчины и женщины, молодые специалисты, рост зарплат, стрип-клубы, законы о проституции). Часть агентов упала на лимите расходов и была возобновлена через SendMessage без потери данных. YAML парсится, картинки на месте | Сверить шаткое (см. 4b), убрать ссылку на tuscl.net, заменить hero у gender-ratio, добавить в хабы и теги RankingTopicTags, поправить `related` у subway/jersey-mikes |
 | 2026-11-10 | Вторая десятка новых рейтингов параллельно по ranking.md с фото Pixabay: alzheimers-by-state (Alzheimer's Association, 2020), std-rates-by-state (CDC 2023), stem-degrees-by-state (NCES 2021-22), mineral-production-by-state (USGS MCS 2026), er-wait-times-by-state (CMS), food-deserts-by-state (USDA ERS, агрегат по районам), rural-hospital-closures-by-state (Sheps, 37 штатов), growing-season-by-state (NOAA normals, среднее по станциям), financial-literacy-requirement-states (NGPF), electric-bike-laws-by-state (вторичные гиды). Первую десятку дополнили Alaska (колледжи), Kentucky (женщины-владельцы), Mississippi и Tennessee (рыбалка) приблизительными значениями с пометкой. YAML парсится, картинки на месте, длинных тире нет | Сверить шаткое (см. пункт 4b), добавить обе партии в хабы и теги, после деплоя открыть 3–4 страницы и посмотреть фото (все Pixabay 1280 px растянуты до 1600×900) |
 | 2026-11-09 | Десять новых рейтингов параллельно (по 3–4 агента) строго по ranking.md с фото Pixabay (hero + 2 в тексте): average-rainfall (NOAA), tourism-spending (BEA, доля NAICS 72), small-businesses (SBA 2022), health-insurance-premiums (KFF 2025), women-owned-businesses (Census ABS 2023, 49 штатов), medical-debt (Urban Institute 2023), community-college-tuition (College Board 2026-27, 49 штатов), hunting-license-cost (50), fishing-license-cost (48), bird-species (eBird). YAML и картинки проверены, длинных тире и «;» нет. Идеи из внешних ссылок — раздел 4b | Сверить шаткие цены лицензий, слаг tourism, факты «из головы»; добавить в хабы и теги; после деплоя открыть 3–4 страницы и посмотреть фото |

@@ -1406,8 +1406,8 @@ namespace USASymbol.Services
                 HigherIsBetter = false,
                 GetNumericValue = (_, stats) => stats?.StatehoodOrder,
                 GetDisplayValue = (state, stats) => state.StateHoodDate.HasValue && stats?.StatehoodOrder.HasValue == true
-                    ? $"{state.StateHoodDate.Value:MMMM d, yyyy} (#{stats.StatehoodOrder})"
-                    : state.StateHoodDate?.ToString("MMMM d, yyyy"),
+                    ? $"{state.StateHoodDate.Value.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))} (#{stats.StatehoodOrder})"
+                    : state.StateHoodDate?.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US")),
                 GenerateSummary = (a, _, b, _) =>
                 {
                     if (!a.StateHoodDate.HasValue || !b.StateHoodDate.HasValue) return "Statehood data is not available for comparison.";

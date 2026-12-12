@@ -236,6 +236,21 @@ app.MapGet("/sitemap-images.xml", async (SitemapCacheService cache) =>
 
 
 
+// ads.txt is hosted and kept current by Journey (Mediavine). One direct 301 from any host
+// (bare/www, http/https) — must run before host normalization so there is no second hop.
+app.Use(async (context, next) =>
+{
+    if (string.Equals(context.Request.Path.Value, "/ads.txt", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Redirect(
+            "https://adstxt.journeymv.com/sites/caff0b5b-639b-4c21-b511-f3a7f23a9f21/ads.txt",
+            permanent: true);
+        return;
+    }
+
+    await next();
+});
+
 app.Use(async (context, next) =>
 {
     var request = context.Request;

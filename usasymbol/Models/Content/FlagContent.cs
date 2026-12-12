@@ -60,6 +60,9 @@ namespace USASymbol.Models.Content
         public List<VisualAsset> VisualAssets { get; set; } = new();
         public ComparisonCardsBlock? ComparisonCards { get; set; }
         public string ComparisonCardsAfterSectionId { get; set; } = string.Empty;
+
+        // "Flags that look like ..." cards on the flag page (yaml: similar_flags).
+        public List<FlagSimilar> SimilarFlags { get; set; } = new();
     }
 
     public class FlagSection : IContentSection
@@ -120,6 +123,14 @@ namespace USASymbol.Models.Content
         public string Url { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
     }
+    public class FlagSimilar
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Note { get; set; } = string.Empty;
+        public string Image { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
+    }
+
     public class FlagColor
     {
         public string Name { get; set; } = string.Empty;

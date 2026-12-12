@@ -19,6 +19,27 @@
     var metrics = USASymbol.Services.ComparisonMetricsConfig.All;
     var metricGroups = USASymbol.Services.ComparisonMetricsConfig.GroupOrder;
 
+    var CategoryShort = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["demographics"] = "Population, growth, migration",
+        ["economy"] = "Median income, poverty, price parity",
+        ["jobs"] = "Minimum wage, unemployment benefits",
+        ["quality-of-life"] = "Livability, commute, gas, insurance",
+        ["climate"] = "Temperature, sunshine, rainfall",
+        ["housing"] = "Home value, rent, ownership",
+        ["retirement"] = "Retirement score",
+        ["taxes"] = "Income, sales, property tax",
+        ["politics"] = "Governor, legislature, votes",
+        ["laws"] = "Guns, alcohol, marijuana",
+        ["geography"] = "Area, highest point, capital",
+        ["health"] = "Life expectancy, insurance",
+        ["safety"] = "Violent and property crime",
+        ["education"] = "Schools, teacher pay, student debt",
+        ["disasters"] = "Hurricane, tornado, quake, fire",
+        ["culture"] = "Zoos, casinos, UFO sightings",
+        ["infrastructure"] = "Water, power, roads, airports",
+    };
+
     string? FlagFor(string slug)
     {
         var st = Model.States.FirstOrDefault(s => s.Slug == slug);
@@ -46,8 +67,8 @@
 
     <!-- HERO + BUILDER (one block) -->
     <section class="ch-builder" aria-labelledby="ch-title">
-        <h1 id="ch-title">Compare U.S. States</h1>
-        <p class="ch-intro">See how any two states differ on cost of living, taxes, housing, laws, climate, and more.</p>
+        <h1 id="ch-title">Compare any two states</h1>
+        <p class="ch-intro">Cost of living, taxes, housing, jobs, climate, safety and more, side by side.</p>
 
         <form id="ch-form" class="ch-form" autocomplete="off">
             <div class="ch-field" id="ch-field-a">
@@ -91,44 +112,9 @@
         </p>
     </section>
 
-    @if (Model.GlanceRows.Count > 0)
-    {
-        var pairHref = $"/compare/{Model.GlanceSlugA}-vs-{Model.GlanceSlugB}";
-        var flagA = FlagFor(Model.GlanceSlugA);
-        var flagB = FlagFor(Model.GlanceSlugB);
-        <!-- EXAMPLE RESULT -->
-        <section class="ch-section" aria-labelledby="ch-glance-title">
-            <h2 class="ch-h2" id="ch-glance-title">@Model.GlanceNameA vs @Model.GlanceNameB at a glance</h2>
-            <div class="ch-glance">
-                <table>
-                    <thead>
-                        <tr>
-                            <th scope="col">Metric</th>
-                            <th scope="col">@if (flagA != null) {<img class="ch-flag" src="@flagA" alt="" loading="lazy" />}@Model.GlanceNameA</th>
-                            <th scope="col">@if (flagB != null) {<img class="ch-flag" src="@flagB" alt="" loading="lazy" />}@Model.GlanceNameB</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var row in Model.GlanceRows)
-                        {
-                            <tr>
-                                <th scope="row">@row.Label</th>
-                                <td>@row.ValueA</td>
-                                <td>@row.ValueB</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-                <div class="ch-glance-foot">
-                    <a class="ch-link" href="@pairHref">See the full @Model.GlanceNameA vs @Model.GlanceNameB comparison <i class="fa-solid fa-arrow-right" style="font-size:.7em"></i></a>
-                </div>
-            </div>
-        </section>
-    }
-
     <!-- POPULAR COMPARISONS -->
     <section class="ch-section" aria-labelledby="ch-pop-title">
-        <h2 class="ch-h2" id="ch-pop-title">Popular Comparisons</h2>
+        <h2 class="ch-sr" id="ch-pop-title">Popular comparisons</h2>
 
         <p class="ch-pairs-title">Most compared</p>
         <div class="ch-pairs">
@@ -162,20 +148,18 @@
         }
     </section>
 
-    <!-- COMPARE BY CATEGORY -->
+    <!-- COMPARE BY CATEGORY (compact link grid) -->
     <section class="ch-section" aria-labelledby="ch-cat-title">
-        <h2 class="ch-h2" id="ch-cat-title">Compare By Category</h2>
-        <p class="ch-sub">Pick a category to see all 50 states ranked on each of its metrics.</p>
+        <div class="ch-cat-head-row">
+            <h2 class="ch-h2" id="ch-cat-title">Rank all 50 states by category</h2>
+            <a class="ch-link" href="/rankings">All rankings &rarr;</a>
+        </div>
         <div class="ch-cats">
             @foreach (var group in metricGroups)
             {
                 <a href="/compare/@group.Slug" class="ch-cat">
-                    <div class="ch-cat-head">
-                        <span class="ch-cat-ico"><i class="@USASymbol.Services.ComparisonCategoryCopy.GetIcon(group.Slug)"></i></span>
-                        <span class="ch-cat-name">@group.Name</span>
-                    </div>
-                    <p>@USASymbol.Services.ComparisonCategoryCopy.Get(group.Slug, group.Name)</p>
-                    <span class="ch-cat-cta">See rankings <i class="fa-solid fa-arrow-right"></i></span>
+                    <span class="ch-cat-name">@group.Name</span>
+                    <span class="ch-cat-sub">@(CategoryShort.TryGetValue(group.Slug, out var shortCopy) ? shortCopy : USASymbol.Services.ComparisonCategoryCopy.Get(group.Slug, group.Name))</span>
                 </a>
             }
         </div>

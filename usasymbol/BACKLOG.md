@@ -306,7 +306,7 @@
 
 | # | slug | Угол | Источник | Статус |
 |---|---|---|---|---|
-| 290 | economy/income-inequality-by-state | Коэффициент Джини: Нью-Йорк против Юты | Census ACS | [ ] |
+| 290 | economy/income-inequality-by-state | Коэффициент Джини: Нью-Йорк против Юты | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
 | 291 | economy/bankruptcy-rate-by-state | Банкротства на 1000 жителей | US Courts | [ ] |
 | 292 | economy/average-funeral-cost-by-state | Похороны и кремация по штатам | NFDA | [ ] |
 
@@ -316,7 +316,7 @@
 |---|---|---|---|---|
 | 293 | health/fertility-rate-by-state | Южная Дакота против Вермонта | CDC NVSS | [ ] |
 | 294 | health/average-age-of-first-time-mothers-by-state | Возраст матери при первых родах | CDC NVSS | [ ] |
-| 295 | culture/spanish-speakers-by-state | Испаноговорящие жители | Census ACS | [ ] |
+| 295 | culture/spanish-speakers-by-state | Испаноговорящие жители | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
 
 ### Military & Veterans (3)
 
@@ -799,7 +799,7 @@
 | 677 | geography/second-largest-city-by-state | Geography Facts | Второй город каждого штата | Census | [ ] |
 | 678 | geography/smallest-town-by-state | Geography Facts | Самые маленькие города | Census | [ ] |
 | 679 | geography/longest-tunnel-by-state | Geography Facts | Самые длинные тоннели | FHWA | [ ] |
-| 680 | geography/largest-city-by-area-by-state | Geography Facts | Ситка и Джуно больше многих штатов по площади | Census | [ ] |
+| 680 | geography/largest-city-by-area-by-state | Geography Facts | Ситка и Джуно больше многих штатов по площади | Census | [x] ???????? 2026-12-12, 50 ?????? |
 | 681 | geography/rust-belt-states | Regions of the U.S. | Упадок промышленности Среднего Запада | editorial, Census | [ ] |
 | 682 | geography/tornado-alley-states | Regions of the U.S. | Равнины, где сталкиваются воздушные массы | NOAA SPC | [ ] |
 | 683 | geography/dixie-alley-states | Regions of the U.S. | Ночные торнадо Юга | NOAA SPC | [ ] |
@@ -992,7 +992,7 @@
 | 827 | sports/spring-training-states | Sports Teams | Грейпфрутовая и Кактусовая лиги | MLB | [ ] |
 | 828 | sports/golf-major-champions-born-by-state | Famous People | Чемпионы мейджоров по гольфу | editorial | [ ] |
 | 829 | sports/most-common-high-school-mascot-by-state | Pop Culture & Fun | Eagles, Tigers, Bulldogs | MaxPreps | [ ] |
-| 830 | sports/fishing-licenses-sold-by-state | Outdoors & Recreation | Проданные лицензии рыбака | USFWS | [ ] |
+| 830 | sports/fishing-licenses-sold-by-state | Outdoors & Recreation | Проданные лицензии рыбака | USFWS | [x] ???????? 2026-12-12, 50 ?????? |
 
 ### Культура, досуг, религия (18)
 
@@ -1114,7 +1114,7 @@
 | 914 | demographics/retirees-share-by-state | Population & People | Мэн и Флорида — штаты пенсионеров | Census ACS | [ ] |
 | 915 | demographics/children-share-by-state | Population & People | Юта — самая молодая | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 916 | demographics/lgbtq-population-by-state | Population & People | Доля ЛГБТ-взрослых | Gallup | [ ] |
-| 917 | demographics/multigenerational-households-by-state | Population & People | Гавайи — несколько поколений под одной крышей | Census ACS | [ ] |
+| 917 | demographics/multigenerational-households-by-state | Population & People | Гавайи — несколько поколений под одной крышей | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
 | 918 | demographics/racial-diversity-index-by-state | Population & People | Гавайи и Калифорния — самые разнообразные | Census | [ ] |
 | 919 | demographics/hispanic-population-by-state | Population & People | Нью-Мексико — больше всего в процентах | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 920 | demographics/black-population-by-state | Population & People | Миссисипи — наибольшая доля | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
@@ -1184,11 +1184,11 @@
 | 969 | economy/average-mortgage-payment-by-state | Cost of Living | Ежемесячный платёж по ипотеке | Census ACS | [ ] |
 | 970 | economy/housing-affordability-by-state | Cost of Living | Доступность жилья | NAR, editorial | [ ] |
 | 971 | economy/vacancy-rate-by-state | Housing & Property | Пустующее жильё | Census | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
-| 972 | economy/vacation-homes-by-state | Housing & Property | Мэн и Вермонт — край вторых домов | Census ACS | [ ] |
+| 972 | economy/vacation-homes-by-state | Housing & Property | Мэн и Вермонт — край вторых домов | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
 | 973 | economy/mobile-homes-by-state | Housing & Property | Доля мобильных домов | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 974 | economy/average-age-of-homes-by-state | Housing & Property | Старейший жилой фонд на Северо-Востоке | Census ACS | [ ] |
 | 975 | economy/new-home-construction-by-state | Housing & Property | Разрешения на строительство | Census BPS | [ ] |
-| 976 | economy/cars-per-household-by-state | Cars & Roads | Машин на семью | Census ACS | [ ] |
+| 976 | economy/cars-per-household-by-state | Cars & Roads | Машин на семью | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
 | 977 | economy/average-car-age-by-state | Cars & Roads | Средний возраст машин | S&P Global Mobility | [ ] |
 | 978 | economy/pickup-truck-ownership-by-state | Cars & Roads | Пикапы Вайоминга и Монтаны | registration data | [ ] |
 | 979 | economy/electric-vehicle-ownership-by-state | Cars & Roads | Калифорния — больше всего электромобилей | AFDC | [ ] |

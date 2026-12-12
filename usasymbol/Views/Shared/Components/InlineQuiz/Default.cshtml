@@ -1,4 +1,4 @@
-@using System.Text.Json
+﻿@using System.Text.Json
 @using usasymbol.Services
 @model USASymbol.Views.Shared.Components.InlineQuizViewModel
 @inject IImageUrlService Images
@@ -68,6 +68,11 @@
                 </div>
                 <p class="iq-share-status" data-iq="share-status" aria-live="polite"></p>
                 <a class="iq-full-link" href="@Model.FullQuizUrl" data-iq="destination">@Model.FullQuizLabel <svg class="quiz-icon" aria-hidden="true"><use href="/icons/quiz.svg#arrow-right"></use></svg></a>
+                @* App note only on state-symbol quizzes, never on rankings (adult topics next to a 4+ kids app). *@
+                @if (!string.IsNullOrEmpty(Model.StateName))
+                {
+                    <p class="iq-app-note" data-iq="app-note" hidden>These quizzes are also an <a href="https://apps.apple.com/us/app/usa-symbols-50-states-quiz/id6843498154" target="_blank" rel="noopener">iPhone app</a>, with stickers and a map to color in.</p>
+                }
             </div>
             <noscript><p><a href="@Model.FullQuizUrl">Open the @Model.Title quiz.</a> JavaScript is needed to answer questions.</p></noscript>
         </div>

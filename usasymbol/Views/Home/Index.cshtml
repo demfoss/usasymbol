@@ -6,11 +6,10 @@
     ViewData["Canonical"] = "/";
     ViewData["OgImage"] = "/images/usasymbol.png?v=20260429";
     ViewData["BodyClass"] = "home-page";
-    var heroImage = Images.Hero("/images/parks/national/yosemite-national-park/01-overview-yosemite-valley-taft-point-sentinel-dome.jpg");
 
     var states = Model.StateMapItems.ToDictionary(state => state.Abbreviation, StringComparer.OrdinalIgnoreCase);
     var selectedState = states.GetValueOrDefault("CA") ?? Model.StateMapItems.FirstOrDefault();
-    var featuredStates = new[] { "CA", "TX", "FL", "NY", "PA" };
+    var metric = Model.MapMetrics.FirstOrDefault();
     var tiles = new[]
     {
         new[] { "AK", "", "", "", "", "", "", "", "", "", "ME" },
@@ -22,184 +21,106 @@
         new[] { "", "", "OK", "LA", "MS", "AL", "GA", "", "", "", "" },
         new[] { "HI", "", "TX", "", "", "", "", "", "FL", "", "" }
     };
-    var symbols = new[]
+
+    // 1 (lightest) .. 5 (darkest = #1 on the ranking page)
+    int Level(USASymbol.Models.ViewModels.HomeMapMetric? m, string abbr) =>
+        m != null && m.Total > 0 && m.Ranks.TryGetValue(abbr, out var r) ? 5 - Math.Min(4, (r.Rank - 1) * 5 / m.Total) : 0;
+
+    var mapJson = System.Text.Json.JsonSerializer.Serialize(Model.MapMetrics.Select(m => new
     {
-        (Slug: "birds", Name: "State Birds", Image: "/images/birds/eastern-bluebird.webp", Alt: "Eastern bluebird", Copy: "Meet the birds that represent each state's wildlife and character."),
-        (Slug: "flowers", Name: "State Flowers", Image: "/images/flowers/sunflower.webp", Alt: "Sunflower, the state flower of Kansas", Copy: "Discover the blooms chosen as official floral emblems."),
-        (Slug: "trees", Name: "State Trees", Image: "/images/trees/california-redwood.webp", Alt: "California redwoods viewed from the forest floor", Copy: "Explore the trees rooted in each state's landscape and heritage."),
-        (Slug: "flags", Name: "State Flags", Image: "/images/states/flags/large/ca.webp", Alt: "California state flag", Copy: "Uncover the history, colors, and meaning behind every state flag.")
+        key = m.Key, label = m.Label, url = m.Url, top = m.TopLabel, bottom = m.BottomLabel, total = m.Total,
+        ranks = m.Ranks.ToDictionary(r => r.Key.ToUpperInvariant(), r => new object[] { r.Value.Rank, r.Value.Value })
+    }));
+    var stateJson = System.Text.Json.JsonSerializer.Serialize(Model.StateMapItems.ToDictionary(
+        s => s.Abbreviation.ToUpperInvariant(), s => new { n = s.Name, s = s.Slug, c = s.Capital }));
+    var selectedRank = metric != null && selectedState != null ? metric.Ranks.GetValueOrDefault(selectedState.Abbreviation) : null;
+    var rankText = metric != null && selectedRank != null
+        ? $" · #{selectedRank.Rank} of {metric.Total} in {metric.Label.ToLowerInvariant()}" + (string.IsNullOrEmpty(selectedRank.Value) ? "" : $" ({selectedRank.Value})")
+        : "";
+
+    var startCards = new[]
+    {
+        (Url: "/state-match", Img: "/icons/home/state-match.svg", Title: "State Match", Copy: "Find states that fit your lifestyle, budget and priorities.", Cta: "Find your state"),
+        (Url: "/rankings", Img: "/icons/home/rankings.svg", Title: "State Rankings", Copy: "See how states compare on cost, income, safety and more.", Cta: "Browse rankings"),
+        (Url: "/compare-states", Img: "/icons/home/compare.svg", Title: "Compare States", Copy: "Put two states side by side on the numbers that matter.", Cta: "Compare"),
+        (Url: "/national-parks", Img: "/icons/home/parks.svg", Title: "National Parks", Copy: "Hikes, entrance fees, maps and the best time to visit.", Cta: "Explore parks")
     };
-    var compactSymbols = new[]
+    // Most-clicked rankings in Search Console (export of 2026-12-12). Refresh from GSC now and then.
+    var popular = new[]
     {
-        (Slug: "mottos", Name: "State Mottos", Icon: "fa-scroll", Copy: "Official phrases and their meanings"),
-        (Slug: "state-seals", Name: "State Seals", Icon: "fa-stamp", Copy: "Great seals and official emblems"),
-        (Slug: "coats-of-arms", Name: "Coats of Arms", Icon: "fa-shield-halved", Copy: "Historic heraldry and official arms"),
-        (Slug: "sports", Name: "State Sports", Icon: "fa-medal", Copy: "Sports and heritage activities")
+        (Url: "/rankings/geography/state-capitals-by-elevation", Title: "Highest state capitals by elevation", Copy: "From Santa Fe high in the Rockies down to sea level"),
+        (Url: "/rankings/economy/fortune-500-companies-by-state", Title: "Fortune 500 companies by state", Copy: "Where America's biggest companies are based"),
+        (Url: "/rankings/taxes/cigarette-prices-by-state", Title: "Cigarette prices by state", Copy: "Pack prices and the taxes behind them"),
+        (Url: "/rankings/law/alcohol-sales-laws", Title: "Alcohol sales laws by state", Copy: "Where and when you can buy beer, wine and liquor"),
+        (Url: "/rankings/sports/hunting-license-sales-by-state", Title: "Hunting license sales by state", Copy: "Where hunting is still a big part of life"),
+        (Url: "/rankings/geography/lighthouses-by-state", Title: "Lighthouses by state", Copy: "Coastal and Great Lakes states with the most lights")
     };
-    var references = new[]
+    var symbolTiles = new[]
     {
-        (Url: "/guides/state-abbreviations", Name: "State Abbreviations", Icon: "fa-font", Copy: "Postal codes, traditional abbreviations, and common mix-ups."),
-        (Url: "/tools/state-capital-flashcards", Name: "State Capitals", Icon: "fa-landmark", Copy: "Learn all 50 capital cities with interactive flashcards."),
-        (Url: "/guides/surnames", Name: "Last Names by State", Icon: "fa-users", Copy: "Discover common surnames and the stories behind them."),
-        (Url: "/guides/state-borders", Name: "State Borders", Icon: "fa-map", Copy: "Neighboring states, coastlines, rivers, and waterways."),
-        (Url: "/tools/timezone-finder", Name: "Time Zones", Icon: "fa-clock", Copy: "Find local time zones by state, city, or ZIP code."),
-        (Url: "/tools/zip-code-lookup", Name: "ZIP Code Lookup", Icon: "fa-location-dot", Copy: "Look up cities, counties, and states by ZIP code.")
+        (Slug: "birds", Name: "State Birds", Image: "/images/birds/eastern-bluebird.webp", Icon: "", Copy: "All 50 official birds"),
+        (Slug: "flowers", Name: "State Flowers", Image: "/images/flowers/sunflower.webp", Icon: "", Copy: "Official floral emblems"),
+        (Slug: "trees", Name: "State Trees", Image: "/images/trees/california-redwood.webp", Icon: "", Copy: "Trees of every state"),
+        (Slug: "flags", Name: "State Flags", Image: "/images/states/flags/large/ca.webp", Icon: "", Copy: "Colors and meaning"),
+        (Slug: "mottos", Name: "State Mottos", Image: "", Icon: "fa-scroll", Copy: "Phrases and translations"),
+        (Slug: "state-seals", Name: "State Seals", Image: "", Icon: "fa-stamp", Copy: "Great seals and emblems"),
+        (Slug: "coats-of-arms", Name: "Coats of Arms", Image: "", Icon: "fa-shield-halved", Copy: "Historic heraldry"),
+        (Slug: "nicknames", Name: "State Nicknames", Image: "", Icon: "fa-quote-left", Copy: "The story behind each name")
+    };
+    var lookups = new[]
+    {
+        (Url: "/guides/state-abbreviations", Name: "State abbreviations"),
+        (Url: "/tools/state-capital-flashcards", Name: "Capitals"),
+        (Url: "/tools/timezone-finder", Name: "Time zones"),
+        (Url: "/tools/zip-code-lookup", Name: "ZIP code lookup"),
+        (Url: "/tools/county-finder", Name: "County finder"),
+        (Url: "/guides/state-borders", Name: "State borders")
     };
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/home-hub.css" asp-append-version="true" />
 }
-@section LcpPreload {
-    <link rel="preload" as="image" href="@heroImage" />
-}
 
 <div class="home-hub">
-    <section class="hub-intro" aria-labelledby="home-title" style="--hub-hero-image: url('@heroImage')">
-        <div class="hub-wrap">
-            <nav class="hub-breadcrumbs" aria-label="Breadcrumb"><span aria-current="page"><i class="fa-solid fa-house" aria-hidden="true"></i> Home</span></nav>
-            <p class="hub-eyebrow">States / People / Places / Data</p>
-            <h1 id="home-title">Explore the United States</h1>
-            <p class="hub-intro-copy">Fifty states. Countless stories. Discover the places, symbols, and facts that make America unique — and find your next place to explore.</p>
-            <div class="hub-featured">
-                <a class="hub-feature hub-feature--photo" href="/states/living">
-                    <img src="@Images.Card("/images/state-living/new-york/pexels-975399.jpg")" alt="City lights along the New York Harbor at dusk" width="940" height="627" />
-                    <span class="hub-icon"><i class="fa-solid fa-house-chimney" aria-hidden="true"></i></span>
-                    <span class="hub-kicker">Live well</span><h2>State Living Guides</h2>
-                    <p>Compare costs, housing, safety, schools, and quality of life.</p>
-                    <span class="hub-cta">Browse living guides <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="hub-feature hub-feature--photo" href="/rankings">
-                    <img src="@Images.Card("/images/state-living/oklahoma/pexels-30819539.jpg")" alt="Lightning storm over a dirt road through Oklahoma farm fields" width="940" height="627" />
-                    <span class="hub-icon"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span>
-                    <span class="hub-kicker">Data insights</span><h2>State Rankings</h2>
-                    <p>See how states compare on affordability, health, education, and more.</p>
-                    <span class="hub-cta">Browse rankings <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="hub-feature hub-feature--photo" href="/state-match">
-                    <img src="@Images.Card("/images/state-living/vermont/pexels-10811035.jpg")" alt="Forested Green Mountains of Vermont at sunset" width="940" height="627" />
-                    <span class="hub-icon"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></span>
-                    <span class="hub-kicker">Find your fit</span><h2>State Match</h2>
-                    <p>Find states that fit your lifestyle, budget, and priorities.</p>
-                    <span class="hub-cta">Find your state <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="hub-feature hub-feature--photo" href="/national-symbols">
-                    <img src="@Images.Card("/images/national-symbols/united-states-flag.jpg")" alt="Flag of the United States" width="1880" height="1253" />
-                    <span class="hub-icon"><i class="fa-solid fa-flag-usa" aria-hidden="true"></i></span>
-                    <span class="hub-kicker">Our heritage</span><h2>National Symbols</h2>
-                    <p>The flag, Great Seal, anthem, and the stories that connect us.</p>
-                    <span class="hub-cta">Explore symbols <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
+    <section class="hh-hero" aria-labelledby="home-title">
+        <div class="hh-wrap hh-hero-grid">
+            <div class="hh-hero-copy">
+                <p class="hh-eyebrow">50 states · Rankings · Symbols</p>
+                <h1 id="home-title">Explore the United States</h1>
+                <p class="hh-lead">Compare states, see how they rank, and discover the symbols behind each one.</p>
+                <form class="hh-search" action="/rankings" method="get" role="search" data-states='@Html.Raw(stateJson)'>
+                    <label class="hh-sr-only" for="hh-q">Search a state or ranking</label>
+                    <input id="hh-q" name="q" type="search" maxlength="200" placeholder="Search a state or ranking" autocomplete="off" />
+                    <button type="submit">Search</button>
+                </form>
+                <p class="hh-chips"><span>Popular:</span>
+                    <a href="/rankings/economy/states-by-cost-of-living">Cost of living</a>
+                    <a href="/rankings/crime/safest-states-in-the-us">Safest states</a>
+                    <a href="/symbols/flags">State flags</a>
+                    <a href="/tools/timezone-finder">Time zones</a>
+                </p>
             </div>
-        </div>
-    </section>
 
-    <article>
-    <div class="article-content">
-    <section class="hub-core hub-wrap" aria-label="Explore states, comparisons, and data">
-        <section class="hub-core-column" aria-labelledby="explore-heading">
-            <div class="hub-core-heading"><span class="hub-icon"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i></span><div><h2 id="explore-heading">Explore States</h2><p>Get to know every corner of the country.</p></div></div>
-            <a class="hub-primary" href="/states">
-                <img src="@Images.Card("/images/parks/national/yosemite-national-park/13-best-tunnel-view.jpg")" alt="Yosemite Valley in California" loading="lazy" width="480" height="600" />
-                <div><h3>State Guides</h3><p>History, geography, cities, and the symbols that make each of the 50 states unique.</p><span class="hub-cta">Explore states <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div>
-            </a>
-            <div class="hub-small-row">
-                <a class="hub-small" href="/guides/state-borders"><span class="hub-small-title"><i class="fa-solid fa-map" aria-hidden="true"></i><h3>State Borders</h3></span><p>Neighbors, coastlines, and waterways.</p><span class="hub-cta">Explore <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-                <a class="hub-small" href="/tools/county-finder"><span class="hub-small-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><h3>Counties</h3></span><p>Find the county for a city or ZIP code.</p><span class="hub-cta">Find a county <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-            </div>
-        </section>
-        <section class="hub-core-column" aria-labelledby="compare-heading">
-            <div class="hub-core-heading"><span class="hub-icon"><i class="fa-solid fa-compass" aria-hidden="true"></i></span><div><h2 id="compare-heading">Compare &amp; Find</h2><p>A little guidance for your next big move.</p></div></div>
-            <a class="hub-primary" href="/county-match">
-                <img src="@Images.Card("/images/state-living/new-york/pexels-975399.jpg")" alt="City neighborhoods along the waterfront at dusk" loading="lazy" width="940" height="627" />
-                <div><h3>County Match</h3><p>Weigh housing, income, jobs, education, and health to find a county that fits.</p><span class="hub-cta">Find a county <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div>
-            </a>
-            <div class="hub-small-row">
-                <a class="hub-small" href="/compare-states"><span class="hub-small-title"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><h3>Compare States</h3></span><p>Put population, costs, and quality of life side by side.</p><span class="hub-cta">Compare <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-                <a class="hub-small" href="/state-match"><span class="hub-small-title"><i class="fa-solid fa-sliders" aria-hidden="true"></i><h3>Your State Match</h3></span><p>Set your priorities and discover your best fit.</p><span class="hub-cta">Get started <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-            </div>
-        </section>
-        <section class="hub-core-column" aria-labelledby="data-heading">
-            <div class="hub-core-heading"><span class="hub-icon"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span><div><h2 id="data-heading">Rankings &amp; Data</h2><p>See the bigger picture, state by state.</p></div></div>
-            <a class="hub-primary hub-primary--green" href="/county-rankings">
-                <img src="@Images.Card("/images/state-living/new-york/pexels-28273489.jpg")" alt="Suburban neighborhood street" loading="lazy" width="480" height="600" />
-                <div><h3>County Rankings</h3><p>Explore affordability, household income, employment, education, and health.</p><span class="hub-cta">Browse rankings <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div>
-            </a>
-            <div class="hub-small-row">
-                <a class="hub-small" href="/rankings"><span class="hub-small-title"><i class="fa-solid fa-database" aria-hidden="true"></i><h3>State Data</h3></span><p>Population, economy, housing, and more.</p><span class="hub-cta">Explore data <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-                <a class="hub-small" href="/compare-states"><span class="hub-small-title"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i><h3>Visual Comparisons</h3></span><p>Explore differences with interactive charts.</p><span class="hub-cta">View charts <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-            </div>
-        </section>
-    </section>
-
-    <section class="hub-section hub-soft" aria-labelledby="outdoors-heading">
-        <div class="hub-wrap">
-            <div class="hub-section-head"><div><p class="hub-eyebrow">Places &amp; nature</p><h2 id="outdoors-heading">Explore the Outdoors</h2><p>Extraordinary landscapes. Room to wander. Find your next adventure.</p></div><a class="hub-view-all" href="/national-parks">View all parks <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
-            <div class="hub-places">
-                <a class="hub-place-main" href="/national-parks"><img src="@Images.Card("/images/parks/national/yosemite-national-park/01-overview-yosemite-valley-taft-point-sentinel-dome.jpg")" alt="Granite cliffs and forest in Yosemite National Park" loading="lazy" width="960" height="383" /><div><span class="hub-kicker">America's wild places</span><h3>National Parks</h3><p>Best hikes, entrance fees, maps, and the right time to visit.</p><span class="hub-cta">Explore parks <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div></a>
-                <a class="hub-place-side hub-place-side--photo" href="/collections/nature">
-                    <img src="@Images.Card("/images/state-living/vermont/pexels-29562214.jpg")" alt="Fog over a Vermont hillside with fall foliage" loading="lazy" width="480" height="600" />
-                    <span class="hub-icon"><i class="fa-solid fa-mountain-sun" aria-hidden="true"></i></span>
-                    <h3>Nature &amp; Travel</h3><p>Scenic destinations, natural wonders, and outdoor inspiration.</p><span class="hub-cta">Explore nature <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="hub-place-side hub-place-side--photo" href="/tools/nearest-national-parks">
-                    <img src="@Images.Card("/images/parks/national/joshua-tree-national-park/01-hero-image.jpg")" alt="Joshua Tree National Park" loading="lazy" width="480" height="600" />
-                    <span class="hub-icon"><i class="fa-solid fa-tree" aria-hidden="true"></i></span>
-                    <h3>Parks Near You</h3><p>Find nearby national parks and plan where to go next.</p><span class="hub-cta">Find a park <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-            </div>
-        </div>
-    </section>
-
-    <section class="hub-section" aria-labelledby="symbols-heading">
-        <div class="hub-wrap">
-            <div class="hub-section-head"><div><p class="hub-eyebrow">Symbol types</p><h2 id="symbols-heading">Browse State Symbols by Category</h2><p>Discover the wildlife, traditions, and emblems that tell each state's story.</p></div><a class="hub-view-all" href="/symbols">View all symbols <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
-            <div class="hub-symbols">
-                @foreach (var symbol in symbols)
-                {
-                    <a class="hub-symbol" href="/symbols/@symbol.Slug"><div class="hub-symbol-image"><img src="@Images.Card(symbol.Image)" alt="@symbol.Alt" loading="lazy" width="480" height="320" /></div><div class="hub-symbol-copy"><span class="hub-kicker">Symbol category</span><h3>@symbol.Name</h3><p>@symbol.Copy</p><span class="hub-cta">Explore @symbol.Name.ToLowerInvariant() <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div></a>
-                }
-            </div>
-            <div class="hub-compact-grid">
-                @foreach (var symbol in compactSymbols)
-                {
-                    <a class="hub-compact" href="/symbols/@symbol.Slug"><span class="hub-icon"><i class="fa-solid @symbol.Icon" aria-hidden="true"></i></span><div><h3>@symbol.Name</h3><p>@symbol.Copy</p></div></a>
-                }
-            </div>
-        </div>
-    </section>
-
-    <section class="hub-section hub-cream" aria-labelledby="states-heading">
-        <div class="hub-wrap">
-            <div class="hub-section-head"><div><p class="hub-eyebrow">All 50 states</p><h2 id="states-heading">Browse State Symbols by State</h2></div><a class="hub-view-all" href="/states">View all states <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
-            <div class="hub-states">
-                @foreach (var abbreviation in featuredStates)
-                {
-                    if (states.TryGetValue(abbreviation, out var state))
+            @if (selectedState != null)
+            {
+                <div class="hh-map-card">
+                    @if (Model.MapMetrics.Count > 1)
                     {
-                        <a class="hub-state" href="/states/@state.Slug"><img src="@Images.Thumb($"/images/states/flags/small/{abbreviation.ToLowerInvariant()}.webp")" alt="@state.Name flag" loading="lazy" width="96" height="64" /><div><h3>@state.Name</h3><p>@state.Capital</p></div></a>
+                        <div class="hh-map-tabs" role="tablist" aria-label="Color the map by ranking">
+                            @foreach (var m in Model.MapMetrics)
+                            {
+                                <button type="button" role="tab" data-metric="@m.Key" aria-selected="@(m == metric ? "true" : "false")">@m.Label</button>
+                            }
+                        </div>
                     }
-                }
-            </div>
-        </div>
-    </section>
-
-    @if (selectedState != null)
-    {
-        <section class="hub-section" aria-labelledby="map-heading">
-            <div class="hub-wrap">
-                <div class="hub-map-panel">
-                    <div class="hub-map-copy"><p class="hub-eyebrow">State map</p><h2 id="map-heading">A State for Every Story</h2><p>Hover or focus on a state to preview its facts. Select a tile to explore its symbols.</p>
-                        <div class="hub-map-detail" aria-live="polite" aria-atomic="true"><p class="hub-eyebrow">Selected state</p><h3 id="hub-state-name">@selectedState.Name</h3><dl><div><dt>Capital</dt><dd id="hub-state-capital">@selectedState.Capital</dd></div><div><dt>Population</dt><dd id="hub-state-population">@(selectedState.Population?.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US")) ?? "Not available")</dd></div></dl><a class="hub-cta" id="hub-state-link" href="/states/@selectedState.Slug"><span>Explore @selectedState.Name</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
-                    </div>
-                    <div class="hub-map-visual"><p class="hub-map-caption">50 states, one place to explore</p><nav class="hub-tile-map" aria-label="Browse state symbols by map">
+                    <nav class="hh-map" aria-label="All 50 states" data-metrics='@Html.Raw(mapJson)'>
                         @foreach (var row in tiles)
                         {
                             @foreach (var abbreviation in row)
                             {
                                 if (states.TryGetValue(abbreviation, out var state))
                                 {
-                                    <a class="hub-tile@(state.Abbreviation == selectedState.Abbreviation ? " is-selected" : "")" href="/states/@state.Slug" aria-label="Explore @state.Name" data-name="@state.Name" data-capital="@state.Capital" data-population="@(state.Population?.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US")) ?? "Not available")">@state.Abbreviation</a>
+                                    <a class="hh-tile@(state.Abbreviation == selectedState.Abbreviation ? " is-selected" : "")" href="/states/@state.Slug" data-abbr="@state.Abbreviation" data-level="@Level(metric, state.Abbreviation)" aria-label="@state.Name">@state.Abbreviation</a>
                                 }
                                 else
                                 {
@@ -207,23 +128,120 @@
                                 }
                             }
                         }
-                    </nav><p class="hub-map-note"><i class="fa-solid fa-arrow-pointer" aria-hidden="true"></i> Every tile opens a state guide</p></div>
+                    </nav>
+                    @if (metric != null)
+                    {
+                        <div class="hh-legend" aria-hidden="true"><span data-legend="top">@metric.TopLabel</span><i></i><i></i><i></i><i></i><i></i><span data-legend="bottom">@metric.BottomLabel</span></div>
+                    }
+                    <div class="hh-state" aria-live="polite">
+                        <div>
+                            <h2 class="hh-state-name" data-state="name">@selectedState.Name</h2>
+                            <p class="hh-state-meta"><span data-state="capital">Capital: @selectedState.Capital</span><span data-state="rank">@rankText</span></p>
+                        </div>
+                        <div class="hh-state-actions">
+                            <a class="hh-btn hh-btn--dark" data-state="guide" href="/states/@selectedState.Slug">State guide</a>
+                            <a class="hh-btn" data-state="living" href="/states/@selectedState.Slug/living">Living guide</a>
+                            @if (metric != null)
+                            {
+                                <a class="hh-btn" data-state="ranking" href="@metric.Url">Full ranking</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <article>
+    <div class="article-content">
+        <section class="hh-section" aria-labelledby="start-heading">
+            <div class="hh-wrap">
+                <p class="hh-eyebrow">Start here</p>
+                <h2 id="start-heading" class="hh-h2">Plan, compare and explore</h2>
+                <div class="hh-start">
+                    @foreach (var c in startCards)
+                    {
+                        <a class="hh-start-card" href="@c.Url">
+                            <img src="@c.Img" alt="" width="280" height="190" loading="lazy" decoding="async" />
+                            <span class="hh-start-body"><span class="hh-start-title">@c.Title</span><span class="hh-start-copy">@c.Copy</span><span class="hh-more">@c.Cta <span aria-hidden="true">→</span></span></span>
+                        </a>
+                    }
                 </div>
             </div>
         </section>
-    }
 
-    <section class="hub-section hub-soft" aria-labelledby="reference-heading">
-        <div class="hub-wrap">
-            <div class="hub-section-head"><div><p class="hub-eyebrow">Quick reference</p><h2 id="reference-heading">Fast Facts &amp; Lookup Tools</h2><p>The everyday details, all in one place.</p></div><a class="hub-view-all" href="/tools">View all tools <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
-            <div class="hub-reference-grid">
-                @foreach (var reference in references)
-                {
-                    <a class="hub-reference" href="@reference.Url"><span class="hub-icon"><i class="fa-solid @reference.Icon" aria-hidden="true"></i></span><h3>@reference.Name</h3><p>@reference.Copy</p><span class="hub-cta">Explore <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-                }
+        <section class="hh-section hh-section--white" aria-labelledby="popular-heading">
+            <div class="hh-wrap hh-popular-grid">
+                <div>
+                    <div class="hh-head"><h2 id="popular-heading" class="hh-h2">Popular State Rankings</h2><a class="hh-more" href="/rankings">All rankings <span aria-hidden="true">→</span></a></div>
+                    <ol class="hh-rank-list">
+                        @for (var i = 0; i < popular.Length; i++)
+                        {
+                            <li><a href="@popular[i].Url"><span class="hh-rank-num">@(i + 1)</span><span class="hh-rank-text"><b>@popular[i].Title</b><span>@popular[i].Copy</span></span><span class="hh-rank-arrow" aria-hidden="true">→</span></a></li>
+                        }
+                    </ol>
+                </div>
+                <form class="hh-compare" data-compare>
+                    <h2 class="hh-h3">Compare two states</h2>
+                    <p>Population, costs, taxes, schools and climate side by side.</p>
+                    <div class="hh-compare-row">
+                        <label class="hh-sr-only" for="hh-a">First state</label>
+                        <select id="hh-a" name="a">
+                            @foreach (var s in Model.StateMapItems)
+                            {
+                                <option value="@s.Slug" selected="@(s.Abbreviation == "TX")">@s.Name</option>
+                            }
+                        </select>
+                        <span class="hh-vs">vs</span>
+                        <label class="hh-sr-only" for="hh-b">Second state</label>
+                        <select id="hh-b" name="b">
+                            @foreach (var s in Model.StateMapItems)
+                            {
+                                <option value="@s.Slug" selected="@(s.Abbreviation == "FL")">@s.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="hh-btn hh-btn--dark">Compare</button>
+                </form>
             </div>
-        </div>
-    </section>
+        </section>
+
+        <section class="hh-section" aria-labelledby="symbols-heading">
+            <div class="hh-wrap">
+                <div class="hh-head"><div><p class="hh-eyebrow">State symbols</p><h2 id="symbols-heading" class="hh-h2">State Symbols by Category</h2></div><a class="hh-more" href="/symbols">All symbols <span aria-hidden="true">→</span></a></div>
+                <div class="hh-symbols">
+                    @foreach (var t in symbolTiles)
+                    {
+                        <a class="hh-symbol" href="/symbols/@t.Slug">
+                            <span class="hh-symbol-thumb">
+                                @if (!string.IsNullOrEmpty(t.Image))
+                                {
+                                    <img src="@Images.Crop(t.Image, 112, 112)" alt="" width="56" height="56" loading="lazy" decoding="async" />
+                                }
+                                else
+                                {
+                                    <i class="fa-solid @t.Icon" aria-hidden="true"></i>
+                                }
+                            </span>
+                            <span class="hh-symbol-text"><b>@t.Name</b><span>@t.Copy</span></span>
+                        </a>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section class="hh-lookups" aria-labelledby="lookups-heading">
+            <div class="hh-wrap hh-lookups-row">
+                <h2 id="lookups-heading" class="hh-h3">Quick lookups</h2>
+                <nav aria-labelledby="lookups-heading">
+                    @foreach (var l in lookups)
+                    {
+                        <a href="@l.Url">@l.Name</a>
+                    }
+                    <a class="hh-lookups-all" href="/tools">All tools <span aria-hidden="true">→</span></a>
+                </nav>
+            </div>
+        </section>
     </div>
     </article>
 </div>

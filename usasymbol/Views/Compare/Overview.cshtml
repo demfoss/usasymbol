@@ -1,5 +1,6 @@
 @model USASymbol.Models.ViewModels.StatePairComparisonViewModel
 @using USASymbol.Services
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
 @inject IImageUrlService Images
 @inject usasymbol.Services.Interface.IColorService ColorSvc
 @inject usasymbol.Services.Interface.IStateService StateSvc
@@ -59,18 +60,6 @@
     string? heroSummary = heroClauseText.Count > 0
         ? string.Join("; ", heroClauseText) + "."
         : costOfLivingResult?.SummaryText;
-
-    // ── where each state leads: one table, real numbers, plain metric names ──
-    var leadSlugs = new[]
-    {
-        "cost-of-living", "median-income", "median-rent", "home-value", "property-tax", "income-tax",
-        "violent-crime", "life-expectancy", "uninsured-rate", "college-educated", "job-growth", "sunny-days"
-    };
-    var leadRows = leadSlugs
-        .Select(slug => Model.MetricResults.FirstOrDefault(r => r.Metric.Slug == slug))
-        .Where(r => r?.WinnerSlug != null && r.DisplayValueA != null && r.DisplayValueB != null)
-        .Cast<MetricComparisonResult>()
-        .ToList();
 
     // ── unified metric comparison tabs (General + one per metric group) ──
     var generalSlugs = new[] {
@@ -304,6 +293,22 @@
     };
 
     ViewData["Title"] = ViewData["Title"] ?? $"{titleA} vs {titleB}";
+
+    // ── More comparisons: "A vs …" and "B vs …" (big, often-compared states first, then neighbors) ──
+    var bigStates = new[] { "california", "texas", "florida", "new-york" };
+    var neighborMap = USASymbol.Services.ComparisonService.StateNeighborsByAbbreviation;
+    List<USASymbol.Models.State> MorePartners(USASymbol.Models.State s)
+    {
+        IEnumerable<string> nb = neighborMap.TryGetValue(s.Abbreviation ?? "", out var list) ? list : Array.Empty<string>();
+        return bigStates.Select(slug => allStates.FirstOrDefault(x => x.Slug == slug))
+            .Concat(nb.Select(ab => allStates.FirstOrDefault(x => x.Abbreviation == ab)))
+            .Where(x => x != null && x.Slug != Model.StateA.Slug && x.Slug != Model.StateB.Slug)
+            .Cast<USASymbol.Models.State>()
+            .DistinctBy(x => x.Slug)
+            .Take(5)
+            .ToList();
+    }
+    var moreRows = new[] { Model.StateA, Model.StateB }.Select(s => (State: s, Partners: MorePartners(s))).Where(r => r.Partners.Any()).ToList();
 }
 
 @section Styles {
@@ -330,53 +335,45 @@
                 <p class="cmp2-hero-verdict">@heroSummary</p>
             }
 
-            <div class="cmp2-picker" id="cmp2-picker">
-                <label class="cmp2-picker-field">
-                    <span>First state</span>
-                    <select id="cmp2-sel-a" aria-label="Change first state">
-                        @foreach (var st in allStates)
-                        {
-                            <option value="@st.Slug" selected="@(st.Slug == Model.StateA.Slug)">@st.Name</option>
-                        }
-                    </select>
-                </label>
-                <button type="button" id="cmp2-swap" class="cmp2-picker-swap" aria-label="Swap display order" title="Swap display order"><i class="fa-solid fa-right-left" aria-hidden="true"></i></button>
-                <label class="cmp2-picker-field">
-                    <span>Second state</span>
-                    <select id="cmp2-sel-b" aria-label="Change second state">
-                        @foreach (var st in allStates)
-                        {
-                            <option value="@st.Slug" selected="@(st.Slug == Model.StateB.Slug)">@st.Name</option>
-                        }
-                    </select>
-                </label>
+            @* One score bar instead of two big score cards (2026-12 redesign, docs/design/compare-pair-redesign-mockup-2026-12.png). *@
+            <div class="cmp2-score" id="cmp2-score" style="--a:@accent.HexA;--b:@accent.HexB">
+                <div class="cmp2-score-head">
+                    <div class="cmp2-score-side" data-side="a">
+                        <img src="@Images.Card(Model.StateA.FlagImageUrl)" alt="@Model.StateA.Name flag" onerror="this.style.display='none'" />
+                        <span><strong>@Model.StateA.Name</strong><small>Leads on @overviewScore.WinsA @(overviewScore.WinsA == 1 ? "metric" : "metrics")</small></span>
+                    </div>
+                    <span class="cmp2-score-vs">vs</span>
+                    <div class="cmp2-score-side" data-side="b">
+                        <img src="@Images.Card(Model.StateB.FlagImageUrl)" alt="@Model.StateB.Name flag" onerror="this.style.display='none'" />
+                        <span><strong>@Model.StateB.Name</strong><small>Leads on @overviewScore.WinsB @(overviewScore.WinsB == 1 ? "metric" : "metrics")</small></span>
+                    </div>
+                </div>
+                <div class="cmp2-score-bar" role="img" aria-label="@Model.StateA.Name leads on @overviewScore.WinsA and @Model.StateB.Name on @overviewScore.WinsB of @overviewScore.Total scored metrics">
+                    <span class="is-a" style="width:@(aSharePct.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                    <span class="is-b"></span>
+                </div>
+                <div class="cmp2-score-foot">
+                    <span data-side="a">@overviewScore.WinsA of @overviewScore.Total scored metrics</span>
+                    <span data-side="b">@overviewScore.WinsB of @overviewScore.Total scored metrics</span>
+                </div>
             </div>
 
-            <div class="cmp2-hero-split" id="cmp2-hero-split">
-                <div class="cmp2-hero-side" data-side="a" style="--side-accent:@accent.HexA">
-                    <img class="cmp2-hero-flag" src="@Images.Card(Model.StateA.FlagImageUrl)" alt="@Model.StateA.Name flag" onerror="this.style.display='none'" />
-                    <div class="cmp2-hero-name">@Model.StateA.Name</div>
-                    <div class="cmp2-hero-abbr">@Model.StateA.Abbreviation &middot; @(Model.StateA.Region ?? "United States")</div>
-                    <div class="cmp2-hero-score">@overviewScore.WinsA<span class="cmp2-hero-score-of"> / @overviewScore.Total</span></div>
-                    <div class="cmp2-hero-label">metrics led</div>
-                    @if (overviewScore.Winner == Model.StateA)
+            <form class="cmp2-picker" id="cmp2-picker">
+                <select id="cmp2-sel-a" aria-label="First state">
+                    @foreach (var st in allStates)
                     {
-                        <div class="cmp2-hero-winner-badge"><i class="fa-solid fa-check" aria-hidden="true"></i> Leads on @overviewScore.WinsA metrics</div>
+                        <option value="@st.Slug" selected="@(st.Slug == Model.StateA.Slug)">@st.Name</option>
                     }
-                </div>
-                <div class="cmp2-hero-mid"><div class="cmp2-hero-vs cmp-circle">VS</div></div>
-                <div class="cmp2-hero-side" data-side="b" style="--side-accent:@accent.HexB">
-                    <img class="cmp2-hero-flag" src="@Images.Card(Model.StateB.FlagImageUrl)" alt="@Model.StateB.Name flag" onerror="this.style.display='none'" />
-                    <div class="cmp2-hero-name">@Model.StateB.Name</div>
-                    <div class="cmp2-hero-abbr">@Model.StateB.Abbreviation &middot; @(Model.StateB.Region ?? "United States")</div>
-                    <div class="cmp2-hero-score">@overviewScore.WinsB<span class="cmp2-hero-score-of"> / @overviewScore.Total</span></div>
-                    <div class="cmp2-hero-label">metrics led</div>
-                    @if (overviewScore.Winner == Model.StateB)
+                </select>
+                <button type="button" id="cmp2-swap" class="cmp2-picker-swap" aria-label="Swap display order" title="Swap display order"><i class="fa-solid fa-right-left" aria-hidden="true"></i></button>
+                <select id="cmp2-sel-b" aria-label="Second state">
+                    @foreach (var st in allStates)
                     {
-                        <div class="cmp2-hero-winner-badge"><i class="fa-solid fa-check" aria-hidden="true"></i> Leads on @overviewScore.WinsB metrics</div>
+                        <option value="@st.Slug" selected="@(st.Slug == Model.StateB.Slug)">@st.Name</option>
                     }
-                </div>
-            </div>
+                </select>
+                <button type="submit" class="cmp2-picker-go">Compare</button>
+            </form>
         </div>
     </section>
 
@@ -405,19 +402,19 @@
     <script>
     (function () {
         var selA = document.getElementById('cmp2-sel-a'), selB = document.getElementById('cmp2-sel-b');
-        function go() {
+        document.getElementById('cmp2-picker').addEventListener('submit', function (e) {
+            e.preventDefault();
             if (selA.value === selB.value) { return; }
             window.location.href = '/compare/' + [selA.value, selB.value].sort().join('-vs-');
-        }
-        selA.addEventListener('change', go);
-        selB.addEventListener('change', go);
+        });
 
-        // Swap only changes the order the two panels and the title are shown in; the URL stays canonical.
-        var split = document.getElementById('cmp2-hero-split'), h1 = document.getElementById('cmp2-h1');
+        // Swap only changes the order the two sides and the title are shown in; the URL stays canonical.
+        var score = document.getElementById('cmp2-score'), h1 = document.getElementById('cmp2-h1');
         var nameA = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(titleA)), nameB = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(titleB));
         document.getElementById('cmp2-swap').addEventListener('click', function () {
-            var swapped = split.classList.toggle('is-swapped');
+            var swapped = score.classList.toggle('is-swapped');
             h1.textContent = swapped ? nameB + ' vs ' + nameA : nameA + ' vs ' + nameB;
+            var t = selA.value; selA.value = selB.value; selB.value = t;
         });
     })();
     </script>
@@ -427,45 +424,13 @@
     <div class="min-w-0 article-content">
 
     @* ── 2. Decision module (priorities + consolidated calculator) ────── *@
-    @await Html.PartialAsync("_DecisionModule", Model)
+    @await Html.PartialAsync("_DecisionModule", Model, new ViewDataDictionary(ViewData) { ["DecisionPart"] = "priorities" })
 
     @* ── 3. Unified metric comparison ──────────────────────────────────── *@
     @await Html.PartialAsync("_MetricComparisonList", metricListModel)
 
-    @* ── 4. Where each state leads ──────────────────────────────────────── *@
-    @if (leadRows.Any())
-    {
-        <section class="cmp2-block">
-            <div class="cmp2-shell">
-                <div class="cmp2-head">
-                    <h2 class="cmp2-title">Where each state leads</h2>
-                    <p class="cmp2-sub">The leader in each row is marked with a check and bold text.</p>
-                </div>
-                <div class="cmp2-leads">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th scope="col">Metric</th>
-                                <th scope="col" style="--lead-accent:@accent.HexA"><img src="@Images.Card(Model.StateA.FlagImageUrl)" alt="" onerror="this.style.display='none'" />@Model.StateA.Name</th>
-                                <th scope="col" style="--lead-accent:@accent.HexB"><img src="@Images.Card(Model.StateB.FlagImageUrl)" alt="" onerror="this.style.display='none'" />@Model.StateB.Name</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var r in leadRows)
-                            {
-                                var aLeads = r.WinnerSlug == Model.StateA.Slug;
-                                <tr>
-                                    <th scope="row"><a href="/compare/@Model.PairSlug/@r.Metric.Slug">@r.Metric.Name</a></th>
-                                    <td class="@(aLeads ? "is-lead" : "")" style="--lead-accent:@accent.HexA">@if (aLeads) {<i class="fa-solid fa-check" aria-label="Leads"></i>}@r.DisplayValueA</td>
-                                    <td class="@(!aLeads ? "is-lead" : "")" style="--lead-accent:@accent.HexB">@if (!aLeads) {<i class="fa-solid fa-check" aria-label="Leads"></i>}@r.DisplayValueB</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-    }
+    @* Salary calculator, collapsed into one card under the table *@
+    @await Html.PartialAsync("_DecisionModule", Model, new ViewDataDictionary(ViewData) { ["DecisionPart"] = "calculator" })
 
     @* ── 5. FAQ ──────────────────────────────────────────────────────────── *@
     @if (faqItems.Any())
@@ -557,19 +522,21 @@
     @* ── Related comparisons + moving guides (relevance-ordered) ──────── *@
     <section class="cmp2-block">
         <div class="cmp2-shell">
-            @if (Model.RelatedPairs.Any())
+            @if (moreRows.Any())
             {
-                <div class="cmp2-head"><h2 class="cmp2-title">Related comparisons</h2></div>
-                <div class="cmp2-related">
-                    @foreach (var (pa, pb) in Model.RelatedPairs)
+                <div class="cmp2-head"><h2 class="cmp2-title">More comparisons</h2></div>
+                <div class="cmp2-more">
+                    @foreach (var row in moreRows)
                     {
-                        <a href="/compare/@(pa.Slug)-vs-@(pb.Slug)">
-                            <span class="cmp2-related-flags">
-                                <img src="@Images.Card(pa.FlagImageUrl)" alt="" onerror="this.style.display='none'" />
-                                <img src="@Images.Card(pb.FlagImageUrl)" alt="" onerror="this.style.display='none'" />
+                        <div class="cmp2-more-row">
+                            <span class="cmp2-more-label">@row.State.Name vs</span>
+                            <span class="cmp2-more-chips">
+                                @foreach (var p in row.Partners)
+                                {
+                                    <a href="/compare/@(USASymbol.Services.ComparisonService.CanonicalPairSlug(row.State.Slug, p.Slug))">@p.Name</a>
+                                }
                             </span>
-                            <span>@pa.Name vs @pb.Name</span>
-                        </a>
+                        </div>
                     }
                 </div>
             }

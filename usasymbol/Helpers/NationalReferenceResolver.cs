@@ -5,7 +5,7 @@ using USASymbol.Models.ViewModels;
 namespace Usasymbol.Helpers;
 
 /// <summary>The U.S. figure a ranking row is compared against, with an honest description of where it comes from.</summary>
-public sealed record NationalReferenceView(double Value, string Display, string Caption, bool IsOfficial, bool IsPercent)
+public sealed record NationalReferenceView(double Value, string Display, string Caption, bool IsOfficial, bool IsPercent, int Decimals = 1)
 {
     /// <summary>"+4.0 pts" for percentages, "+41%" for everything else; null when the comparison would be meaningless.</summary>
     public string? Delta(double stateValue)
@@ -13,7 +13,7 @@ public sealed record NationalReferenceView(double Value, string Display, string 
         var diff = stateValue - Value;
         if (Math.Abs(diff) < 0.0005) return "= U.S.";
         var sign = diff > 0 ? "+" : "\u2212";
-        if (IsPercent) return $"{sign}{Math.Abs(diff).ToString("0.0", CultureInfo.InvariantCulture)} pts";
+        if (IsPercent) return $"{sign}{Math.Abs(diff).ToString("0." + new string('0', Math.Max(1, Decimals)), CultureInfo.InvariantCulture)} pts";
         if (Value <= 0) return null;
         var relative = Math.Abs(diff) / Math.Abs(Value) * 100;
         return $"{sign}{relative.ToString(relative >= 10 ? "0" : "0.0", CultureInfo.InvariantCulture)}%";
@@ -42,7 +42,7 @@ public static class NationalReferenceResolver
             var origin = string.Join(", ", new[] { national.Source, national.Year?.ToString(CultureInfo.InvariantCulture) }
                 .Where(x => !string.IsNullOrWhiteSpace(x)));
             return new NationalReferenceView(official, Format(official, column, isPercent),
-                string.IsNullOrEmpty(origin) ? label : $"{label} ({origin})", true, isPercent);
+                string.IsNullOrEmpty(origin) ? label : $"{label} ({origin})", true, isPercent, Decimals(column));
         }
 
         if (string.IsNullOrWhiteSpace(national.WeightKey)) return null;
@@ -81,12 +81,28 @@ public static class NationalReferenceResolver
         }
 
         var caption = $"Population-weighted average of {used} reporting states (not an official national figure)";
-        return new NationalReferenceView(pooled, Format(pooled, column, isPercent), caption, false, isPercent);
+        return new NationalReferenceView(pooled, Format(pooled, column, isPercent), caption, false, isPercent, Decimals(column));
+    }
+
+    // The column's own number pattern without quoted literals or '%' ("0.00'%'" -> "0.00"), so the U.S.
+    // figure keeps the table's precision: 0.45% must not show as 0.5% next to a state at 0.47%.
+    private static string NumberPattern(TableColumn column)
+    {
+        var f = column.Format ?? "";
+        f = System.Text.RegularExpressions.Regex.Replace(f, "'[^']*'", "").Replace("%", "").Trim();
+        return f.Length > 0 && f.IndexOfAny(new[] { '0', '#' }) >= 0 ? f : "0.0";
+    }
+
+    private static int Decimals(TableColumn column)
+    {
+        var pattern = NumberPattern(column);
+        var dot = pattern.IndexOf('.');
+        return dot < 0 ? 0 : pattern.Skip(dot + 1).Count(c => c is '0' or '#');
     }
 
     private static string Format(double value, TableColumn column, bool isPercent)
     {
-        var text = value.ToString(column.Format is { Length: > 0 } f && !f.Contains('%') && !f.Contains('\'') ? f : "0.0", En);
+        var text = value.ToString(NumberPattern(column), En);
         return isPercent ? text + "%" : text;
     }
 

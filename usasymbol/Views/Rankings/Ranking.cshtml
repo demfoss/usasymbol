@@ -9,6 +9,7 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/ranking-engagement.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/ranking-extremes.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/ranking-page.css" asp-append-version="true" />
 }
 
 @{
@@ -78,6 +79,18 @@
     }
 
     dataHero.SubHub = ViewData["RankingSubHub"] as RankingChip;
+
+    // Numeric rankings get the compact hero + section tabs; text-only tables keep the shared hero.
+    var numericRanking = RankingPresentation.Create(content?.Table) != null;
+    ViewData["RankingDeck"] = dataHero.Description;
+    ViewData["NumericRanking"] = numericRanking;
+    var tabs = new List<(string Href, string Label)>();
+    if (numericRanking && Model.HasQuickAnswer && RankingTakeawaysBuilder.Build(Model) != null) { tabs.Add(("#quick-answer", "Your state")); }
+    if (Model.HasRows) { tabs.Add(("#ranking-table", "Full ranking")); }
+    if (content?.Map != null) { tabs.Add(("#ranking-map", "Map")); }
+    if (Model.HasSections) { tabs.Add(("#sections", "Analysis")); }
+    if (Model.HasFaq) { tabs.Add(("#faq", "FAQ")); }
+    if (!string.IsNullOrWhiteSpace(content?.Page?.Methodology) || Model.HasSources) { tabs.Add(("#sources", "Data & sources")); }
 }
 
 <div id="top"></div>
@@ -88,10 +101,26 @@
 
 @await Html.PartialAsync("_PageDataBreadcrumbs", dataHero)
 
-<div class="max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 py-6 lg:py-10">
+<div class="@(numericRanking ? "rk2-page" : "") max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 py-6 lg:py-10">
     <article class="w-full">
         @await Html.PartialAsync("~/Views/Rankings/_RankingHistory.cshtml")
-        @await Html.PartialAsync("_PageDataHero", dataHero)
+        @if (numericRanking)
+        {
+            @await Html.PartialAsync("~/Views/Rankings/_RankingHero.cshtml", Model)
+            @if (tabs.Count > 1)
+            {
+                <nav class="rk2-tabs" aria-label="On this page">
+                    @foreach (var t in tabs)
+                    {
+                        <a href="@t.Href">@t.Label</a>
+                    }
+                </nav>
+            }
+        }
+        else
+        {
+            @await Html.PartialAsync("_PageDataHero", dataHero)
+        }
 
         @{ ViewData["ShowExploreMore"] = true; }
         @await Html.PartialAsync("~/Views/Rankings/_RankingBody.cshtml", Model)

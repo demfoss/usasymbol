@@ -217,6 +217,20 @@ namespace USASymbol.Services
                         }
                     }
 
+                    if (data.TryGetValue("similar_flags", out var similarObj) && similarObj is List<object> similarList)
+                    {
+                        foreach (var sim in similarList.OfType<Dictionary<object, object>>())
+                        {
+                            flagContent.SimilarFlags.Add(new FlagSimilar
+                            {
+                                Name = GetString(sim, "name"),
+                                Note = GetString(sim, "note"),
+                                Image = GetString(sim, "image"),
+                                Url = GetString(sim, "url")
+                            });
+                        }
+                    }
+
                     if (data.TryGetValue("big_stat", out var bigStatObj) && bigStatObj is Dictionary<object, object> bigStatDict)
                     {
                         flagContent.BigStat = new BigStatData

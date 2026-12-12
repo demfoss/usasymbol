@@ -1,4 +1,4 @@
-namespace USASymbol.Models.ViewModels
+﻿namespace USASymbol.Models.ViewModels
 {
     public class StateMapPageViewModel
     {
@@ -35,6 +35,9 @@ namespace USASymbol.Models.ViewModels
         /// <summary>States to feature in the "Compare" CTA — curated high-intent pairs first, same-region states as filler.</summary>
         public List<State> CompareStates { get; set; } = new();
         public StateHubContent? HubContent { get; set; }
+
+        /// <summary>Next state alphabetically (wraps to the first), for the "next state" link at the end of the page.</summary>
+        public State? NextState { get; set; }
     }
 
     public class StateHubContent

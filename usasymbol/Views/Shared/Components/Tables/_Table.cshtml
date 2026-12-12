@@ -25,6 +25,12 @@
             var orderedRows = (ranking?.Rows(table) ?? table.Rows).ToList();
             var national = table == firstTable ? NationalReferenceResolver.Resolve(table, ranking?.Insights) : null;
             var nationalKey = ranking?.Insights.MetricColumn.Key;
+            // Bars and the "United States" divider row only on 50-state numeric rankings.
+            var barKey = ranking != null && table == firstTable ? ranking.Insights.MetricColumn.Key : null;
+            var barMax = ranking?.Ordered.Select(p => Math.Abs(p.Value)).DefaultIfEmpty(0).Max() ?? 0;
+            var pointByRow = ranking?.Ordered.ToDictionary(p => p.Row, p => p.Value) ?? new Dictionary<USASymbol.Models.Content.TableRow, double>();
+            var nationalRowPending = national != null && ranking != null;
+            var visibleColumnCount = columns.Count(c => c.Key != "state_slug");
 
             if (!columns.Any()) { continue; }
 
@@ -85,6 +91,14 @@
                         {
                             var row        = orderedRows[i];
                             var placement  = ranking?.For(row);
+                            if (nationalRowPending && pointByRow.TryGetValue(row, out var rowPointValue)
+                                && (ranking!.Ascending ? rowPointValue > national!.Value : rowPointValue < national!.Value))
+                            {
+                                nationalRowPending = false;
+                                <tr class="ranking-national-row" data-national-value="@national!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-national-key="@nationalKey">
+                                    <td colspan="@visibleColumnCount"><span>United States</span><b>@national.Display</b></td>
+                                </tr>
+                            }
                             var stateSlug  = row.GetString("state_slug");
                             var stateName  = row.GetString("state");
                             var postalCode = row.GetString("postal_code") ?? row.GetString("state_code") ?? row.GetString("abbr") ?? row.GetString("abbreviation");
@@ -247,6 +261,12 @@
                                                 break;
 
                                             case "number":
+                                                @if (barKey != null && barMax > 0 && string.Equals(col.Key, barKey, StringComparison.OrdinalIgnoreCase)
+                                                     && pointByRow.TryGetValue(row, out var barValue))
+                                                {
+                                                    var barWidth = Math.Clamp(Math.Abs(barValue) / barMax * 100, 1.5, 100);
+                                                    <span class="ranking-bar" aria-hidden="true"><i style="width:@barWidth.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></i></span>
+                                                }
                                                 <span class="ranking-number">
                                                     @FormatValue(cellValue, col)
                                                 </span>
@@ -254,7 +274,10 @@
                                                      && double.TryParse(cellValue?.ToString()?.Replace(",", "").Replace("%", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var nationalCellValue)
                                                      && national.Delta(nationalCellValue) is { } nationalDelta)
                                                 {
-                                                    <span class="ranking-vs-us" title="Difference from the U.S. figure (@national.Display)">@nationalDelta vs U.S.</span>
+                                                    var deltaTone = table.HigherIsBetter is bool higherIsBetter && Math.Abs(nationalCellValue - national.Value) >= 0.0005
+                                                        ? ((nationalCellValue > national.Value) == higherIsBetter ? "is-better" : "is-worse")
+                                                        : "";
+                                                    <span class="ranking-vs-us @deltaTone" title="Difference from the U.S. figure (@national.Display)">@nationalDelta vs U.S.</span>
                                                 }
                                                 break;
 

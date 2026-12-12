@@ -1,0 +1,81 @@
+/* Ranking page (2026-12 redesign): compact hero with key figures, section tabs, table first.
+   Mockup: docs/design/ranking-redesign-mockup-2026-12.png. Ad contract: one .article-content inside
+   <article>, one full-height .article-sidebar .sidebar-content, nothing sticky. */
+
+.rk2-page { --rk2-ink: #0f2340; --rk2-muted: #5b6b7f; --rk2-line: #dfe6ee; --rk2-gold: #c9a24a; --rk2-gold-ink: #8f6410; --rk2-navy: #173e61; }
+
+/* Hero */
+.rk2-hero { display: grid; gap: 24px; padding-bottom: 20px; }
+.rk2-hero__title { margin: 0; color: var(--rk2-ink); font-family: var(--font-serif); font-size: clamp(2rem, 4.2vw, 3.1rem); font-weight: 700; line-height: 1.08; letter-spacing: -.01em; }
+.rk2-hero__deck { max-width: 44rem; margin: 12px 0 0; color: #334155; font-size: 1.06rem; line-height: 1.6; }
+.rk2-hero__trust { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 10px 0 0; color: var(--rk2-muted); font-size: .8rem; }
+.rk2-hero__trust span + span::before { content: "·"; margin: 0 .5em; }
+.rk2-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 46rem; margin: 18px 0 0; }
+.rk2-stat { min-width: 0; padding: 10px 14px; border: 1px solid var(--rk2-line); border-radius: 10px; background: #fff; }
+.rk2-stat dt { color: var(--rk2-muted); font-size: .72rem; }
+.rk2-stat dd { margin: 2px 0 0; color: var(--rk2-ink); font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rk2-stat > span { display: block; overflow: hidden; color: var(--rk2-muted); font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+
+.rk2-top { align-self: start; padding: 16px 18px 14px; border: 1px solid var(--rk2-line); border-top: 3px solid var(--rk2-gold); border-radius: 12px; background: #fff; }
+.rk2-top__head { display: flex; justify-content: space-between; gap: 12px; color: var(--rk2-muted); font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.rk2-top__head span:last-child { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.rk2-top__list { margin: 10px 0 0; padding: 0; list-style: none; }
+.rk2-top__list li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 0; }
+.rk2-top__list li + li { border-top: 1px solid #eef2f6; }
+.rk2-top__rank { color: var(--rk2-gold-ink); font-family: var(--font-serif); font-size: 1.35rem; font-weight: 700; text-align: center; }
+.rk2-top__row { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; }
+.rk2-top__row a, .rk2-top__row span { color: var(--rk2-ink); font-weight: 600; text-decoration: none; }
+.rk2-top__row a:hover { text-decoration: underline; }
+.rk2-top__row b { color: var(--rk2-ink); font-variant-numeric: tabular-nums; }
+.rk2-top__bar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: #e8edf3; }
+.rk2-top__bar i { display: block; height: 100%; border-radius: 2px; background: var(--rk2-navy); }
+.rk2-top__list li.is-first .rk2-top__bar i { background: var(--rk2-gold); }
+.rk2-top__all { display: inline-block; margin-top: 8px; color: var(--rk2-navy); font-size: .84rem; font-weight: 600; text-decoration: none; }
+.rk2-top__all:hover { text-decoration: underline; }
+
+/* Section tabs: a plain row of anchors, not sticky */
+.rk2-tabs { display: flex; gap: 4px 22px; margin: 0 0 28px; padding: 0 0 0; overflow-x: auto; border-bottom: 1px solid var(--rk2-line); scrollbar-width: none; }
+.rk2-tabs::-webkit-scrollbar { display: none; }
+.rk2-tabs a { flex: none; padding: 12px 0 11px; border-bottom: 2px solid transparent; color: #334155; font-size: .86rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.rk2-tabs a:first-child { border-bottom-color: var(--rk2-gold); color: var(--rk2-ink); }
+.rk2-tabs a:hover { color: var(--rk2-ink); border-bottom-color: #c6d2df; }
+
+/* Content + right rail (the rail is the Journey sidebar) */
+.rk2-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.rk2-layout > .article-content { min-width: 0; }
+
+/* "Where does your state rank?" card + takeaways */
+.rk2-page .kt-rank__personal { max-width: none; padding: 20px 22px; border-color: var(--rk2-line); border-radius: 14px; box-shadow: 0 1px 2px rgba(15, 35, 64, .04); }
+.rk2-page .kt-rank__you-title { margin: 0; }
+.rk2-page .kt-rank__you-label { color: var(--rk2-ink); font-family: var(--font-serif); font-size: 1.3rem; font-weight: 700; }
+.rk2-page .kt-rank__statement { color: var(--rk2-ink); }
+.rk2-page .kt-rank__title { margin-top: 32px; font-family: var(--font-serif); color: var(--rk2-ink); }
+.rk2-page .kt-rank__compare-button { border-radius: 8px; background: var(--rk2-ink); font-weight: 600; }
+.rk2-page .kt-rank__table-link { padding: 0 .9rem; border: 1px solid var(--rk2-line); border-radius: 8px; }
+.rk2-page .kt-rank__table-text { text-decoration: none; font-weight: 600; }
+
+/* Table: value bars, U.S. divider row, coloured gap to the U.S. */
+.ranking-bar { display: inline-block; width: 7.5rem; height: 6px; margin-right: .6rem; overflow: hidden; border-radius: 3px; background: #e8edf3; vertical-align: middle; }
+.ranking-bar i { display: block; height: 100%; border-radius: 3px; background: #2f5d8a; }
+.ranking-vs-us.is-better { color: #157347; }
+.ranking-vs-us.is-worse { color: #b42318; }
+tr.ranking-national-row[hidden] { display: none; }
+tr.ranking-national-row td { padding: 9px 14px; border-top: 1px solid #ead9ad; border-bottom: 1px solid #ead9ad; background: #fbf3e1; color: var(--rk2-gold-ink, #8f6410); font-size: .84rem; font-weight: 700; }
+tr.ranking-national-row td span { margin-right: .8rem; }
+tr.ranking-national-row td b { font-variant-numeric: tabular-nums; }
+.kt-row-flash > td, .rk2-page tr:target > td { background: #fbf3e1; }
+
+.rk2-map { margin-top: 40px; }
+
+@media (min-width: 640px) {
+    .rk2-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+    .ranking-bar { display: none; }
+    .rk2-page .ranking-vs-us { font-size: .7rem; line-height: 1.3; }
+    .rk2-page .rankingTable td[data-column="state"], .rk2-page .rankingTable th[data-column="state"] { min-width: 7.5rem; }
+}
+@media (min-width: 1024px) {
+    .rk2-hero { grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 40px; }
+    .rk2-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+}

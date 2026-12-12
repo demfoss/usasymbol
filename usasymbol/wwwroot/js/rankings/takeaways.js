@@ -61,7 +61,10 @@
             const note = root.querySelector('[data-kt-geo]');
             if (note) note.hidden = true;
             update();
-            if (select.value) history.replaceState(null, '', '#state-' + select.value);
+            if (select.value) {
+                history.replaceState(null, '', '#state-' + select.value);
+                try { localStorage.setItem('usas.my.state', select.value); } catch (_) { }
+            }
         });
         // Deep link: /page#state-california preselects that state.
         const hash = location.hash.match(/^#state-([a-z0-9-]+)$/);
@@ -98,13 +101,25 @@
                 } catch (_) { postal = ''; }
                 try { if (!forced) sessionStorage.setItem('kt-visitor-postal', postal || ''); } catch (_) { }
             }
-            if (!postal || select.value) return;
-            const match = Array.from(select.options).find(o => o.dataset.postal === postal);
-            if (!match) return;
+            if (select.value) return;
+            const match = postal && Array.from(select.options).find(o => o.dataset.postal === postal);
+            if (!match) { fallbackSelection(); return; }
             select.value = match.value;
             update();
             const note = root.querySelector('[data-kt-geo]');
             if (note) note.hidden = false;
+        }
+        // No location: reuse the state the visitor picked on another ranking, else show the typical state,
+        // so the card always shows a real example instead of an empty picker.
+        function fallbackSelection() {
+            if (select.value) return;
+            let saved = '';
+            try { saved = localStorage.getItem('usas.my.state') || ''; } catch (_) { }
+            const options = Array.from(select.options);
+            const pick = options.find(o => saved && o.value === saved) || options.find(o => o.dataset.typical === 'true');
+            if (!pick) return;
+            select.value = pick.value;
+            update();
         }
         preselectFromLocation();
 

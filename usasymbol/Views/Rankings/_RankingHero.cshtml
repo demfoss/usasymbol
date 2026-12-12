@@ -1,0 +1,78 @@
+@using System.Globalization
+@using Usasymbol.Helpers
+@model USASymbol.Models.ViewModels.PageDetailViewModel
+
+@{
+    // Hero for numeric rankings: title, one-line answer, trust line, four key figures and the top 3.
+    // Text-only rankings (laws, yes/no tables) keep the shared _PageDataHero.
+    var content = Model.Content;
+    var table = content?.Table;
+    var ranking = RankingPresentation.Create(table);
+    if (ranking == null) { return; }
+
+    var insights = ranking.Insights;
+    var national = NationalReferenceResolver.Resolve(table, insights);
+    var deck = ViewData["RankingDeck"] as string;
+    var source = Model.VisibleSources.FirstOrDefault()?.Name;
+    var updated = content?.DateModified?.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+    var author = content?.Author;
+    var tableAnchor = (ViewData["RankingTableSectionId"] as string ?? "ranking-table").Trim();
+    var top = ranking.Ordered.Take(3).ToList();
+    var maxAbs = ranking.Ordered.Select(p => Math.Abs(p.Value)).DefaultIfEmpty(0).Max();
+    var total = ranking.Ordered.Count;
+    var metricLabel = string.IsNullOrWhiteSpace(insights.MetricLabel) ? "Value" : insights.MetricLabel;
+}
+
+<header class="rk2-hero" id="page-data-hero">
+    <div class="rk2-hero__copy">
+        <h1 class="rk2-hero__title">@content?.Page?.H1</h1>
+        @if (!string.IsNullOrWhiteSpace(deck))
+        {
+            <p class="rk2-hero__deck">@deck</p>
+        }
+        <p class="rk2-hero__trust">
+            @if (!string.IsNullOrWhiteSpace(source)) { <span>Source: @source</span> }
+            @if (!string.IsNullOrWhiteSpace(updated)) { <span>Updated @updated</span> }
+            @if (!string.IsNullOrWhiteSpace(author)) { <span>By @author</span> }
+        </p>
+
+        <dl class="rk2-stats">
+            @if (national != null)
+            {
+                <div class="rk2-stat"><dt>@(national.IsOfficial ? "U.S. overall" : "U.S. estimate")</dt><dd>@national.Display</dd></div>
+            }
+            <div class="rk2-stat"><dt>Typical state</dt><dd>@insights.MedianDisplay</dd></div>
+            <div class="rk2-stat"><dt>Highest</dt><dd>@insights.Highest.DisplayValue</dd><span>@insights.Highest.State</span></div>
+            <div class="rk2-stat"><dt>Lowest</dt><dd>@insights.Lowest.DisplayValue</dd><span>@insights.Lowest.State</span></div>
+        </dl>
+    </div>
+
+    <aside class="rk2-top" aria-label="Top 3">
+        <div class="rk2-top__head"><span>Top 3</span><span>@metricLabel</span></div>
+        <ol class="rk2-top__list">
+            @foreach (var p in top)
+            {
+                var rank = ranking.For(p.Row)?.Rank ?? 0;
+                var width = maxAbs > 0 ? Math.Clamp(Math.Abs(p.Value) / maxAbs * 100, 3, 100) : 0;
+                <li class="@(rank == 1 ? "is-first" : null)">
+                    <span class="rk2-top__rank">@rank</span>
+                    <span class="rk2-top__body">
+                        <span class="rk2-top__row">
+                            @if (KeyTakeawaysBuilder.IsState(p.StateSlug))
+                            {
+                                <a href="/states/@p.StateSlug">@p.State</a>
+                            }
+                            else
+                            {
+                                <span>@p.State</span>
+                            }
+                            <b>@p.DisplayValue</b>
+                        </span>
+                        <span class="rk2-top__bar"><i style="width:@width.ToString("0.#", CultureInfo.InvariantCulture)%"></i></span>
+                    </span>
+                </li>
+            }
+        </ol>
+        <a class="rk2-top__all" href="#@tableAnchor">See all @total states <span aria-hidden="true">→</span></a>
+    </aside>
+</header>

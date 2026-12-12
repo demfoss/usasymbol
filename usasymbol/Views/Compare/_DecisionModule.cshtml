@@ -150,11 +150,16 @@
         }.ToJsonString();
     }
     catch { /* calculator hides itself without schedules */ }
+    // "priorities" = chips + verdict (top of the pair page), "calculator" = salary card (below the table), "all" = both.
+    var part = ViewData["DecisionPart"] as string ?? "all";
+    var showCalc = Model.StatsA?.RegionalPriceParity != null && Model.StatsB?.RegionalPriceParity != null && taxJson.Contains("\"states\"");
 }
 
+@if (part != "calculator")
+{
 <section class="cmp2-block cmp2-decision" id="decision">
     <div class="cmp2-shell">
-        <h2 class="cmp2-title">Pick a priority</h2>
+        <h2 class="cmp2-title">Which is better for you?</h2>
 
         <div class="dm-chips" id="dm-chips">
             <button type="button" class="dm-chip is-active" data-target="dm-verdict-all">
@@ -194,8 +199,17 @@
             }
         </div>
 
-        @if (Model.StatsA?.RegionalPriceParity != null && Model.StatsB?.RegionalPriceParity != null && taxJson.Contains("\"states\""))
-        {
+    </div>
+</section>
+}
+
+@if (part != "priorities" && showCalc)
+{
+<section class="cmp2-block" id="salary">
+    <div class="cmp2-shell">
+        <details class="dm-calc-details" id="dm-calc-details">
+            <summary class="dm-cta"><span class="dm-cta-text"><strong>What's your salary worth in each state?</strong><span>Compare state income tax, housing costs, and buying power in @Model.StateA.Name vs @Model.StateB.Name.</span></span><span class="dm-cta-go">Calculate &rarr;</span></summary>
+        @{
             var rppA = Model.StatsA.RegionalPriceParity.Value;
             var rppB = Model.StatsB.RegionalPriceParity.Value;
             string F2(double v) => v.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
@@ -210,7 +224,7 @@
                  data-no-mortgage-a="@Inv(Model.StatsA?.MedianOwnerCostsWithoutMortgage)" data-no-mortgage-b="@Inv(Model.StatsB?.MedianOwnerCostsWithoutMortgage)">
                 <script type="application/json" id="dm-tax-data">@Html.Raw(taxJson)</script>
 
-                <h3 class="cmp2-title dm-calc-title">What's your salary really worth?</h3>
+                
 
                 <div class="dm-calc-inputs">
                     <label class="dm-field">
@@ -272,9 +286,13 @@
                 </p>
             </div>
         }
+        </details>
     </div>
 </section>
+}
 
+@if (part != "calculator")
+{
 <script>
 (function () {
     var chips = Array.from(document.querySelectorAll('.dm-chip'));
@@ -289,7 +307,11 @@
         });
     });
 })();
-
+</script>
+}
+@if (part != "priorities" && showCalc)
+{
+<script>
 (function () {
     var root = document.getElementById('dm-calc');
     if (!root) return;
@@ -372,7 +394,7 @@
         q.set('salary', Math.round(num(salary.value)));
         q.set('status', status.value);
         q.set('housing', housing.value === 'rent' ? 'rent' : (housing.value === 'mortgage' ? 'own' : 'own-free'));
-        return location.origin + location.pathname + '?' + q.toString() + '#decision';
+        return location.origin + location.pathname + '?' + q.toString() + '#salary';
     }
 
     salary.addEventListener('input', function () {
@@ -391,6 +413,8 @@
         }, function () { window.prompt('Copy this link', url); });
     });
     fromUrl();
+    if (location.search.indexOf('salary=') !== -1) { document.getElementById('dm-calc-details').open = true; }
     update();
 })();
 </script>
+}

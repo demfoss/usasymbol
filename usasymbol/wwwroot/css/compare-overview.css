@@ -123,3 +123,63 @@
   .cmp2-page .cmp2-hero-title { font-size: 1.75rem; }
   .cmp2-method-grid { grid-template-columns: 1fr; }
 }
+
+/* ── 2026-12 redesign (docs/design/compare-pair-redesign-mockup-2026-12.png) ──
+   Soft hero, one score bar instead of two score cards, compact picker with a Compare button,
+   salary calculator collapsed into a card, "More comparisons" chip rows. */
+.cmp2-page .cmp2-hero { background: #f3f6fa; padding: 22px 0 26px; }
+.cmp2-hero-shell { max-width: 900px; }
+.cmp2-page .cmp2-hero-title { font-family: var(--font-serif); font-weight: 700; }
+.cmp2-score { margin: 0 0 14px; padding: 16px 18px 12px; border: 1px solid #dfe5ee; border-radius: 12px; background: #fff; }
+.cmp2-score-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cmp2-score-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cmp2-score-side[data-side="b"] { flex-direction: row-reverse; text-align: right; }
+.cmp2-score-side img { width: 46px; height: 31px; object-fit: cover; border: 1px solid #dfe5ee; border-radius: 4px; }
+.cmp2-score-side strong { display: block; font-size: 1.05rem; color: #0f172a; }
+.cmp2-score-side small { display: block; font-size: .78rem; color: #64748b; }
+.cmp2-score-vs { font-size: .8rem; font-weight: 600; color: #94a3b8; }
+.cmp2-score-bar { display: flex; gap: 3px; height: 10px; margin: 12px 0 8px; }
+.cmp2-score-bar span { border-radius: 999px; }
+.cmp2-score-bar .is-a { background: var(--a); }
+.cmp2-score-bar .is-b { flex: 1; background: var(--b); }
+.cmp2-score-foot { display: flex; justify-content: space-between; font-size: .76rem; color: #64748b; }
+.cmp2-score.is-swapped .cmp2-score-head, .cmp2-score.is-swapped .cmp2-score-bar, .cmp2-score.is-swapped .cmp2-score-foot { flex-direction: row-reverse; }
+.cmp2-score.is-swapped .cmp2-score-side[data-side="a"] { flex-direction: row-reverse; text-align: right; }
+.cmp2-score.is-swapped .cmp2-score-side[data-side="b"] { flex-direction: row; text-align: left; }
+.cmp2-picker { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; margin-bottom: 0; }
+.cmp2-picker select { height: 2.75rem; border-radius: 8px; }
+.cmp2-picker-swap { height: 2.75rem; border-radius: 8px; }
+.cmp2-picker-go { height: 2.75rem; padding: 0 1.25rem; border: 0; border-radius: 8px; background: #0f1f3d; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.cmp2-picker-go:hover { background: #1c3260; }
+
+.dm-calc-details { border: 1px solid #dfe5ee; border-radius: 12px; background: #fff; }
+.dm-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; cursor: pointer; list-style: none; }
+.dm-cta::-webkit-details-marker { display: none; }
+.dm-cta-text strong { display: block; font-size: 1rem; color: #0f172a; }
+.dm-cta-text span { display: block; margin-top: 2px; font-size: .84rem; color: #64748b; }
+.dm-cta-go { flex: none; font-size: .9rem; font-weight: 700; color: #8a6420; }
+.dm-calc-details[open] .dm-cta { border-bottom: 1px solid #dfe5ee; }
+.dm-calc-details[open] .dm-cta-go { visibility: hidden; }
+.dm-calc-details .dm-calc { margin: 0; border: 0; box-shadow: none; }
+
+.cmp2-more { display: grid; gap: 10px; }
+.cmp2-more-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cmp2-more-label { min-width: 9rem; font-size: .88rem; font-weight: 700; color: #0f172a; }
+.cmp2-more-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmp2-more-chips a { padding: .3rem .8rem; border: 1px solid #dfe5ee; border-radius: 999px; background: #fff; color: #0f172a; font-size: .84rem; font-weight: 600; text-decoration: none; }
+.cmp2-more-chips a:hover { border-color: #0f1f3d; }
+.cmp2-page .cmp2-title { font-family: var(--font-serif); font-weight: 700; }
+
+@media (max-width: 720px) {
+  .cmp2-picker { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .cmp2-picker-swap { width: 2.75rem; height: 2.75rem; }
+  .cmp2-picker-swap i { transform: none; }
+  .cmp2-picker-go { grid-column: 1 / -1; }
+  .cmp2-score-side img { display: none; }
+}
+/* Compact FAQ, same look as the flag and state pages */
+.cmp2-page .cmp2-faq-list { border: 0; background: none; }
+.cmp2-page .cmp2-faq-item { padding: 0; border-top: 0; }
+.cmp2-page .cmp2-faq-q { margin: 0; font-size: .95rem; }
+.cmp2-page .cmp2-faq-q-mark { display: none; }
+.cmp2-page .cmp2-faq-details summary::after { color: #8a6420; }

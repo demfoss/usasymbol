@@ -6,11 +6,14 @@ public class StateLivingViewModel
 {
     public State State { get; init; } = new();
     public string FlagImageUrl { get; init; } = string.Empty;
-    public string Verdict { get; init; } = string.Empty;
-    public string Overview { get; init; } = string.Empty;
-    public string MovingOverview { get; init; } = string.Empty;
-    public string CostOfLivingSummary { get; init; } = string.Empty;
-    public string BestForSummary { get; init; } = string.Empty;
+    /// <summary>Bold first half of the lead line ("One of the cheapest states to live in").</summary>
+    public string LeadHeadline { get; init; } = string.Empty;
+    /// <summary>Rest of the lead line: cost index, rank and the main catch.</summary>
+    public string LeadDetail { get; init; } = string.Empty;
+    public IReadOnlyList<StateLivingStatTileViewModel> HeadlineStats { get; init; } = Array.Empty<StateLivingStatTileViewModel>();
+    /// <summary>Cost-of-living index (U.S. = 100) for the salary calculator; null hides it.</summary>
+    public double? CostOfLivingIndex { get; init; }
+    public IReadOnlyList<StateLivingNeighborRowViewModel> NeighborRows { get; init; } = Array.Empty<StateLivingNeighborRowViewModel>();
     public IReadOnlyList<StateLivingMetricViewModel> KeyMetrics { get; init; } = Array.Empty<StateLivingMetricViewModel>();
     public IReadOnlyList<StateLivingMetricGroupViewModel> MetricGroups { get; init; } = Array.Empty<StateLivingMetricGroupViewModel>();
     public IReadOnlyList<string> Pros { get; init; } = Array.Empty<string>();
@@ -66,12 +69,35 @@ public class StateLivingMetricViewModel
     public double MaxValue { get; init; }
     public double RangePosition { get; init; }
     public int Rank { get; init; }
+    /// <summary>Position counted from the lowest raw value (1 = lowest), ties share a place.</summary>
+    public int LowestRank { get; init; }
+    /// <summary>Position counted from the highest raw value (1 = highest).</summary>
+    public int HighestRank { get; init; }
     public int AvailableStateCount { get; init; }
     public bool HigherIsBetter { get; init; }
     public string SourceName { get; init; } = string.Empty;
     public string SourceUrl { get; init; } = string.Empty;
     public string DataYear { get; init; } = string.Empty;
     public string ReviewedOn { get; init; } = string.Empty;
+}
+
+public class StateLivingStatTileViewModel
+{
+    public string Label { get; init; } = string.Empty;
+    public string Value { get; init; } = string.Empty;
+    public string Note { get; init; } = string.Empty;
+    /// <summary>"good", "bad" or empty: colours the note.</summary>
+    public string Tone { get; init; } = string.Empty;
+}
+
+public class StateLivingNeighborRowViewModel
+{
+    public State State { get; init; } = new();
+    public bool IsCurrent { get; init; }
+    public string? CostOfLiving { get; init; }
+    public string? ViolentCrime { get; init; }
+    public string? AverageTemperature { get; init; }
+    public string? Livability { get; init; }
 }
 
 public class StateLivingFaqViewModel

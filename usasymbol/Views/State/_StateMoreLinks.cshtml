@@ -1,0 +1,35 @@
+@model USASymbol.Models.ViewModels.StateViewModel
+@inject IImageUrlService Images
+@{
+    var isFederalDistrict = string.Equals(Model.State.Abbreviation, "DC", StringComparison.OrdinalIgnoreCase);
+    var name = Model.State.Name;
+    var slug = Model.State.Slug;
+}
+<div class="st-side-card">
+    <h2 class="st-eyebrow">More on @name</h2>
+    <ul class="st-more-list">
+        <li><a href="/states/@slug/living">Cost of living &amp; moving guide <span aria-hidden="true">→</span></a></li>
+        @if (!isFederalDistrict)
+        {
+            <li><a href="/states/@slug/counties">Counties &amp; population <span aria-hidden="true">→</span></a></li>
+            <li><a href="/states/@slug/borders">States that border @name <span aria-hidden="true">→</span></a></li>
+            <li><a href="/states/@slug/surnames">Common last names in @name <span aria-hidden="true">→</span></a></li>
+        }
+        <li><a href="/states/@slug/map">Interactive county map <span aria-hidden="true">→</span></a></li>
+    </ul>
+</div>
+
+@if (Model.CompareStates.Any())
+{
+    <div class="st-side-card st-compare">
+        <h2>Compare @name</h2>
+        <div class="st-compare-pills">
+            @foreach (var rs in Model.CompareStates.Take(6))
+            {
+                var pairSlug = string.Compare(slug, rs.Slug, StringComparison.Ordinal) < 0 ? $"{slug}-vs-{rs.Slug}" : $"{rs.Slug}-vs-{slug}";
+                <a href="/compare/@pairSlug">vs @rs.Name</a>
+            }
+        </div>
+        <a class="st-compare-any" href="/compare-states">Pick any state <span aria-hidden="true">→</span></a>
+    </div>
+}

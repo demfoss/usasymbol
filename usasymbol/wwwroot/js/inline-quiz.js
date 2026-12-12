@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   'use strict';
   document.querySelectorAll('.iq-widget').forEach(function (root) {
     if (root.dataset.iqReady) return;
@@ -178,6 +178,8 @@
     function finish() {
       if (completed) return;
       completed = true; progress(); stage.hidden = true; result.hidden = false; $('more').hidden = false;
+      // iPhone/iPad only, at most once per 14 days per device (shared with the full quiz player).
+      if ($('app-note') && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) $('app-note').hidden = !(function () { try { var k = "usas.app.note", t = +localStorage.getItem(k) || 0; if (Date.now() - t < 12096e5) return false; localStorage.setItem(k, Date.now()); return true; } catch (e) { return false; } })();
       $('final').textContent = score;
       var ratio = score / per;
       $('result-icon').replaceChildren(icon(ratio >= .8 ? 'trophy' : ratio >= .6 ? 'graduation-cap' : 'book-open'));

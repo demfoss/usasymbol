@@ -237,6 +237,7 @@ function applyFilters() {
         row.classList.toggle('hidden', !ok);
         if (ok) visibleCount++;
     });
+    document.querySelectorAll('table.rankingTable').forEach(placeNationalRow);
 
     cards.forEach(card => {
         card.classList.toggle('hidden', !matches(card));
@@ -343,6 +344,29 @@ function getCellValue(row, column, table) {
     return '';
 }
 
+// The "United States" divider sits between the states above and below the U.S. figure.
+// It only makes sense while rows are ordered by rank or by the metric and nothing is filtered out.
+function placeNationalRow(table) {
+    const tbody = table.querySelector('.rankingTbody');
+    const divider = tbody && tbody.querySelector('tr.ranking-national-row');
+    if (!divider) return;
+    const state = sortStateByTable.get(table);
+    const key = divider.dataset.nationalKey;
+    const ordered = !state || state.column === 'rank' || state.column === key;
+    const filtered = Array.from(tbody.querySelectorAll('tr.tableRow')).some(r => r.classList.contains('hidden'));
+    if (!ordered || filtered) { divider.hidden = true; return; }
+    const national = parseFloat(divider.dataset.nationalValue);
+    const rows = Array.from(tbody.querySelectorAll('tr.tableRow'));
+    const values = rows.map(r => parseFloat(String(getCellValue(r, key, table)).replace(/[^0-9.-]/g, '')));
+    const known = values.filter(v => !isNaN(v));
+    if (known.length < 2) { divider.hidden = true; return; }
+    const descending = known[0] >= known[known.length - 1];
+    const index = values.findIndex(v => !isNaN(v) && (descending ? v < national : v > national));
+    divider.hidden = false;
+    if (index === -1) tbody.appendChild(divider);
+    else tbody.insertBefore(divider, rows[index]);
+}
+
 function applySort(table, th, direction) {
     const tbody = table.querySelector('.rankingTbody');
     if (!tbody) return;
@@ -400,6 +424,7 @@ function applySort(table, th, direction) {
 
     // Re-append sorted rows
     rows.forEach(row => tbody.appendChild(row));
+    placeNationalRow(table);
 
     // Keep the "Sort by" select in sync when sorting comes from a header click
     const sortBySelect = document.getElementById('sortBySelect');
