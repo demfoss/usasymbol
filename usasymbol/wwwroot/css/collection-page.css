@@ -98,3 +98,27 @@ span.sl-tile.is-off:hover { transform: none; box-shadow: none; }
 .cp-quiz a { color: var(--sl-ink); text-decoration: underline; text-decoration-color: #b9c4d4; text-underline-offset: 3px; }
 .cp-quiz a:hover { text-decoration-color: var(--sl-ink); }
 .cp-explore { margin-top: 24px; }
+
+/* ---- Legacy in-section elements aligned to the new style (2026-12) ---- */
+/* Subsection cards (icon circle + title + prose) -> plain soft cards */
+.cp-sections article.border.bg-white { border: 1px solid var(--sl-line, #dfe5ee); border-radius: 12px; background: #fff; box-shadow: none; padding: 16px 18px; transition: none; }
+.cp-sections article.border.bg-white:hover { box-shadow: none; border-color: #b9c4d4; }
+.cp-sections article.border.bg-white > div:first-child > span.rounded-full { display: none; }
+.cp-sections article.border.bg-white > div:first-child { margin-bottom: 6px; }
+.cp-sections article.border.bg-white h3 { margin: 0; font-family: var(--font-serif, Georgia, serif); font-size: 1.1rem; font-weight: 700; color: var(--sl-ink, #0e2240); }
+.cp-sections article.border.bg-white .prose { padding-left: 0; max-width: none; color: #26334d; font-size: 1rem; line-height: 1.7; }
+.cp-sections .space-y-4 > article + article { margin-top: 10px; }
+
+/* Image pair with "VS" -> two framed figures, caption under each, no overlay */
+.cp-sections [class*="grid-cols-[1fr_auto_1fr]"] { gap: 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; }
+.cp-sections .overflow-hidden.border.bg-white:has([class*="grid-cols-[1fr_auto_1fr]"]) { border: 0; background: transparent; box-shadow: none; }
+.cp-sections [class*="grid-cols-[1fr_auto_1fr]"] > figure { aspect-ratio: auto; overflow: visible; background: transparent; display: flex; flex-direction: column; }
+.cp-sections [class*="grid-cols-[1fr_auto_1fr]"] > figure img { position: static; inset: auto; width: 100%; height: auto; max-height: 280px; padding: 0; object-fit: contain; border: 1px solid var(--sl-line, #dfe5ee); border-radius: 10px; background: #f3f6fa; }
+.cp-sections [class*="grid-cols-[1fr_auto_1fr]"] > figure figcaption { position: static; background: transparent; padding: 8px 2px 0; text-align: left; text-transform: none; letter-spacing: 0; font-size: .8rem; font-weight: 400; line-height: 1.45; color: var(--sl-muted, #5b6880); }
+.cp-sections [class*="grid-cols-[1fr_auto_1fr]"] > div.border-x { width: auto; border: 0; background: transparent; align-self: center; }
+.cp-sections [class*="grid-cols-[1fr_auto_1fr]"] > div.border-x span { writing-mode: horizontal-tb; font-size: .72rem; color: #8a94a8; letter-spacing: .12em; }
+.cp-sections figure .js-visual-lightbox { display: none; }
+@media (max-width: 640px) {
+    .cp-sections [class*="grid-cols-[1fr_auto_1fr]"] { grid-template-columns: minmax(0, 1fr); }
+    .cp-sections [class*="grid-cols-[1fr_auto_1fr]"] > div.border-x { display: none; }
+}
