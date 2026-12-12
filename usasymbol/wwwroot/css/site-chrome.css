@@ -242,3 +242,18 @@
     outline: 2px solid var(--navy, #173e61);
     outline-offset: 3px;
 }
+
+/* Reading progress line removed: it made the sticky header jitter on mobile scroll */
+#progressBar { display: none !important; }
+
+/* Never let one wide child push the whole page sideways on phones */
+@media (max-width: 1023px) {
+    .rk2-hero { grid-template-columns: minmax(0, 1fr); }
+    .rk2-hero > *, .rk2-page article { min-width: 0; }
+    .rk2-page { overflow-x: clip; }
+}
+
+/* Left menu is gone, so page shells were stretching to 1440px: keep a readable column width */
+@media (min-width: 1280px) {
+    .usas-site [class~="max-w-[1440px]"] { max-width: 1240px; }
+}
