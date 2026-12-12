@@ -208,7 +208,8 @@
                         <img src="@Images.Card(card.Image)"
                              alt="@card.ImageAlt"
                              loading="lazy"
-                             decoding="async" />
+                             decoding="async"
+                             onerror="var m=this.closest('.cv2-media');var c=this.closest('.cv2-media-card');if(c){c.classList.remove('cv2-media-card--side');}if(m){m.remove();}" />
                     </div>
                 }
 
@@ -227,15 +228,12 @@
 
                     @if (metaItems.Any())
                     {
-                        <dl class="cv2-facts">
+                        <p class="cv2-meta-line">
                             @foreach (var item in metaItems)
                             {
-                                <div>
-                                    <dt>@item.Label</dt>
-                                    <dd>@item.Value.RenderAutoLinks()</dd>
-                                </div>
+                                <span><strong>@item.Label:</strong> @item.Value.RenderAutoLinks()</span>
                             }
-                        </dl>
+                        </p>
                     }
 
                     @if (bodyParagraphs.Any())

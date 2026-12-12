@@ -1,7 +1,12 @@
 @using System.Text.Json
+@using System.Globalization
+@using System.Text.RegularExpressions
 @using Usasymbol.Helpers
+@using USASymbol.Extensions
+@using USASymbol.Models.Content
 @model USASymbol.Models.ViewModels.PageDetailViewModel
 @inject IImageUrlService Images
+@inject usasymbol.Services.QuizService QuizSvc
 
 @{
     var content = Model.Content;
@@ -172,6 +177,7 @@
     var breadcrumbJson = JsonSerializer.Serialize(breadcrumbSchema, jsonOptions);
     var faqJson = faqSchema != null ? JsonSerializer.Serialize(faqSchema, jsonOptions) : null;
 
+    var us = CultureInfo.GetCultureInfo("en-US");
     var hasFaq = Model.HasFaq;
     var hasSections = Model.HasSections;
     var hasMethodology = !string.IsNullOrWhiteSpace(content?.Page?.Methodology) || Model.HasSources;
@@ -184,150 +190,530 @@
         "/collections",
         groupTitle,
         groupUrl,
-        "#collection-table");
+        "#listing-table");
+
+    var h1 = content?.Page?.H1 ?? string.Empty;
+    var lead = content?.Seo?.Description ?? string.Empty;
+    var modified = content?.DateModified;
+    var detailType = (content?.DetailType ?? "").ToLowerInvariant();
+    var slugRaw = (content?.Slug ?? "").Trim();
+    var takeaways = (content?.Page?.QuickAnswer ?? new List<string>())
+        .Where(l => !string.IsNullOrWhiteSpace(l)).Take(3).ToList();
+
+    // ---- Tables ----
+    var tableList = Model.Tables.Where(t => t.Rows.Any() && t.Columns.Any()).ToList();
+    var firstTable = tableList.FirstOrDefault();
+    var totalRows = tableList.Sum(t => t.Rows.Count);
+    var isInsignia = firstTable != null && string.Equals(content?.Table?.DisplayMode, "insignia-grid", StringComparison.OrdinalIgnoreCase);
+    var showMap = dataHero.StateTiles.Any() && dataHero.StatesRepresented >= 3 && firstTable != null && !isInsignia;
+
+    List<TableColumn> ShownCols(PageTable t)
+    {
+        var hid = new HashSet<string>(t.HiddenColumns ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+        var res = new List<TableColumn>();
+        foreach (var col in t.Columns)
+        {
+            if (string.IsNullOrWhiteSpace(col.Key) || col.Key == "state_slug" || hid.Contains(col.Key)) { continue; }
+            // An image column is dropped only when no row has a real image (no empty placeholder columns).
+            if (col.Type == "image" && !t.Rows.Any(r => !string.IsNullOrWhiteSpace(r.GetString(col.Key)))) { continue; }
+            res.Add(col);
+        }
+        return res;
+    }
+
+    // ---- Ranked collections: colour the tile map by rank band (top 10 / middle / bottom 10) ----
+    var rankCol = firstTable?.Columns.FirstOrDefault(c => c.Type == "rank" || string.Equals(c.Key, "rank", StringComparison.OrdinalIgnoreCase));
+    var scoreCol = firstTable?.Columns.LastOrDefault(c => c.Type == "number" && c != rankCol && c.Key != "state_slug"
+        && !c.Key.Contains("year", StringComparison.OrdinalIgnoreCase));
+    var rankBySlug = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    var top3 = new List<(string Name, string Slug)>();
+    if (firstTable != null && rankCol != null)
+    {
+        foreach (var r in firstTable.Rows)
+        {
+            var rs = r.GetString("state_slug");
+            if (string.IsNullOrWhiteSpace(rs)) { rs = Slugify(r.GetString("state")); }
+            if (rs.Length == 0 || rankBySlug.ContainsKey(rs)) { continue; }
+            if (int.TryParse(r.GetString(rankCol.Key).Replace(",", "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var rk) && rk > 0)
+            {
+                rankBySlug[rs] = rk;
+            }
+        }
+        foreach (var r in firstTable.Rows)
+        {
+            var rs = r.GetString("state_slug");
+            if (string.IsNullOrWhiteSpace(rs)) { rs = Slugify(r.GetString("state")); }
+            if (rs.Length > 0 && rankBySlug.TryGetValue(rs, out var rk) && rk <= 3 && !string.IsNullOrWhiteSpace(r.GetString("state")))
+            {
+                top3.Add((r.GetString("state"), rs));
+            }
+        }
+        top3 = top3.OrderBy(t => rankBySlug[t.Slug]).Take(3).ToList();
+    }
+    var isRanked = rankBySlug.Count >= 20;
+    var maxRank = isRanked ? rankBySlug.Values.Max() : 0;
+    int Band(string slug)
+    {
+        if (!isRanked || !rankBySlug.TryGetValue(slug, out var rk)) { return -1; }
+        return rk <= 10 ? 0 : rk > maxRank - 10 ? 2 : 1;
+    }
+    var bandCounts = new[] { 0, 0, 0 };
+    if (isRanked)
+    {
+        foreach (var t in dataHero.StateTiles)
+        {
+            if (t.Item != null && Band(t.Slug) >= 0) { bandCounts[Band(t.Slug)]++; }
+        }
+    }
+
+    // ---- Map preview data: state slug -> (tag, description), from the first table's own columns ----
+    var previewBySlug = new Dictionary<string, (string Tag, string Desc)>(StringComparer.OrdinalIgnoreCase);
+    if (firstTable != null)
+    {
+        var pcols = ShownCols(firstTable);
+        var textCols = pcols.Where(c => { var k = KindOf(c, detailType); return k == "text" || k == "detail" || k == "note" || k == "scientific"; }).ToList();
+        var numCol = pcols.FirstOrDefault(c => KindOf(c, detailType) == "number");
+        foreach (var r in firstTable.Rows)
+        {
+            var ps = r.GetString("state_slug");
+            if (string.IsNullOrWhiteSpace(ps)) { ps = Slugify(r.GetString("state")); }
+            if (ps.Length == 0 || previewBySlug.ContainsKey(ps)) { continue; }
+            var tag = "";
+            var desc = "";
+            if (textCols.Count >= 2)
+            {
+                tag = r.GetString(textCols[0].Key).Trim();
+                desc = r.GetString(textCols[textCols.Count - 1].Key).Trim();
+            }
+            else if (textCols.Count == 1)
+            {
+                desc = r.GetString(textCols[0].Key).Trim();
+            }
+            if (desc.Length == 0 && numCol != null)
+            {
+                desc = numCol.Label + ": " + FormatNumber(r.GetString(numCol.Key), numCol, us);
+            }
+            if (isRanked && rankBySlug.TryGetValue(ps, out var prank))
+            {
+                tag = "#" + prank.ToString(us);
+                desc = scoreCol != null ? scoreCol.Label + ": " + FormatNumber(r.GetString(scoreCol.Key), scoreCol, us) : "";
+            }
+            if (tag.Length > 40) { tag = ""; }
+            if (desc.Length > 150) { desc = desc.Substring(0, 147).TrimEnd() + "..."; }
+            previewBySlug[ps] = (tag, desc);
+        }
+    }
+
+    // ---- Anchor tabs: only for blocks that render ----
+    var hasMapBlock = content?.Map != null;
+    var hasPointMap = content?.PointMap?.Markers?.Any(marker =>
+        marker.Latitude is >= -90 and <= 90 && marker.Longitude is >= -180 and <= 180) == true;
+    var tabs = new List<(string Href, string Label)>();
+    if (firstTable != null) { tabs.Add(("#listing-table", "Full list")); }
+    if (hasMapBlock || hasPointMap) { tabs.Add(("#map", "Map")); }
+    if (hasSections) { tabs.Add(("#sections", "Sections")); }
+    if (hasFaq) { tabs.Add(("#faq", "FAQ")); }
+    if (hasMethodology) { tabs.Add(("#sources", "Sources")); }
+
+    // ---- Rail ----
+    var railLinks = (content?.Related ?? new List<PageRelated>())
+        .Where(r => !string.IsNullOrWhiteSpace(r.Url) && !string.IsNullOrWhiteSpace(r.Title))
+        .Take(8).ToList();
+    var quizSlug = usasymbol.Services.QuizLinks.QuizForCollection(content?.Url);
+    var quiz = quizSlug == null ? null : QuizSvc.GetBySlug(quizSlug);
 }
 
-<div id="top"></div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/collection-page.css" asp-append-version="true" />
+}
 
-<div id="progressBar"
-     class="fixed top-0 left-0 h-0.5 bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900 z-50 transition-all duration-150"
-     style="width:0%"></div>
+<div class="sl-page cp-page">
+    <div id="top"></div>
 
-@await Html.PartialAsync("_PageDataBreadcrumbs", dataHero)
+    <header class="sl-hero">
+        <div class="sl-wrap sl-hero-grid @(showMap ? "" : "cp-solo")">
+            <div class="sl-hero-copy">
+                <nav class="sl-crumbs" aria-label="Breadcrumb">
+                    <a href="/collections">Collections</a>
+                    @if (groupUrl != "/collections")
+                    {
+                        <span aria-hidden="true"> / </span><a href="@groupUrl">@groupTitle</a>
+                    }
+                </nav>
+                <h1>@h1</h1>
+                @if (!string.IsNullOrWhiteSpace(lead))
+                {
+                    <p class="sl-lead">@lead</p>
+                }
 
-<div class="max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 py-6 lg:py-10">
-    <article class="w-full">
-        @await Html.PartialAsync("_PageDataHero", dataHero)
+                @if (isRanked && top3.Count > 0)
+                {
+                    <p class="cp-top3"><span>Top @top3.Count</span>
+                        @for (var ti = 0; ti < top3.Count; ti++)
+                        {
+                            <a href="/states/@top3[ti].Slug">@(ti + 1). @top3[ti].Name</a>
+                        }
+                    </p>
+                }
 
-        <div class="page-flow-shell lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:justify-center lg:gap-8 xl:grid-cols-[200px_minmax(0,1fr)_300px] xl:gap-[2px] 2xl:grid-cols-[240px_minmax(0,900px)_300px] 2xl:gap-4 relative">
-            <aside class="hidden xl:block relative h-full" aria-label="Table of contents">
-                <div class="pb-10 h-full">
-                    @await Html.PartialAsync("_TocSidebar", Model)
+                @if (takeaways.Count > 0)
+                {
+                    <ul class="cp-takeaways" aria-label="Key takeaways">
+                        @foreach (var line in takeaways)
+                        {
+                            <li>@line.RenderAutoLinks()</li>
+                        }
+                    </ul>
+                }
+
+                <p class="sl-meta" data-nosnippet>
+                    @if (totalRows > 0)
+                    {
+                        <span>@totalRows.ToString("N0", us) entries</span>
+                        <span aria-hidden="true">&middot;</span>
+                    }
+                    @if (modified.HasValue)
+                    {
+                        <time datetime="@modified.Value.ToString("yyyy-MM-dd")">Updated @modified.Value.ToString("MMM d, yyyy", us)</time>
+                        <span aria-hidden="true">&middot;</span>
+                    }
+                    <a href="/about/artsiom-dusau">Reviewed by Artsiom Dusau</a>
+                </p>
+            </div>
+
+            @if (showMap)
+            {
+                <div class="sl-map cp-map-card" data-sl-map>
+                    <div class="sl-tiles" role="group" aria-label="Tile map of the United States">
+                        @foreach (var tile in dataHero.StateTiles)
+                        {
+                            if (tile.Item == null)
+                            {
+                                <span class="sl-tile is-off"
+                                      style="grid-column:@tile.Column;grid-row:@tile.Row"
+                                      title="@tile.Name: not in this collection">@tile.PostalCode</span>
+                                continue;
+                            }
+
+                            var pv = previewBySlug.GetValueOrDefault(tile.Slug);
+                            var band = Band(tile.Slug);
+                            var tileClass = band < 0 ? "sl-tile sl-f0" : band == 0 ? "sl-tile sl-f0" : band == 1 ? "sl-tile cp-b1" : "sl-tile cp-b2";
+                            var tileHref = !string.IsNullOrWhiteSpace(tile.Item.Url) ? tile.Item.Url : $"/states/{tile.Slug}";
+                            <a href="@tileHref"
+                               class="@tileClass"
+                               style="grid-column:@tile.Column;grid-row:@tile.Row"
+                               data-slug="@tile.Slug"
+                               data-state="@tile.Name"
+                               data-tag="@pv.Tag"
+                               data-desc="@pv.Desc"
+                               aria-label="@tile.Name">@tile.PostalCode</a>
+                        }
+                    </div>
+
+                    <p class="sl-preview cp-preview" data-sl-preview aria-live="polite">Hover or tap a highlighted state to preview its entry.</p>
+
+                    <ul class="sl-legend" aria-label="Map legend">
+                        @if (isRanked)
+                        {
+                            <li><i class="sl-sw sl-f0" aria-hidden="true"></i>Top 10 <b>@bandCounts[0]</b></li>
+                            <li><i class="sl-sw cp-b1" aria-hidden="true"></i>Middle <b>@bandCounts[1]</b></li>
+                            <li><i class="sl-sw cp-b2" aria-hidden="true"></i>Bottom 10 <b>@bandCounts[2]</b></li>
+                        }
+                        else
+                        {
+                            <li><i class="sl-sw sl-f0" aria-hidden="true"></i>In this collection <b>@dataHero.StatesRepresented</b></li>
+                        }
+                        @if (dataHero.StatesRepresented < dataHero.StateTiles.Count)
+                        {
+                            <li><i class="sl-sw is-off" aria-hidden="true"></i>Not listed <b>@(dataHero.StateTiles.Count - dataHero.StatesRepresented)</b></li>
+                        }
+                    </ul>
                 </div>
-            </aside>
+            }
+        </div>
 
-            <div class="min-w-0 article-content">
-                @if (Model.HasQuickAnswer)
+        @if (tabs.Count > 1)
+        {
+            <nav class="sl-tabs" aria-label="On this page">
+                <div class="sl-wrap">
+                    @foreach (var tab in tabs)
+                    {
+                        <a href="@tab.Href">@tab.Label</a>
+                    }
+                </div>
+            </nav>
+        }
+    </header>
+
+    @if (firstTable != null)
+    {
+        <section id="listing-table" class="sl-wrap sl-listing" aria-label="@tableHeading">
+            <div class="sl-listing-top cp-listing-top">
+                <h2>@tableHeading</h2>
+                <div class="cp-actions">
+                    @await Html.PartialAsync("_PrintableWidget", Model)
+                    <button type="button" class="sl-btn" data-sl-cite data-title="@h1" data-url="@canonicalUrl" data-modified="@(modified?.ToString("yyyy-MM-dd") ?? "")">
+                        <i class="fa-solid fa-quote-right" aria-hidden="true"></i> <span>Cite</span>
+                    </button>
+                </div>
+            </div>
+
+            @if (isInsignia)
+            {
+                @await Html.PartialAsync("Components/Widgets/_InsigniaGrid", content?.Table)
+            }
+            else
+            {
+                <div class="sl-toolbar" role="search">
+                    @if (totalRows >= 8 && (firstTable.Searchable))
+                    {
+                        <label class="sl-search" for="slSearch">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input id="slSearch" type="search" placeholder="Search this list" aria-label="Search this list" autocomplete="off" />
+                        </label>
+                    }
+                    <div class="sl-toolbar-end">
+                        <span id="slCount" class="sl-count" aria-live="polite">@totalRows.ToString("N0", us) entries</span>
+                        <button type="button" class="sl-btn" data-sl-csv="@(string.IsNullOrWhiteSpace(slugRaw) ? "collection" : slugRaw)">
+                            <i class="fa-solid fa-download" aria-hidden="true"></i> CSV
+                        </button>
+                    </div>
+                </div>
+
+                @foreach (var table in tableList)
                 {
-                    @await Html.PartialAsync("Pages/_QuickAnswerBigNumber", Model, ViewData)
+                    var shownCols = ShownCols(table);
+                    var rowsInTable = table.Rows;
+                    // One flag per row: the small flag beside the state name only when no flag image column exists.
+                    var hasFlagCol = shownCols.Any(c => c.Type == "image" && c.Key.Contains("flag", StringComparison.OrdinalIgnoreCase));
+
+                    if (table != firstTable && !string.IsNullOrWhiteSpace(table.Title))
+                    {
+                        <h3 class="cp-table-title">@table.Title</h3>
+                    }
+
+                    <div class="sl-scroll cp-table" tabindex="0" role="region" aria-label="@(table.Title ?? tableHeading) table, scrollable">
+                        <table class="sl-table">
+                            <caption class="sr-only">@(table.Caption ?? table.Title ?? tableHeading)</caption>
+                            <thead>
+                                <tr>
+                                    @foreach (var col in shownCols)
+                                    {
+                                        var sortable = table.Sortable && col.Sortable && col.Type != "image" && col.Type != "link";
+                                        <th scope="col" data-col="@col.Key" data-kind="@KindOf(col, detailType)" @(sortable ? "data-sortable" : "")>
+                                            @if (sortable)
+                                            {
+                                                <button type="button" class="sl-sort" aria-label="Sort by @col.Label">@col.Label <i class="fa-solid fa-sort" aria-hidden="true"></i></button>
+                                            }
+                                            else
+                                            {
+                                                @col.Label
+                                            }
+                                        </th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in rowsInTable)
+                                {
+                                    var stateName = row.GetString("state");
+                                    var stateSlug = row.GetString("state_slug");
+                                    if (string.IsNullOrWhiteSpace(stateSlug)) { stateSlug = Slugify(stateName); }
+                                    var symbolUrl = DetailUrl(row, detailType, stateSlug);
+                                    var rowUrl = !string.IsNullOrWhiteSpace(symbolUrl) ? symbolUrl
+                                        : !string.IsNullOrWhiteSpace(stateSlug) ? $"/states/{stateSlug}" : "";
+                                    var searchText = string.Join(" ", new[] { stateName }.Concat(shownCols
+                                        .Where(c => c.Type != "image" && c.Type != "link" && c.Key != "state")
+                                        .Select(c => row.GetString(c.Key)))
+                                        .Where(v => !string.IsNullOrWhiteSpace(v))).ToLowerInvariant();
+
+                                    <tr class="sl-row @(rowUrl.Length > 0 ? "is-link" : "")"
+                                        data-slug="@stateSlug"
+                                        data-url="@rowUrl"
+                                        data-search="@searchText">
+                                        @foreach (var col in shownCols)
+                                        {
+                                            var kind = KindOf(col, detailType);
+                                            var raw = row.GetString(col.Key).Trim();
+                                            var sortValue = kind == "number" || kind == "year"
+                                                ? (double.TryParse(raw.Replace(",", "").Replace("%", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var nv) ? nv.ToString("R", CultureInfo.InvariantCulture) : "")
+                                                : raw.ToLowerInvariant();
+                                            <td data-kind="@kind" data-sort="@sortValue">
+                                                @switch (kind)
+                                                {
+                                                    case "state":
+                                                        var shownState = string.IsNullOrWhiteSpace(raw) ? stateName : raw;
+                                                        <span class="cp-state">
+                                                            @if (col.Type == "state-link" && !hasFlagCol && !string.IsNullOrWhiteSpace(stateSlug))
+                                                            {
+                                                                <img class="cp-flag" src="@Images.Thumb($"/images/flags/{stateSlug}/flag.webp")" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" />
+                                                            }
+                                                            @if (string.IsNullOrWhiteSpace(shownState)) { <span class="sl-dash">&mdash;</span> }
+                                                            else if (rowUrl.Length > 0) { <a class="sl-link" href="@rowUrl">@shownState</a> }
+                                                            else { <span>@shownState</span> }
+                                                        </span>
+                                                        break;
+
+                                                    case "image":
+                                                        if (!string.IsNullOrWhiteSpace(raw))
+                                                        {
+                                                            <span class="sl-thumb"><img src="@Images.Thumb(raw)" alt="@(string.IsNullOrWhiteSpace(stateName) ? col.Label : stateName + " " + col.Label.ToLowerInvariant())" loading="lazy" decoding="async" onerror="this.parentNode.style.display='none'" /></span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="sl-dash">&mdash;</span>
+                                                        }
+                                                        break;
+
+                                                    case "detail":
+                                                        if (string.IsNullOrWhiteSpace(raw)) { <span class="sl-dash">&mdash;</span> }
+                                                        else if (symbolUrl.Length > 0) { <a class="sl-link sl-primary" href="@symbolUrl">@raw</a> }
+                                                        else { <span class="sl-primary">@raw</span> }
+                                                        break;
+
+                                                    case "number":
+                                                        <span class="sl-num">@FormatNumber(raw, col, us)</span>
+                                                        break;
+
+                                                    case "date":
+                                                        <span>@(DateTime.TryParse(raw, out var dt) ? dt.ToString(col.Format ?? "MMM d, yyyy", us) : (raw.Length > 0 ? raw : "—"))</span>
+                                                        break;
+
+                                                    case "link":
+                                                        if (!string.IsNullOrWhiteSpace(raw))
+                                                        {
+                                                            <a class="sl-link" href="@raw" target="_blank" rel="nofollow noopener noreferrer">Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                                                        }
+                                                        else { <span class="sl-dash">&mdash;</span> }
+                                                        break;
+
+                                                    case "swatches":
+                                                        var hexes = raw.Split(new[] { " / ", "/" }, StringSplitOptions.RemoveEmptyEntries)
+                                                            .Select(h => h.Trim()).Where(h => Regex.IsMatch(h, "^#[0-9a-fA-F]{3,8}$")).ToList();
+                                                        if (hexes.Any())
+                                                        {
+                                                            <span class="sl-swatches">
+                                                                @foreach (var hex in hexes) { <i style="background-color:@hex" title="@hex" aria-label="@hex"></i> }
+                                                            </span>
+                                                        }
+                                                        else { <span class="sl-dash">&mdash;</span> }
+                                                        break;
+
+                                                    case "scientific":
+                                                        <em class="sl-sci">@(raw.Length > 0 ? raw : "—")</em>
+                                                        break;
+
+                                                    case "note":
+                                                        <span class="sl-note">@(raw.Length > 0 ? raw : "—")</span>
+                                                        break;
+
+                                                    default:
+                                                        <span>@(raw.Length > 0 ? FormatText(raw, col) : "—")</span>
+                                                        break;
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(table.Note))
+                    {
+                        <p class="sl-tablenote">@table.Note</p>
+                    }
                 }
 
-                @if (content?.Map != null)
-                {
-                    <section class="page-map-stage @(Model.HasQuickAnswer ? "page-map-stage--after-qa" : "")">
-                        @await Html.RenderMapBlockAsync(content.Map, content?.Table, content?.Slug)
-                    </section>
-                }
+                <p id="slEmpty" class="sl-empty" hidden>No entries match this search.</p>
+            }
+        </section>
+    }
 
-                @if (content?.PointMap?.Markers?.Any(marker =>
-                    marker.Latitude is >= -90 and <= 90 && marker.Longitude is >= -180 and <= 180) == true)
-                {
-                    <section class="page-map-stage @(Model.HasQuickAnswer ? "page-map-stage--after-qa" : "")">
-                        @await Html.PartialAsync("_PointMap", content.PointMap)
-                    </section>
-                }
+    @if (hasMapBlock)
+    {
+        <section id="map" class="sl-wrap cp-map page-map-stage">
+            @await Html.RenderMapBlockAsync(content!.Map, content?.Table, content?.Slug)
+        </section>
+    }
 
-                @if (Model.HasRows && content?.Table?.DisplayMode == "insignia-grid")
-                {
-                    <section id="collection-table" class="ranking-primary-table scroll-mt-24">
-                        <div class="ranking-primary-table__heading">
-                            <h2>@tableHeading</h2>
-                            <div class="ranking-primary-table__meta"><span>@Model.TotalRowsCount entries</span></div>
-                        </div>
+    @if (hasPointMap)
+    {
+        <section id="@(hasMapBlock ? "point-map" : "map")" class="sl-wrap cp-map page-map-stage">
+            @await Html.PartialAsync("_PointMap", content!.PointMap)
+        </section>
+    }
 
-                        @await Html.PartialAsync("Components/Widgets/_InsigniaGrid", content?.Table)
-                    </section>
-                }
-                else if (Model.HasRows)
-                {
-                    <section id="collection-table" class="ranking-primary-table scroll-mt-24">
-                        @{ var tableVM = Model.ToTableSection(); }
-                        <div class="ranking-primary-table__heading">
-                            <h2>@tableHeading</h2>
-                            <div class="ranking-primary-table__meta">
-                                <span id="resultsCounter">@tableVM.TotalRowsCount entries</span>
-                                @await Html.PartialAsync("_PrintableWidget", Model)
-                            </div>
-                        </div>
-
-                        <div class="ranking-data-shell">
-                            @await Html.PartialAsync("Components/Tables/_Controls", tableVM, new ViewDataDictionary(ViewData) { ["HideViewToggle"] = true })
-                            @await Html.PartialAsync("Components/Tables/_Table", tableVM)
-                        </div>
-
-                    </section>
-                }
-
-                <div class="relative content-flow site-content page-flow-content">
+    <div class="sl-wrap">
+        <article class="sl-layout">
+            <div class="article-content">
                 @if (hasSections)
                 {
-                    <section id="sections" class="scroll-mt-24 content-divider">
+                    <div id="sections" class="sl-prose cp-sections">
                         @await Html.PartialAsync("Pages/_Sections", Model)
-                    </section>
+                    </div>
                 }
 
                 @if (hasFaq)
                 {
-                    <section id="faq" class="scroll-mt-24 content-divider">
+                    <div id="faq" class="sl-prose cp-faq scroll-mt-24">
                         @await Html.PartialAsync("_Faq", Model)
-                    </section>
+                    </div>
                 }
 
                 @if (hasMethodology)
                 {
-                    <section id="sources" class="scroll-mt-24 content-divider">
+                    <div id="sources" class="sl-prose cp-sources scroll-mt-24">
                         @await Html.PartialAsync("Pages/_MethodologySources", Model)
-                    </section>
-                }
-
-                @await Html.PartialAsync("_CollectionQuizCta", content?.Url ?? "")
-
-                <div class="content-divider">
-                    @await Html.PartialAsync("_AuthorBox", Model.AuthorBox)
-                </div>
-
-                @if (Model.HasRelated)
-                {
-                    <div class="lg:hidden mt-8 pt-6 border-t border-slate-200/80 content-divider" data-nosnippet>
-                        <h2 class="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400 mb-4">Related Guides</h2>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            @foreach (var item in Model.Content?.Related ?? new List<USASymbol.Models.Content.PageRelated>())
-                            {
-                                <a href="@item.Url"
-                                   target="@(item.Url.IsExternalUrl() ? "_blank" : null)"
-                                   rel="@(item.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)"
-                                   class="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/60 px-4 py-3 text-sm font-semibold text-slate-800 hover:border-slate-400 hover:bg-white transition-all">
-                                    <span class="line-clamp-2 leading-5">@item.Title</span>
-                                    <span class="shrink-0 text-slate-400 group-hover:text-slate-700 transition-colors">
-                                        <i class="fa-solid fa-arrow-right text-xs"></i>
-                                    </span>
-                                </a>
-                            }
-                        </div>
                     </div>
                 }
-                </div>
 
-                <div class="mt-12 lg:hidden">
-                    @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-                </div>
+                @if (quiz != null)
+                {
+                    <p class="cp-quiz">
+                        <a href="/quizzes/@quiz.Slug">Test yourself: @(quiz.Seo?.Title ?? quiz.Title) <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                    </p>
+                }
+
+                @if (railLinks.Any())
+                {
+                    <nav class="sl-more lg:hidden" aria-label="Related collections">
+                        <p class="sl-eyebrow">Related collections</p>
+                        <ul>
+                            @foreach (var link in railLinks)
+                            {
+                                <li><a href="@link.Url">@link.Title</a></li>
+                            }
+                        </ul>
+                    </nav>
+                }
             </div>
 
-            <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
-                <div class="sidebar-content space-y-6">
-                    @await Html.PartialAsync("_RelatedCollectionsSidebar", Model)
-                    @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+            <aside class="article-sidebar hidden lg:block" aria-label="Related collections">
+                <div class="sidebar-content">
+                    @if (railLinks.Any())
+                    {
+                        <nav class="sl-rail" aria-label="Related collections">
+                            <p class="sl-eyebrow">Related collections</p>
+                            <ul>
+                                @foreach (var link in railLinks)
+                                {
+                                    <li><a href="@link.Url"
+                                           target="@(link.Url.IsExternalUrl() ? "_blank" : null)"
+                                           rel="@(link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)">@link.Title</a></li>
+                                }
+                            </ul>
+                            <p class="sl-rail-all"><a href="/collections">All collections <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></p>
+                        </nav>
+                    }
+                    <div class="cp-explore">
+                        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+                    </div>
                 </div>
             </aside>
-        </div>
-
-        @if (ViewData["LatestContentRail"] is USASymbol.Models.ViewModels.LatestContentRailViewModel latestContentRail && latestContentRail.Items.Any())
-        {
-            <div class="mt-14">
-                @await Html.PartialAsync("_LatestContentRail", latestContentRail)
-            </div>
-        }
-    </article>
+        </article>
+    </div>
 </div>
 
 <script type="application/ld+json">@Html.Raw(articleJson)</script>
@@ -337,22 +723,212 @@
     <script type="application/ld+json">@Html.Raw(faqJson)</script>
 }
 
-@await Html.PartialAsync("_TocMobileFab", Model)
-
-<script src="~/js/rankings/rankingTable.js" asp-append-version="true"></script>
-
 <script>
-    window.addEventListener('scroll', () => {
-        const h = document.documentElement.scrollHeight - window.innerHeight;
-        const pct = h > 0 ? (window.scrollY / h) * 100 : 0;
-        const bar = document.getElementById('progressBar');
-        if (bar) bar.style.setProperty('--p', Math.min(pct, 100) / 100);
-    });
+    (function () {
+        var page = document.querySelector('.sl-page');
+        if (!page) return;
+        var rows = Array.prototype.slice.call(page.querySelectorAll('.sl-row'));
+        var search = document.getElementById('slSearch');
+        var counter = document.getElementById('slCount');
+        var empty = document.getElementById('slEmpty');
+        var total = rows.length;
 
-    document.getElementById('tocBackToTop')?.addEventListener('click', () => {
-        document.getElementById('top')?.scrollIntoView({
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        function apply() {
+            var q = search ? search.value.trim().toLowerCase() : '';
+            var shown = 0;
+            rows.forEach(function (row) {
+                var visible = !q || (row.dataset.search || '').indexOf(q) !== -1;
+                row.hidden = !visible;
+                if (visible) shown++;
+            });
+            if (counter) counter.textContent = (shown === total ? total.toLocaleString('en-US') : shown + ' of ' + total.toLocaleString('en-US')) + ' entries';
+            if (empty) empty.hidden = shown !== 0;
+        }
+        if (search) search.addEventListener('input', apply);
+
+        // Sorting
+        page.querySelectorAll('th[data-sortable] .sl-sort').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var th = btn.closest('th');
+                var table = th.closest('table');
+                var idx = Array.prototype.indexOf.call(th.parentNode.children, th);
+                var numeric = th.dataset.kind === 'number' || th.dataset.kind === 'year';
+                var dir = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+                table.querySelectorAll('th').forEach(function (h) { h.removeAttribute('aria-sort'); });
+                th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
+                var body = table.tBodies[0];
+                var list = Array.prototype.slice.call(body.rows);
+                list.sort(function (a, b) {
+                    var av = a.cells[idx].dataset.sort || '', bv = b.cells[idx].dataset.sort || '';
+                    if (numeric) {
+                        var an = av === '' ? Infinity : parseFloat(av), bn = bv === '' ? Infinity : parseFloat(bv);
+                        return (an - bn) * dir || 0;
+                    }
+                    return av.localeCompare(bv) * dir;
+                });
+                list.forEach(function (r) { body.appendChild(r); });
+            });
         });
-    });
 
+        // Whole row opens its detail page
+        rows.forEach(function (row) {
+            row.addEventListener('click', function (e) {
+                if (e.target.closest('a, button') || !row.dataset.url) return;
+                window.location.href = row.dataset.url;
+            });
+        });
+
+        // CSV of the visible rows
+        function csvCell(v) { return '"' + String(v).replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"'; }
+        page.querySelectorAll('[data-sl-csv]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var table = page.querySelector('.sl-table');
+                if (!table) return;
+                var lines = [];
+                lines.push(Array.prototype.map.call(table.tHead.rows[0].cells, function (c) { return csvCell(c.textContent); }).join(','));
+                rows.forEach(function (row) {
+                    if (row.hidden) return;
+                    lines.push(Array.prototype.map.call(row.cells, function (c) { return csvCell(c.textContent); }).join(','));
+                });
+                var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = (btn.dataset.slCsv || 'collection') + '.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+            });
+        });
+
+        // Cite (APA style, copied to clipboard)
+        page.querySelectorAll('[data-sl-cite]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+                var d = btn.dataset.modified ? new Date(btn.dataset.modified + 'T00:00:00') : new Date();
+                var text = 'USA Symbol. (' + d.getFullYear() + ', ' + months[d.getMonth()] + ' ' + d.getDate() + '). ' + btn.dataset.title + '. ' + btn.dataset.url;
+                var label = btn.querySelector('span');
+                var old = label.textContent;
+                function done() { label.textContent = 'Copied'; setTimeout(function () { label.textContent = old; }, 1800); }
+                if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); } else { window.prompt('Copy this citation', text); }
+            });
+        });
+
+        // Tile map: hover or focus previews the entry, click also highlights its row
+        var map = page.querySelector('[data-sl-map]');
+        if (map) {
+            var preview = map.querySelector('[data-sl-preview]');
+            function show(tile, withJump) {
+                if (!preview) return;
+                preview.textContent = '';
+                var strong = document.createElement('strong');
+                strong.textContent = tile.dataset.state;
+                preview.appendChild(strong);
+                if (tile.dataset.tag) {
+                    var tag = document.createElement('span');
+                    tag.className = 'cp-preview-tag';
+                    tag.textContent = tile.dataset.tag;
+                    preview.appendChild(tag);
+                }
+                if (tile.dataset.desc) {
+                    var desc = document.createElement('span');
+                    desc.className = 'cp-preview-desc';
+                    desc.textContent = tile.dataset.desc;
+                    preview.appendChild(desc);
+                }
+                if (withJump) {
+                    var a = document.createElement('a');
+                    a.href = tile.getAttribute('href');
+                    a.textContent = 'View state';
+                    preview.appendChild(a);
+                }
+            }
+            map.querySelectorAll('a.sl-tile').forEach(function (tile) {
+                tile.addEventListener('mouseenter', function () { show(tile, false); });
+                tile.addEventListener('focus', function () { show(tile, false); });
+                tile.addEventListener('click', function (e) {
+                    var slug = tile.dataset.slug;
+                    var row = rows.filter(function (r) { return r.dataset.slug === slug; })[0];
+                    if (!row) return;
+                    e.preventDefault();
+                    map.querySelectorAll('.sl-tile.is-selected').forEach(function (t) { t.classList.remove('is-selected'); });
+                    tile.classList.add('is-selected');
+                    rows.forEach(function (r) { r.classList.remove('is-highlight'); });
+                    row.classList.add('is-highlight');
+                    show(tile, true);
+                    if (preview) {
+                        var jump = document.createElement('a');
+                        jump.href = '#listing-table';
+                        jump.textContent = 'Show in table';
+                        jump.addEventListener('click', function (ev) { ev.preventDefault(); row.hidden = false; row.scrollIntoView({ block: 'center' }); });
+                        preview.appendChild(jump);
+                    }
+                });
+            });
+        }
+    })();
 </script>
+
+@functions {
+    static string Slugify(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) { return ""; }
+        return Regex.Replace(value.Trim().ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+    }
+
+    static string KindOf(TableColumn col, string detailType)
+    {
+        var key = (col.Key ?? "").ToLowerInvariant();
+        if (col.Type == "image") return "image";
+        if (col.Type == "state-link" || key == "state") return "state";
+        if (col.Type == "link") return "link";
+        if (col.Type == "color-swatches") return "swatches";
+        if (key.Contains("year")) return "year";
+        if (col.Type == "rank") return "number";
+        if (col.Type == "number") return "number";
+        if (col.Type == "date") return "date";
+        if (key.Contains("scientific")) return "scientific";
+        if (key == "notes" || key == "note") return "note";
+        if (detailType.Length > 0 && (key == detailType || key == detailType.Replace('-', '_'))) return "detail";
+        return "text";
+    }
+
+    static string FormatNumber(string raw, TableColumn col, CultureInfo culture)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) { return "—"; }
+        var clean = raw.Replace(",", "").Replace(" ", "");
+        if (long.TryParse(clean, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) { return n.ToString(col.Format ?? "N0", culture); }
+        if (double.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out var d)) { return d.ToString(col.Format ?? "N2", culture); }
+        return raw;
+    }
+
+    // Untyped columns that are clearly large counts (population, area...) get thousands separators.
+    static string FormatText(string raw, TableColumn col)
+    {
+        if (raw.Length >= 4 && raw.All(char.IsDigit) && raw[0] != '0'
+            && Regex.IsMatch(col.Label ?? col.Key ?? "", "population|residents|people|area|total|number|count|visitors|acres|miles", RegexOptions.IgnoreCase)
+            && long.TryParse(raw, out var big))
+        {
+            return big.ToString("N0", CultureInfo.GetCultureInfo("en-US"));
+        }
+        return raw;
+    }
+
+    // Same URL priority as Components/Tables/_Table.cshtml.
+    static string DetailUrl(TableRow row, string detailType, string stateSlug)
+    {
+        var symbolUrl = row.GetString("symbol_url");
+        if (!string.IsNullOrWhiteSpace(symbolUrl)) { return symbolUrl; }
+        var custom = row.GetString("custom_url");
+        if (!string.IsNullOrWhiteSpace(custom)) { return custom; }
+
+        var slug = row.GetString("symbol_slug");
+        if (string.IsNullOrWhiteSpace(slug) && detailType.Length > 0) { slug = row.GetString($"{detailType}_slug"); }
+        if (string.IsNullOrWhiteSpace(slug) && detailType.Length > 0) { slug = row.GetString($"{detailType.Replace('-', '_')}_slug"); }
+        if (string.IsNullOrWhiteSpace(slug) && detailType == "flag" && !string.IsNullOrWhiteSpace(stateSlug)) { slug = $"{stateSlug}-state-flag"; }
+
+        return !string.IsNullOrWhiteSpace(slug) && detailType.Length > 0 && !string.IsNullOrWhiteSpace(stateSlug)
+            ? $"/states/{stateSlug}/{detailType}/{slug}"
+            : "";
+    }
+}

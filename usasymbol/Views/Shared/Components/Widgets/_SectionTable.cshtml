@@ -26,6 +26,16 @@
 }
 
 @functions {
+    private static readonly System.Text.RegularExpressions.Regex NumericHeader =
+        new("population|residents|people|area|total|number|count|visitors|acres|miles|credits|views|households|income|cost|price|salary", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static string FormatCell(string cell, string header)
+    {
+        if (string.IsNullOrEmpty(cell) || cell.Length < 4 || !cell.All(char.IsDigit)) return cell;
+        if (header.Contains("year", StringComparison.OrdinalIgnoreCase) || !NumericHeader.IsMatch(header)) return cell;
+        return long.TryParse(cell, out var n) ? n.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US")) : cell;
+    }
+
     private static string GetCell(USASymbol.Models.Content.PageSectionTableRow row, int index)
     {
         if (row.Cells == null || index < 0 || index >= row.Cells.Count)
@@ -106,7 +116,7 @@
                         }
                         @for (var cellIndex = 0; cellIndex < headers.Count; cellIndex++)
                         {
-                            var cell = GetCell(row, cellIndex);
+                            var cell = FormatCell(GetCell(row, cellIndex), headers[cellIndex]);
                             var isFirst = cellIndex == 0;
 
                             if (isFirst && firstColumnIsState)

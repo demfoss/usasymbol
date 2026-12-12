@@ -67,9 +67,9 @@
                     @sect.Title
                 </h2>
 
-            @if (sectionAssets.Any() && style != "compare-cards")
+            @if (sectionAssets.Any() && style != "compare-cards" && sect.Table?.Rows?.Any() != true)
             {
-                var forceFullWidthAssets = sect.Table?.Rows?.Any() == true;
+                var forceFullWidthAssets = false;
                 foreach (var asset in sectionAssets)
                 {
                     var renderedAsset = forceFullWidthAssets
@@ -112,6 +112,16 @@
                 <div class="mt-6">
                     @await Html.PartialAsync("Components/Widgets/_SectionTable", sect.Table)
                 </div>
+            }
+
+            @if (sectionAssets.Any() && style != "compare-cards" && sect.Table?.Rows?.Any() == true)
+            {
+                foreach (var asset in sectionAssets)
+                {
+                    <div class="mt-6">
+                    @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", asset)
+                    </div>
+                }
             }
 
             @if (sect.Subsections?.Any() == true)
