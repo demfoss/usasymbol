@@ -64,22 +64,12 @@
                     </nav>
                 }
             </div>
-            <aside class="rd-hero-stat"><i class="@(Model.Category?.Icon ?? "fa-solid fa-chart-column")" aria-hidden="true"></i><strong>@Model.TotalCount</strong><span>@(Model.Category == null ? "rankings to explore" : Model.Category.Title.ToLowerInvariant() + " rankings")</span><p>Find a topic. Compare the states.<br />See the full story.</p></aside>
         </section>
 
         <article class="page-shell-2col">
         <div class="article-content min-w-0">
         @if (Model.ShowOverview)
         {
-            @if (Model.Category != null && Model.Topics.Count > 1)
-            {
-                <nav class="rd-metrics" aria-label="Explore ranking topics">
-                    @foreach (var topic in Model.Topics.OrderByDescending(topic => topic.Count).Take(4))
-                    {
-                        <a href="@(Model.Link(topic: topic.Value) + "#directory")"><strong>@topic.Count</strong><span>@topic.Label</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-                    }
-                </nav>
-            }
 
             @if (Model.Featured.Count > 0)
             {
@@ -88,8 +78,7 @@
                     <div class="rd-featured-grid">
                         @foreach (var item in Model.Featured)
                         {
-                            <a class="rd-featured rd-featured--photo" href="@item.Url">
-                                <img src="@Images.Card(string.IsNullOrWhiteSpace(item.HeroImage) ? "/images/og-default.webp" : item.HeroImage)" alt="@item.Title" loading="lazy" width="480" height="320" />
+                            <a class="rd-featured" href="@item.Url">
                                 <span class="rd-badge">@(Model.Category == null ? item.CategoryTitle : item.Topic)</span>
                                 <h3>@item.Title</h3>
                                 <p>@item.Description</p>

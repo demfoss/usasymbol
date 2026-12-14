@@ -1,256 +1,252 @@
-@model StateLivingHubViewModel
-@inject IImageUrlService Images
-@using System.Globalization
-@using System.Text.Json
-@{
-    var itemList = new Dictionary<string, object?>
-    {
-        ["@context"] = "https://schema.org",
-        ["@type"] = "ItemList",
-        ["name"] = "State living guides",
-        ["numberOfItems"] = Model.StateCount,
-        ["itemListElement"] = Model.States.Select((item, index) => new Dictionary<string, object?>
-        {
-            ["@type"] = "ListItem",
-            ["position"] = index + 1,
-            ["name"] = $"Living in {item.State.Name}",
-            ["url"] = $"https://usasymbol.com/states/{item.State.Slug}/living"
-        }).ToList()
-    };
-}
-
-@section Styles {
-    <link rel="stylesheet" href="~/css/state-living-hub.css" asp-append-version="true" />
-}
-
-<nav class="slh-breadcrumb" aria-label="Breadcrumb">
-    <div class="slh-container">
-        <a href="/">Home</a><span>/</span><a href="/states">States</a><span>/</span><strong>Living guides</strong>
-    </div>
-</nav>
-
-<div class="slh-page">
-    <section class="slh-hero">
-        <div class="slh-container slh-hero-grid">
-            <div>
-                <p class="slh-kicker">50 state moving guides</p>
-                <h1>Where should you live?</h1>
-                <p class="slh-deck">Search every state or narrow the list by statewide affordability, safety, climate, and quality of life. Open any card for costs, housing, income, schools, healthcare, pros and cons.</p>
-                <div class="slh-hero-actions">
-                    <a class="slh-button slh-button-gold" href="/state-match"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Match states to my priorities</a>
-                    <a class="slh-button slh-button-ghost" href="/compare-states"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Compare two states</a>
-                </div>
-            </div>
-            <aside class="slh-hero-facts" aria-label="Guide coverage">
-                <div><strong>@Model.StateCount</strong><span>state guides</span></div>
-                <div><strong>4</strong><span>quick filters</span></div>
-                <div><strong>@Model.DataReviewedOn</strong><span>data review</span></div>
-            </aside>
-        </div>
-    </section>
-
-    <article class="slh-container page-shell-2col">
-    <div class="article-content min-w-0">
-    <section class="slh-explorer" aria-labelledby="state-guide-heading">
-        <div class="slh-container">
-            <div class="slh-explorer-head">
-                <div>
-                    <p class="slh-eyebrow">Browse all states</p>
-                    <h2 id="state-guide-heading">Find a state living guide</h2>
-                </div>
-                <p>Filters are shortcuts, not final recommendations. A state can qualify for more than one.</p>
-            </div>
-
-            <div class="slh-controls">
-                <label class="slh-search">
-                    <span class="sr-only">Search states</span>
-                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <input id="living-state-search" type="search" placeholder="Search by state or region…" autocomplete="off" />
-                </label>
-                <label class="slh-sort">
-                    <span>Sort</span>
-                    <select id="living-state-sort">
-                        <option value="name">State name</option>
-                        <option value="cost">Lowest cost of living</option>
-                        <option value="safety">Lowest violent crime</option>
-                        <option value="climate">Warmest climate</option>
-                        <option value="quality">Highest quality of life</option>
-                    </select>
-                </label>
-            </div>
-
-            <div class="slh-filters" role="group" aria-label="Quick state filters">
-                <button type="button" class="is-active" data-filter="all" aria-pressed="true">All states</button>
-                <button type="button" data-filter="affordable" aria-pressed="false"><i class="fa-solid fa-wallet" aria-hidden="true"></i> Affordable <small>index ≤ 100</small></button>
-                <button type="button" data-filter="safer" aria-pressed="false"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Safer <small>top third</small></button>
-                <button type="button" data-filter="warm" aria-pressed="false"><i class="fa-solid fa-sun" aria-hidden="true"></i> Warm climate <small>60°F+</small></button>
-                <button type="button" data-filter="quality" aria-pressed="false"><i class="fa-solid fa-star" aria-hidden="true"></i> Quality of life <small>top third</small></button>
-            </div>
-
-            <div class="slh-results-bar">
-                <strong id="living-state-count">@Model.StateCount states</strong>
-                <span>Statewide measures · local conditions vary</span>
-            </div>
-
-            <div class="slh-grid" id="living-state-grid">
-                @foreach (var item in Model.States)
-                {
-                    var state = item.State;
-                    <article class="slh-card"
-                             data-name="@state.Name.ToLowerInvariant()"
-                             data-region="@(state.Region?.ToLowerInvariant() ?? string.Empty)"
-                             data-affordable="@item.IsAffordable.ToString().ToLowerInvariant()"
-                             data-safer="@item.IsSafer.ToString().ToLowerInvariant()"
-                             data-warm="@item.IsWarm.ToString().ToLowerInvariant()"
-                             data-quality-filter="@item.IsHighQualityOfLife.ToString().ToLowerInvariant()"
-                             data-cost="@(item.CostOfLiving?.RawValue.ToString(CultureInfo.InvariantCulture) ?? string.Empty)"
-                             data-safety="@(item.Safety?.RawValue.ToString(CultureInfo.InvariantCulture) ?? string.Empty)"
-                             data-climate="@(item.Climate?.RawValue.ToString(CultureInfo.InvariantCulture) ?? string.Empty)"
-                             data-quality="@(item.QualityOfLife?.RawValue.ToString(CultureInfo.InvariantCulture) ?? string.Empty)">
-                        <div class="slh-card-head">
-                            <img src="@Images.Thumb(item.FlagImageUrl)" alt="@state.Name flag" width="64" height="42" loading="lazy" />
-                            <div>
-                                <p>@state.Abbreviation · @(state.Region ?? "United States")</p>
-                                <h3><a href="/states/@state.Slug/living">Living in @state.Name</a></h3>
-                            </div>
-                        </div>
-                        <p class="slh-card-summary">@item.Summary</p>
-                        <dl class="slh-card-metrics">
-                            <div>
-                                <dt>Cost of living</dt>
-                                <dd>@(item.CostOfLiving?.DisplayValue ?? "—")</dd>
-                                <small>@(item.CostOfLiving is null ? "No data" : $"#{item.CostOfLiving.Rank} lowest")</small>
-                            </div>
-                            <div>
-                                <dt>Violent crime</dt>
-                                <dd>@(item.Safety?.DisplayValue ?? "—")</dd>
-                                <small>@(item.Safety is null ? "No data" : $"#{item.Safety.Rank} lowest")</small>
-                            </div>
-                            <div>
-                                <dt>Annual climate</dt>
-                                <dd>@(item.Climate?.DisplayValue ?? "—")</dd>
-                                <small>@item.ClimateLabel</small>
-                            </div>
-                            <div>
-                                <dt>Livability</dt>
-                                <dd>@(item.QualityOfLife?.DisplayValue ?? "—")</dd>
-                                <small>@(item.QualityOfLife is null ? "No data" : $"#{item.QualityOfLife.Rank} of {item.QualityOfLife.AvailableStateCount}")</small>
-                            </div>
-                        </dl>
-                        <div class="slh-card-links">
-                            <a href="/states/@state.Slug/living">Open living guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-                            <a href="/states/@state.Slug">Symbols &amp; facts</a>
-                        </div>
-                    </article>
-                }
-            </div>
-
-            <div class="slh-empty" id="living-state-empty" hidden>
-                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <h2>No states match</h2>
-                <p>Clear the search or choose another quick filter.</p>
-            </div>
-        </div>
-    </section>
-
-    <section class="slh-methodology" id="methodology">
-        <div class="slh-container">
-            <div class="slh-method-grid">
-                <div>
-                    <p class="slh-eyebrow">How the filters work</p>
-                    <h2>Simple thresholds, transparent data</h2>
-                    <p>“Affordable” means a cost-of-living index at or below the national benchmark of 100. “Safer” and “Quality of life” show the best-scoring third of states with available data. “Warm climate” means an annual statewide average of at least 60°F.</p>
-                    <p>Ranks are calculated only among states with a value for that metric. The cards are screening tools; cities, counties, and neighborhoods can differ sharply from statewide averages.</p>
-                </div>
-                <div class="slh-source-list">
-                    <h3>Primary sources</h3>
-                    <a href="https://meric.mo.gov/data/cost-living-data-series" rel="noopener noreferrer"><strong>MERIC</strong><span>Cost of Living Index · 2026 incorporated release</span></a>
-                    <a href="https://cde.ucr.cjis.gov/" rel="noopener noreferrer"><strong>FBI Crime Data Explorer</strong><span>Violent crime · 2022 UCR data</span></a>
-                    <a href="https://www.ncei.noaa.gov/products/land-based-station/us-climate-normals" rel="noopener noreferrer"><strong>NOAA</strong><span>Climate · 1991–2020 normals</span></a>
-                    <a href="https://wallethub.com/edu/best-states-to-live-in/62617" rel="noopener noreferrer"><strong>WalletHub</strong><span>Best States to Live In · 2025 comparison</span></a>
-                    <p>Source inventory reviewed @Model.DataReviewedOn. Each state guide shows metric-level periods and source links.</p>
-                </div>
-            </div>
-            <div class="slh-method-links">
-                <a href="/state-match">Weight the metrics in State Match</a>
-                <a href="/compare-states">Compare two states side by side</a>
-                <a href="/rankings">Explore all state rankings</a>
-            </div>
-        </div>
-    </section>
-    </div>
-
-    <aside class="article-sidebar hidden lg:block slh-explorer" aria-label="Explore more">
-        <div class="sidebar-content">
-            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-        </div>
-    </aside>
-    </article>
-</div>
-
-<script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(itemList))</script>
-<script>
-(() => {
-    const grid = document.getElementById('living-state-grid');
-    const cards = Array.from(grid?.querySelectorAll('.slh-card') || []);
-    const search = document.getElementById('living-state-search');
-    const sort = document.getElementById('living-state-sort');
-    const buttons = Array.from(document.querySelectorAll('.slh-filters [data-filter]'));
-    const count = document.getElementById('living-state-count');
-    const empty = document.getElementById('living-state-empty');
-    let activeFilter = 'all';
-
-    if (!grid || !search || !sort) return;
-
-    function numeric(card, key, missing) {
-        const value = Number.parseFloat(card.dataset[key] || '');
-        return Number.isFinite(value) ? value : missing;
-    }
-
-    function refresh() {
-        const query = search.value.trim().toLowerCase();
-        let visible = 0;
-
-        cards.forEach(card => {
-            const searchMatch = !query ||
-                (card.dataset.name || '').includes(query) ||
-                (card.dataset.region || '').includes(query);
-            const filterMatch = activeFilter === 'all' ||
-                (activeFilter === 'quality'
-                    ? card.dataset.qualityFilter === 'true'
-                    : card.dataset[activeFilter] === 'true');
-            const show = searchMatch && filterMatch;
-            card.hidden = !show;
-            if (show) visible++;
-        });
-
-        const direction = sort.value === 'cost' || sort.value === 'safety' ? 1 : -1;
-        cards.sort((a, b) => {
-            if (sort.value === 'name') {
-                return (a.dataset.name || '').localeCompare(b.dataset.name || '');
-            }
-            const aValue = numeric(a, sort.value, direction > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
-            const bValue = numeric(b, sort.value, direction > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
-            return ((aValue - bValue) * direction) ||
-                (a.dataset.name || '').localeCompare(b.dataset.name || '');
-        }).forEach(card => grid.appendChild(card));
-
-        count.textContent = `${visible} state${visible === 1 ? '' : 's'}`;
-        empty.hidden = visible !== 0;
-    }
-
-    buttons.forEach(button => {
-        button.addEventListener('click', () => {
-            activeFilter = button.dataset.filter || 'all';
-            buttons.forEach(item => {
-                const active = item === button;
-                item.classList.toggle('is-active', active);
-                item.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-            refresh();
-        });
-    });
-    search.addEventListener('input', refresh);
-    sort.addEventListener('change', refresh);
-})();
-</script>
+@model StateLivingHubViewModel
+@inject IImageUrlService Images
+@using System.Globalization
+@using System.Text.Json
+@{
+    var itemList = new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "ItemList",
+        ["name"] = "State living guides",
+        ["numberOfItems"] = Model.StateCount,
+        ["itemListElement"] = Model.States.Select((item, index) => new Dictionary<string, object?>
+        {
+            ["@type"] = "ListItem",
+            ["position"] = index + 1,
+            ["name"] = $"Living in {item.State.Name}",
+            ["url"] = $"https://usasymbol.com/states/{item.State.Slug}/living"
+        }).ToList()
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/state-living-hub.css" asp-append-version="true" />
+}
+@{
+    string Inv(StateLivingMetricViewModel? m) => m?.RawValue.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+    var withCost = Model.States.Where(s => s.CostOfLiving != null).ToList();
+    var withSafety = Model.States.Where(s => s.Safety != null).ToList();
+    var withClimate = Model.States.Where(s => s.Climate != null).ToList();
+    var withQuality = Model.States.Where(s => s.QualityOfLife != null).ToList();
+    var cheapest = withCost.OrderBy(s => s.CostOfLiving!.RawValue).FirstOrDefault();
+    var safest = withSafety.OrderBy(s => s.Safety!.RawValue).FirstOrDefault();
+    var warmest = withClimate.OrderByDescending(s => s.Climate!.RawValue).FirstOrDefault();
+    var bestQuality = withQuality.OrderByDescending(s => s.QualityOfLife!.RawValue).FirstOrDefault();
+    var affordableCount = Model.States.Count(s => s.IsAffordable);
+}
+
+<div class="sl-page slh2">
+    <header class="sl-hero">
+        <div class="sl-wrap sl-hero-grid">
+            <div class="sl-hero-copy">
+                <nav class="sl-crumbs" aria-label="Breadcrumb">
+                    <a href="/">Home</a><span aria-hidden="true"> / </span><a href="/states">States</a><span aria-hidden="true"> / </span><span aria-current="page">Living guides</span>
+                </nav>
+                <p class="sl-eyebrow">States · Living guides</p>
+                <h1>Where should you live?</h1>
+                <p class="sl-lead">Cost of living, violent crime, climate and livability for every state in one table. @affordableCount states cost less to live in than the U.S. average. Open a state for housing, income, schools, pros and cons.</p>
+
+                <dl class="sl-stats" aria-label="Key numbers">
+                    @if (cheapest != null)
+                    {
+                        <div><dt>Lowest cost of living</dt><dd class="sl-stat-val">@cheapest.State.Name</dd><dd class="sl-stat-cap">Index @cheapest.CostOfLiving!.DisplayValue (U.S. = 100)</dd></div>
+                    }
+                    @if (safest != null)
+                    {
+                        <div><dt>Lowest violent crime</dt><dd class="sl-stat-val">@safest.State.Name</dd><dd class="sl-stat-cap">@safest.Safety!.DisplayValue</dd></div>
+                    }
+                    @if (warmest != null)
+                    {
+                        <div><dt>Warmest climate</dt><dd class="sl-stat-val">@warmest.State.Name</dd><dd class="sl-stat-cap">@warmest.Climate!.DisplayValue a year on average</dd></div>
+                    }
+                    @if (bestQuality != null)
+                    {
+                        <div><dt>Top livability score</dt><dd class="sl-stat-val">@bestQuality.State.Name</dd><dd class="sl-stat-cap">Score @bestQuality.QualityOfLife!.DisplayValue</dd></div>
+                    }
+                </dl>
+
+                <p class="sl-meta" data-nosnippet>
+                    <a href="/about/artsiom-dusau">Reviewed by Artsiom Dusau</a>
+                    <span aria-hidden="true">·</span>
+                    <span>Sources: MERIC, FBI, NOAA, WalletHub</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Data reviewed @Model.DataReviewedOn</span>
+                </p>
+                <p class="slh2-actions">
+                    <a class="slh2-btn slh2-btn--primary" href="/state-match">Match states to my priorities</a>
+                    <a class="slh2-btn" href="/compare-states">Compare two states</a>
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <section id="living-table" class="sl-wrap sl-listing" aria-labelledby="state-guide-heading">
+        <div class="sl-listing-top">
+            <h2 id="state-guide-heading">Living guides for all @Model.StateCount states</h2>
+        </div>
+        <div class="sl-toolbar" role="search">
+            <label class="sl-search">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <span class="sr-only">Search states</span>
+                <input id="living-state-search" type="search" placeholder="Search by state or region" autocomplete="off" />
+            </label>
+            <div class="sl-chips" role="group" aria-label="Quick state filters">
+                <button type="button" class="sl-chip is-active" data-filter="all" aria-pressed="true">All states</button>
+                <button type="button" class="sl-chip" data-filter="affordable" aria-pressed="false">Affordable</button>
+                <button type="button" class="sl-chip" data-filter="safer" aria-pressed="false">Safer</button>
+                <button type="button" class="sl-chip" data-filter="warm" aria-pressed="false">Warm climate</button>
+                <button type="button" class="sl-chip" data-filter="quality" aria-pressed="false">Top livability</button>
+            </div>
+            <div class="sl-toolbar-end">
+                <span class="sl-count" id="living-state-count" aria-live="polite">@Model.StateCount states</span>
+            </div>
+        </div>
+
+        <div class="sl-scroll" tabindex="0" aria-label="Living guides table">
+            <table class="sl-table slh2-table">
+                <thead>
+                    <tr>
+                        <th scope="col" aria-sort="ascending"><button type="button" class="sl-sort" data-sort="name">State <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
+                        <th scope="col" data-kind="number"><button type="button" class="sl-sort" data-sort="cost" data-dir="1">Cost of living <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
+                        <th scope="col" data-kind="number"><button type="button" class="sl-sort" data-sort="safety" data-dir="1">Violent crime <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
+                        <th scope="col" data-kind="number"><button type="button" class="sl-sort" data-sort="climate" data-dir="-1">Avg temp <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
+                        <th scope="col" data-kind="number"><button type="button" class="sl-sort" data-sort="quality" data-dir="-1">Livability <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
+                        <th scope="col"><span class="sr-only">Guide</span></th>
+                    </tr>
+                </thead>
+                <tbody id="living-state-rows">
+                    @foreach (var item in Model.States)
+                    {
+                        var state = item.State;
+                        <tr class="sl-row"
+                            data-name="@state.Name.ToLowerInvariant()"
+                            data-region="@(state.Region?.ToLowerInvariant() ?? string.Empty)"
+                            data-affordable="@item.IsAffordable.ToString().ToLowerInvariant()"
+                            data-safer="@item.IsSafer.ToString().ToLowerInvariant()"
+                            data-warm="@item.IsWarm.ToString().ToLowerInvariant()"
+                            data-quality-filter="@item.IsHighQualityOfLife.ToString().ToLowerInvariant()"
+                            data-cost="@Inv(item.CostOfLiving)"
+                            data-safety="@Inv(item.Safety)"
+                            data-climate="@Inv(item.Climate)"
+                            data-quality="@Inv(item.QualityOfLife)">
+                            <td data-kind="state">
+                                <span class="slh2-state">
+                                    <img class="slh2-flag" src="@Images.Thumb(item.FlagImageUrl)" alt="" width="30" height="20" loading="lazy" />
+                                    <a class="sl-link" href="/states/@state.Slug/living">@state.Name</a>
+                                    <span class="slh2-region">@state.Region</span>
+                                </span>
+                            </td>
+                            <td data-kind="number">
+                                @if (item.CostOfLiving is null) { <span class="sl-dash">—</span> }
+                                else { <span class="slh2-val">@item.CostOfLiving.DisplayValue</span><span class="slh2-rank">#@item.CostOfLiving.Rank lowest</span> }
+                            </td>
+                            <td data-kind="number">
+                                @if (item.Safety is null) { <span class="sl-dash">—</span> }
+                                else { <span class="slh2-val">@item.Safety.DisplayValue</span><span class="slh2-rank">#@item.Safety.Rank lowest</span> }
+                            </td>
+                            <td data-kind="number">
+                                @if (item.Climate is null) { <span class="sl-dash">—</span> }
+                                else { <span class="slh2-val">@item.Climate.DisplayValue</span><span class="slh2-rank">@item.ClimateLabel</span> }
+                            </td>
+                            <td data-kind="number">
+                                @if (item.QualityOfLife is null) { <span class="sl-dash">—</span> }
+                                else { <span class="slh2-val">@item.QualityOfLife.DisplayValue</span><span class="slh2-rank">#@item.QualityOfLife.Rank of @item.QualityOfLife.AvailableStateCount</span> }
+                            </td>
+                            <td class="slh2-go"><a href="/states/@state.Slug/living" aria-label="Living in @state.Name guide">Guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="sl-empty" id="living-state-empty" hidden>No states match. Clear the search or choose another filter.</p>
+        <p class="sl-tablenote">Cost of living: U.S. = 100, lower is cheaper. Violent crime: offenses per 100,000 residents. Livability: WalletHub total score. Statewide averages; cities and counties can differ a lot.</p>
+    </section>
+
+    <div class="sl-wrap">
+    <article class="sl-layout">
+    <div class="article-content">
+    <section class="sl-prose" id="methodology">
+        <h2>How the filters work</h2>
+        <p>“Affordable” means a cost-of-living index at or below the national benchmark of 100. “Safer” and “Top livability” show the best-scoring third of states with data. “Warm climate” means a statewide annual average of at least 60°F.</p>
+        <p>Ranks are counted only among states that have a value for that metric. Use the table to build a shortlist, then check the city or county you have in mind: neighborhoods can differ sharply from statewide averages.</p>
+        <h3>Sources</h3>
+        <ul class="slh2-sources">
+            <li><a href="https://meric.mo.gov/data/cost-living-data-series" rel="noopener noreferrer">MERIC</a> — Cost of Living Index, 2026 incorporated release</li>
+            <li><a href="https://cde.ucr.cjis.gov/" rel="noopener noreferrer">FBI Crime Data Explorer</a> — violent crime, 2022 UCR data</li>
+            <li><a href="https://www.ncei.noaa.gov/products/land-based-station/us-climate-normals" rel="noopener noreferrer">NOAA</a> — climate, 1991–2020 normals</li>
+            <li><a href="https://wallethub.com/edu/best-states-to-live-in/62617" rel="noopener noreferrer">WalletHub</a> — Best States to Live In, 2025</li>
+        </ul>
+        <p class="slh2-note">Source inventory reviewed @Model.DataReviewedOn. Each state guide lists metric-level periods and source links.</p>
+    </section>
+    </div>
+
+    <aside class="article-sidebar hidden lg:block" aria-label="Related">
+        <div class="sidebar-content">
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
+    </aside>
+    </article>
+    </div>
+</div>
+
+<script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(itemList))</script>
+<script>
+(() => {
+    const body = document.getElementById('living-state-rows');
+    const rows = Array.from(body?.querySelectorAll('tr') || []);
+    const search = document.getElementById('living-state-search');
+    const buttons = Array.from(document.querySelectorAll('.sl-chips [data-filter]'));
+    const sorts = Array.from(document.querySelectorAll('.slh2-table .sl-sort'));
+    const count = document.getElementById('living-state-count');
+    const empty = document.getElementById('living-state-empty');
+    let activeFilter = 'all';
+    let sortKey = 'name';
+    let sortDir = 1;
+    if (!body || !search) return;
+
+    const num = (row, key) => { const v = Number.parseFloat(row.dataset[key] || ''); return Number.isFinite(v) ? v : null; };
+
+    function refresh() {
+        const q = search.value.trim().toLowerCase();
+        let visible = 0;
+        rows.forEach(row => {
+            const okSearch = !q || (row.dataset.name || '').includes(q) || (row.dataset.region || '').includes(q);
+            const okFilter = activeFilter === 'all' ||
+                (activeFilter === 'quality' ? row.dataset.qualityFilter === 'true' : row.dataset[activeFilter] === 'true');
+            row.hidden = !(okSearch && okFilter);
+            if (!row.hidden) visible++;
+        });
+        rows.slice().sort((a, b) => {
+            if (sortKey === 'name') return (a.dataset.name || '').localeCompare(b.dataset.name || '') * sortDir;
+            const av = num(a, sortKey), bv = num(b, sortKey);
+            if (av === null && bv === null) return (a.dataset.name || '').localeCompare(b.dataset.name || '');
+            if (av === null) return 1;
+            if (bv === null) return -1;
+            return ((av - bv) * sortDir) || (a.dataset.name || '').localeCompare(b.dataset.name || '');
+        }).forEach(row => body.appendChild(row));
+        count.textContent = `${visible} state${visible === 1 ? '' : 's'}`;
+        empty.hidden = visible !== 0;
+    }
+
+    sorts.forEach(btn => btn.addEventListener('click', () => {
+        const key = btn.dataset.sort;
+        const preferred = Number(btn.dataset.dir || 1);
+        sortDir = key === sortKey ? -sortDir : preferred;
+        sortKey = key;
+        sorts.forEach(b => b.closest('th').removeAttribute('aria-sort'));
+        btn.closest('th').setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
+        refresh();
+    }));
+    buttons.forEach(button => button.addEventListener('click', () => {
+        activeFilter = button.dataset.filter || 'all';
+        buttons.forEach(item => {
+            const on = item === button;
+            item.classList.toggle('is-active', on);
+            item.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        refresh();
+    }));
+    search.addEventListener('input', refresh);
+})();
+</script>

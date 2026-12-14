@@ -1,28 +1,120 @@
+@using System.Text.RegularExpressions
 @{
-    var cards = new[]
-    {
-        new { Eyebrow = "Data", Title = "State Rankings", Description = "Compare all 50 states by population, land area, statehood date, and more.", Cta = "View Rankings", Href = "/rankings", Match = new[] { "/rankings" }, Icon = "fa-ranking-star", Tint = "bg-[#F5F7FD] text-[#4F67B8]", Line = "bg-[#9DB0E8]" },
-        new { Eyebrow = "Curated", Title = "Collections", Description = "Themed lists - states sharing the same bird, oldest symbols, flags with bears, and more.", Cta = "Browse Collections", Href = "/collections", Match = new[] { "/collections" }, Icon = "fa-list", Tint = "bg-[#F2FAF5] text-[#1E8A5E]", Line = "bg-[#8FD0B2]" },
-        new { Eyebrow = "Compare", Title = "Compare States", Description = "Side-by-side comparison of population, area, income, taxes, climate, and more.", Cta = "Compare Now", Href = "/compare-states", Match = new[] { "/compare-states", "/compare/" }, Icon = "fa-scale-balanced", Tint = "bg-[#F2F9FC] text-[#1E7EA8]", Line = "bg-[#8AC7DB]" },
-        new { Eyebrow = "Genealogy", Title = "Last Names by State", Description = "Top 20 most common surnames per state - with origins, meanings, and heritage context. Is yours on the list?", Cta = "Explore Last Names", Href = "/guides/surnames", Match = new[] { "/guides/surnames" }, Icon = "fa-users", Tint = "bg-[#F7F5FB] text-[#5D5A86]", Line = "bg-[#C6BDD9]" }
-    };
+    // Right-rail "Related" links. Picks links that belong to the section the reader is in
+    // (state guide pages, rankings, compare, parks, counties...) instead of one generic list.
+    var path = (Context.Request.Path.Value ?? "/").ToLowerInvariant().TrimEnd('/');
+    if (path.Length == 0) path = "/";
 
-    // The sidebar never links to the section the reader is already in.
-    var currentPath = (Context.Request.Path.Value ?? "/").ToLowerInvariant();
-    cards = cards.Where(c => !c.Match.Any(m => currentPath == m.TrimEnd('/') || currentPath.StartsWith(m.EndsWith("/") ? m : m + "/"))).ToArray();
+    string? stateSlug = null;
+    var m = Regex.Match(path, @"^/(?:states|borders|national-parks/in)/([a-z-]+)(?:/|$)");
+    if (m.Success && m.Groups[1].Value != "living") stateSlug = m.Groups[1].Value;
+    string StateName(string slug) =>
+        System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(slug.Replace('-', ' ')).Replace(" Of ", " of ");
+
+    var links = new List<(string Title, string Href)>();
+    var heading = "Related";
+
+    if (stateSlug != null && !path.StartsWith("/national-parks"))
+    {
+        var s = StateName(stateSlug);
+        heading = $"More about {s}";
+        links.Add(($"{s} state symbols", $"/states/{stateSlug}"));
+        links.Add(($"Living in {s}", $"/states/{stateSlug}/living"));
+        links.Add(($"What states border {s}", $"/states/{stateSlug}/borders"));
+        links.Add(($"{s} abbreviation", $"/states/{stateSlug}/abbreviation"));
+        links.Add(($"Common last names in {s}", $"/states/{stateSlug}/surnames"));
+        links.Add(($"{s} counties", $"/states/{stateSlug}/counties"));
+        links.Add(($"National parks in {s}", $"/national-parks/in/{stateSlug}"));
+    }
+    else if (path.StartsWith("/guides") || path.StartsWith("/borders"))
+    {
+        links.Add(("State abbreviations", "/guides/state-abbreviations"));
+        links.Add(("What states border each state", "/guides/state-borders"));
+        links.Add(("Most common last names by state", "/guides/surnames"));
+        links.Add(("State capital flashcards", "/tools/state-capital-flashcards"));
+        links.Add(("All 50 states", "/states"));
+    }
+    else if (path.StartsWith("/rankings"))
+    {
+        links.Add(("Cost of living by state", "/rankings/economy/states-by-cost-of-living"));
+        links.Add(("Compare two states", "/compare-states"));
+        links.Add(("Find your best state", "/state-match"));
+        links.Add(("State collections", "/collections"));
+    }
+    else if (path.StartsWith("/collections") || path.StartsWith("/most-dangerous-cities"))
+    {
+        links.Add(("State rankings", "/rankings"));
+        links.Add(("National symbols", "/national-symbols"));
+        links.Add(("State symbols", "/symbols"));
+        links.Add(("State quizzes", "/quizzes"));
+    }
+    else if (path.StartsWith("/compare"))
+    {
+        links.Add(("Find your best state", "/state-match"));
+        links.Add(("Take-home pay by state", "/tools/take-home-pay-by-state"));
+        links.Add(("State living guides", "/states/living"));
+        links.Add(("Cost of living by state", "/rankings/economy/states-by-cost-of-living"));
+    }
+    else if (path.StartsWith("/state-match") || path.StartsWith("/tools/take-home-pay") || path.StartsWith("/tools/where-should-we-move") || path.StartsWith("/states/living"))
+    {
+        links.Add(("Find your best state", "/state-match"));
+        links.Add(("State living guides", "/states/living"));
+        links.Add(("Compare two states", "/compare-states"));
+        links.Add(("Take-home pay by state", "/tools/take-home-pay-by-state"));
+        links.Add(("Find your best county", "/county-match"));
+        links.Add(("Cost of living by state", "/rankings/economy/states-by-cost-of-living"));
+    }
+    else if (path.StartsWith("/county"))
+    {
+        links.Add(("County rankings", "/county-rankings"));
+        links.Add(("Find your best county", "/county-match"));
+        links.Add(("Which county am I in?", "/tools/county-finder"));
+        links.Add(("State living guides", "/states/living"));
+    }
+    else if (path.StartsWith("/national-parks") || path.StartsWith("/parks"))
+    {
+        links.Add(("All national parks", "/national-parks"));
+        links.Add(("Nearest national parks", "/tools/nearest-national-parks"));
+        links.Add(("Distance between cities", "/tools/distance-calculator"));
+        links.Add(("National symbols", "/national-symbols"));
+    }
+    else if (path.StartsWith("/national-symbols") || path.StartsWith("/symbol") || path.StartsWith("/quizzes"))
+    {
+        links.Add(("National symbols", "/national-symbols"));
+        links.Add(("State symbols", "/symbols"));
+        links.Add(("State quizzes", "/quizzes"));
+        links.Add(("State collections", "/collections"));
+    }
+    else if (path.StartsWith("/tools"))
+    {
+        links.Add(("All tools", "/tools"));
+        links.Add(("ZIP code lookup", "/tools/zip-code-lookup"));
+        links.Add(("Which county am I in?", "/tools/county-finder"));
+        links.Add(("Distance between cities", "/tools/distance-calculator"));
+        links.Add(("State abbreviations", "/guides/state-abbreviations"));
+        links.Add(("Take-home pay by state", "/tools/take-home-pay-by-state"));
+    }
+    else
+    {
+        links.Add(("State rankings", "/rankings"));
+        links.Add(("State collections", "/collections"));
+        links.Add(("Compare two states", "/compare-states"));
+        links.Add(("Last names by state", "/guides/surnames"));
+    }
+
+    // Never link to the page the reader is on.
+    links = links.Where(l => !string.Equals(l.Href.TrimEnd('/'), path, StringComparison.OrdinalIgnoreCase)).Take(6).ToList();
 }
 
-<section class="pt-1" aria-label="Explore more">
-    <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8A5A0F]">Explore</div>
-    <ul class="mt-2 divide-y divide-slate-200/70 border-y border-slate-200/70">
-        @foreach (var card in cards)
-        {
-            <li>
-                <a href="@card.Href" class="flex items-center justify-between gap-3 py-2.5 text-[14px] font-semibold text-slate-900 hover:text-[#8A5A0F]">
-                    <span>@card.Title</span>
-                    <i class="fa-solid fa-arrow-right text-[10px] text-slate-400" aria-hidden="true"></i>
-                </a>
-            </li>
-        }
-    </ul>
-</section>
+@if (links.Any())
+{
+    <nav class="rail-related" aria-label="@heading">
+        <p class="rail-related__title">@heading</p>
+        <ul>
+            @foreach (var link in links)
+            {
+                <li><a href="@link.Href">@link.Title</a></li>
+            }
+        </ul>
+    </nav>
+}

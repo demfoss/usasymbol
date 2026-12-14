@@ -1,196 +1,81 @@
 @{
     ViewData["Title"] = "State Guides — Geography, Demographics & More";
     ViewData["Description"] = "Comprehensive guides about U.S. states — state borders, abbreviations, most common last names, and more. All 50 states.";
+
+    var guides = new[]
+    {
+        (Href: "/guides/state-abbreviations", Title: "State abbreviations", Tag: "All 50 states",
+         Text: "Every two-letter USPS code with AP style, traditional abbreviations and capitals, plus the codes people mix up most.",
+         Points: new[] { "USPS, AP and traditional forms", "Code-to-state lookup", "CSV download" }),
+        (Href: "/guides/state-borders", Title: "State borders", Tag: "All 50 states",
+         Text: "Which states, countries and bodies of water border each state, with a map, border counts and landlocked status.",
+         Points: new[] { "Bordering states and countries", "Ocean and water borders", "Border map for every state" }),
+        (Href: "/guides/surnames", Title: "Most common last names", Tag: "By state",
+         Text: "The top 20 surnames in a state with where each name comes from and how many residents share it.",
+         Points: new[] { "Top 20 surnames", "Name origins and meanings", "“1 in every X residents”" })
+    };
 }
 
-<!-- Header -->
-<div class="border-b border-slate-200">
-    <div class="max-w-[1440px] mx-auto px-4 xl:px-8 py-10 lg:py-14">
-        <div class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400 mb-3">
-            <i class="fa-solid fa-map text-[10px]"></i>
-            USA Symbol · Guides
+@section Styles {
+    <link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
+}
+
+<div class="sl-page">
+    <header class="sl-hero">
+        <div class="sl-wrap sl-hero-grid" style="grid-template-columns:minmax(0,1fr)">
+            <div class="sl-hero-copy">
+                <nav class="sl-crumbs" aria-label="Breadcrumb">
+                    <a href="/">Home</a><span aria-hidden="true"> / </span><span aria-current="page">Guides</span>
+                </nav>
+                <p class="sl-eyebrow">States · Guides</p>
+                <h1>U.S. State Guides</h1>
+                <p class="sl-lead">Reference guides that work for every state: abbreviations, borders and the most common last names, with maps and sources.</p>
+            </div>
         </div>
-        <h1 class="text-3xl md:text-[2.6rem] font-black tracking-tight text-slate-900 leading-tight mb-3 max-w-2xl">
-            U.S. State Guides
-        </h1>
-        <p class="text-[1.05rem] text-slate-600 leading-relaxed max-w-2xl">
-            Deep-dive guides on geography, demographics, and history for all 50 U.S. states. Each guide includes data, maps, etymology, and context you won't find elsewhere.
-        </p>
+    </header>
+
+    <div class="sl-wrap">
+        <article class="sl-layout">
+            <div class="article-content">
+                <ul class="gd-list">
+                    @foreach (var g in guides)
+                    {
+                        <li>
+                            <a class="gd-card" href="@g.Href">
+                                <span class="sl-eyebrow">@g.Tag</span>
+                                <h2>@g.Title</h2>
+                                <p>@g.Text</p>
+                                <ul class="gd-points">
+                                    @foreach (var p in g.Points)
+                                    {
+                                        <li>@p</li>
+                                    }
+                                </ul>
+                                <span class="gd-go">Open guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+
+                <p class="sl-back"><a href="/states">Browse all 50 states <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></p>
+            </div>
+
+            <aside class="article-sidebar hidden lg:block" aria-label="Related">
+                <div class="sidebar-content">
+                    @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+                </div>
+            </aside>
+        </article>
     </div>
 </div>
 
-<article class="page-shell-2col max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 py-12">
-<div class="article-content min-w-0">
-
-    <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400 mb-6">Available Guides</p>
-
-    <div class="grid md:grid-cols-2 2xl:grid-cols-3 gap-6">
-
-        <!-- State Abbreviations -->
-        <a href="/guides/state-abbreviations"
-           class="group block border border-slate-200 bg-white hover:border-slate-400 transition-colors">
-            <div class="h-44 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700 flex items-center justify-center relative overflow-hidden">
-                <div class="absolute inset-0 opacity-20" style="background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);background-size:22px 22px"></div>
-                <div class="relative flex items-center gap-3 text-white">
-                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-2xl font-black tracking-[0.08em]">CA</span>
-                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-2xl font-black tracking-[0.08em]">TX</span>
-                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-2xl font-black tracking-[0.08em]">NY</span>
-                </div>
-                <div class="absolute top-4 right-4">
-                    <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-white text-slate-900">Alphabetical List</span>
-                </div>
-            </div>
-            <div class="p-6">
-                <h2 class="text-xl font-bold text-slate-900 mb-2 group-hover:text-slate-700 transition">State Abbreviations</h2>
-                <p class="text-[14px] text-slate-500 leading-relaxed mb-4">
-                    The full list of all 50 U.S. state abbreviations, with postal codes, capitals, regions, and the most confusing two-letter codes.
-                </p>
-                <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-slate-400">
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> All 50 states in order</span>
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Postal codes &amp; capitals</span>
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Common mistakes explained</span>
-                </div>
-            </div>
-        </a>
-
-        <!-- State Borders -->
-        <a href="/guides/state-borders"
-           class="group block border border-slate-200 bg-white hover:border-slate-400 transition-colors">
-            <div class="h-44 bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center relative overflow-hidden">
-                <i class="fa-solid fa-map text-slate-500 text-7xl"></i>
-                <div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
-                <div class="absolute top-4 right-4">
-                    <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-white text-slate-900">All 50 States</span>
-                </div>
-            </div>
-            <div class="p-6">
-                <h2 class="text-xl font-bold text-slate-900 mb-2 group-hover:text-slate-700 transition">State Borders</h2>
-                <p class="text-[14px] text-slate-500 leading-relaxed mb-4">
-                    Which states, countries, and bodies of water border each U.S. state? Maps, border counts, landlocked status, and coastline facts.
-                </p>
-                <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-slate-400">
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Bordering states &amp; countries</span>
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Ocean &amp; water boundaries</span>
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Border counts &amp; facts</span>
-                </div>
-            </div>
-        </a>
-
-        <!-- Last Names -->
-        <a href="/guides/surnames"
-           class="group block border border-slate-200 bg-white hover:border-slate-400 transition-colors">
-            <div class="h-44 bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center relative overflow-hidden">
-                <i class="fa-solid fa-users text-slate-600 text-7xl"></i>
-                <div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
-                <div class="absolute top-4 right-4">
-                    <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-white text-slate-900">1 State Live</span>
-                </div>
-                <!-- Origin dots -->
-                <div class="absolute bottom-4 left-5 flex gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-blue-400 opacity-70"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 opacity-70"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-red-400 opacity-70"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-purple-400 opacity-70"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-teal-400 opacity-70"></span>
-                </div>
-            </div>
-            <div class="p-6">
-                <h2 class="text-xl font-bold text-slate-900 mb-2 group-hover:text-slate-700 transition">Most Common Last Names</h2>
-                <p class="text-[14px] text-slate-500 leading-relaxed mb-4">
-                    The top 20 most common surnames in each state — with etymology, immigrant origins, and "1 in every X residents" stats.
-                </p>
-                <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-slate-400">
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Top 20 surnames per state</span>
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Etymology &amp; origin stories</span>
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-check text-slate-500 text-[10px]"></i> Color-coded by heritage</span>
-                </div>
-            </div>
-        </a>
-
-        <!-- Climate — Coming Soon -->
-        <div class="block border border-dashed border-slate-200 bg-slate-50">
-            <div class="h-44 bg-slate-100 flex items-center justify-center relative overflow-hidden">
-                <i class="fa-solid fa-cloud-sun text-slate-300 text-7xl"></i>
-                <div class="absolute top-4 right-4">
-                    <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-slate-200 text-slate-500">Coming Soon</span>
-                </div>
-            </div>
-            <div class="p-6">
-                <h2 class="text-xl font-bold text-slate-400 mb-2">Climate &amp; Weather</h2>
-                <p class="text-[14px] text-slate-400 leading-relaxed">
-                    Temperature ranges, precipitation patterns, seasons, and weather extremes for each state.
-                </p>
-            </div>
-        </div>
-
-        <!-- Demographics — Coming Soon -->
-        <div class="block border border-dashed border-slate-200 bg-slate-50">
-            <div class="h-44 bg-slate-100 flex items-center justify-center relative">
-                <i class="fa-solid fa-chart-pie text-slate-300 text-7xl"></i>
-                <div class="absolute top-4 right-4">
-                    <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-slate-200 text-slate-500">Coming Soon</span>
-                </div>
-            </div>
-            <div class="p-6">
-                <h2 class="text-xl font-bold text-slate-400 mb-2">Demographics</h2>
-                <p class="text-[14px] text-slate-400 leading-relaxed">
-                    Population statistics, largest cities, demographic trends, and key facts.
-                </p>
-            </div>
-        </div>
-
-        <!-- Economy — Coming Soon -->
-        <div class="block border border-dashed border-slate-200 bg-slate-50">
-            <div class="h-44 bg-slate-100 flex items-center justify-center relative">
-                <i class="fa-solid fa-chart-line text-slate-300 text-7xl"></i>
-                <div class="absolute top-4 right-4">
-                    <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-slate-200 text-slate-500">Coming Soon</span>
-                </div>
-            </div>
-            <div class="p-6">
-                <h2 class="text-xl font-bold text-slate-400 mb-2">Economy</h2>
-                <p class="text-[14px] text-slate-400 leading-relaxed">
-                    GDP, major industries, employment statistics, and economic indicators.
-                </p>
-            </div>
-        </div>
-
-        <!-- Geography — Coming Soon -->
-        <div class="block border border-dashed border-slate-200 bg-slate-50">
-            <div class="h-44 bg-slate-100 flex items-center justify-center relative">
-                <i class="fa-solid fa-mountain text-slate-300 text-7xl"></i>
-                <div class="absolute top-4 right-4">
-                    <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-slate-200 text-slate-500">Coming Soon</span>
-                </div>
-            </div>
-            <div class="p-6">
-                <h2 class="text-xl font-bold text-slate-400 mb-2">Geography</h2>
-                <p class="text-[14px] text-slate-400 leading-relaxed">
-                    Terrain, elevation, land area, natural features, and geographic regions.
-                </p>
-            </div>
-        </div>
-
-    </div>
-
-    <!-- CTA -->
-    <div class="mt-14 border-t border-slate-200 pt-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-            <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400 mb-1">Browse all states</div>
-            <p class="text-[15px] text-slate-600">Start by choosing a state to explore its borders, symbols, and guides.</p>
-        </div>
-        <a href="/states"
-           class="shrink-0 inline-flex items-center gap-2 bg-slate-900 text-white px-6 py-3 text-[14px] font-semibold hover:bg-slate-700 transition">
-            All 50 States
-            <i class="fa-solid fa-arrow-right text-xs"></i>
-        </a>
-    </div>
-
-</div>
-
-<aside class="article-sidebar hidden lg:block" aria-label="Explore more">
-    <div class="sidebar-content">
-        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-    </div>
-</aside>
-</article>
+<style>
+    .gd-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+    .gd-card { display: block; padding: 20px 22px; border: 1px solid var(--sl-line); border-radius: 12px; background: #fff; color: var(--sl-ink); text-decoration: none; }
+    .gd-card:hover { border-color: var(--sl-ink); }
+    .gd-card h2 { margin: 4px 0 6px; font-family: var(--font-serif); font-size: 1.45rem; font-weight: 700; }
+    .gd-card p { max-width: 62ch; margin: 0; color: #3d4a61; font-size: .98rem; line-height: 1.6; }
+    .gd-points { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--sl-muted); font-size: .84rem; }
+    .gd-points li::before { content: "✓ "; color: #8a5a0f; }
+    .gd-go { display: inline-block; margin-top: 14px; color: #8a5a0f; font-size: .88rem; font-weight: 700; }
+</style>

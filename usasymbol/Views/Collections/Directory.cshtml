@@ -78,22 +78,12 @@
                     </nav>
                 }
             </div>
-            <aside class="rd-hero-stat"><i class="@(Model.Category?.Icon ?? "fa-solid fa-layer-group")" aria-hidden="true"></i><strong>@Model.TotalCount</strong><span>@(Model.Category == null ? "collections to explore" : Model.Category.Title.ToLowerInvariant() + " collections")</span><p>Pick a topic. Explore the states.<br />Find the story.</p></aside>
         </section>
 
         <article class="page-shell-2col">
         <div class="article-content min-w-0">
         @if (Model.ShowOverview)
         {
-            @if (Model.Category != null && Model.Topics.Count > 1)
-            {
-                <nav class="rd-metrics" aria-label="Explore collection topics">
-                    @foreach (var topic in Model.Topics.OrderByDescending(topic => topic.Count).Take(4))
-                    {
-                        <a href="@(Model.Link(topic: topic.Value) + "#directory")"><strong>@topic.Count</strong><span>@topic.Label</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-                    }
-                </nav>
-            }
 
             @if (Model.Featured.Count > 0)
             {
@@ -102,16 +92,8 @@
                     <div class="rd-featured-grid">
                         @foreach (var item in Model.Featured)
                         {
-                            <a class="rd-featured @(!string.IsNullOrWhiteSpace(item.HeroImage) ? "rd-featured--photo" : null)" href="@item.Url">
-                                @if (!string.IsNullOrWhiteSpace(item.HeroImage))
-                                {
-                                    <img src="@Images.Card(item.HeroImage)" alt="@item.Title" loading="lazy" width="480" height="320" />
-                                    <span class="rd-badge">@(Model.Category == null ? item.CategoryTitle : item.Topic)</span>
-                                }
-                                else
-                                {
+                            <a class="rd-featured" href="@item.Url">
                                     <div class="rd-featured-top"><span class="rd-icon"><i class="@(Model.Categories.First(category => category.Id == item.CategoryId).Icon)" aria-hidden="true"></i></span><span class="rd-badge">@(Model.Category == null ? item.CategoryTitle : item.Topic)</span></div>
-                                }
                                 <h3>@item.Title</h3>
                                 <p>@item.Description</p>
                                 <span class="rd-text-link">View collection <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>

@@ -1,4 +1,4 @@
-﻿@model USASymbol.Models.ViewModels.StateBordersListViewModel
+@model USASymbol.Models.ViewModels.StateBordersListViewModel
 
 @inject IImageUrlService Images
 
@@ -25,41 +25,26 @@
 }
 
 <!-- HERO SECTION -->
-<section class="bg-blue-900 text-white py-12 md:py-16">
-    <div class="max-w-7xl mx-auto px-4 text-center">
-        <span class="inline-flex items-center px-3 py-1 mb-4 text-xs font-semibold uppercase tracking-wide rounded-full bg-blue-800/70 border border-blue-500/40">
-            <i class="fa-solid fa-map-location-dot mr-2"></i>
-            State Borders Directory
-        </span>
-
-        <h1 class="text-4xl md:text-5xl font-extrabold mb-3">
-            United States State Borders
-        </h1>
-
-        <p class="text-lg md:text-xl text-blue-100 mb-4">
-            Explore the geographical boundaries of all 50 US states.
-        </p>
-
-        <div class="flex flex-wrap justify-center gap-4 md:gap-6 mt-6">
-            <div class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border border-white/20">
-                <div class="text-3xl font-bold">@Model.TotalStates</div>
-                <div class="text-sm text-blue-200">Total States</div>
-            </div>
-            <div class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border border-white/20">
-                <div class="text-3xl font-bold">@Model.CoastalStates</div>
-                <div class="text-sm text-blue-200">Ocean Borders</div>
-            </div>
-            <div class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border border-white/20">
-                <div class="text-3xl font-bold">@Model.LandlockedStates</div>
-                <div class="text-sm text-blue-200">Landlocked</div>
-            </div>
-            <div class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border border-white/20">
-                <div class="text-3xl font-bold">@Model.GreatLakesStates</div>
-                <div class="text-sm text-blue-200">Great Lakes</div>
+<link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
+<div class="sl-page">
+    <header class="sl-hero">
+        <div class="sl-wrap sl-hero-grid" style="grid-template-columns:minmax(0,1fr)">
+            <div class="sl-hero-copy">
+                <nav class="sl-crumbs" aria-label="Breadcrumb">
+                    <a href="/">Home</a><span aria-hidden="true"> / </span><a href="/guides">Guides</a><span aria-hidden="true"> / </span><span aria-current="page">State borders</span>
+                </nav>
+                <p class="sl-eyebrow">Guides · State borders</p>
+                <h1>United States State Borders</h1>
+                <p class="sl-lead">Which states, countries and bodies of water border each of the 50 states. Open a state for its border map and details.</p>
+                <dl class="sl-stats" aria-label="Key numbers" style="max-width:720px">
+                    <div><dt>States on an ocean</dt><dd class="sl-stat-val">@Model.CoastalStates</dd></div>
+                    <div><dt>Landlocked states</dt><dd class="sl-stat-val">@Model.LandlockedStates</dd></div>
+                    <div><dt>On the Great Lakes</dt><dd class="sl-stat-val">@Model.GreatLakesStates</dd></div>
+                </dl>
             </div>
         </div>
-    </div>
-</section>
+    </header>
+</div>
 
 <!-- SEARCH BAR -->
 <section class="bg-white py-4 border-b">
