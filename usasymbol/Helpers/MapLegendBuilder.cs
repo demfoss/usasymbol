@@ -66,7 +66,7 @@ public static class MapLegendBuilder
                 var cuts = map.Breaks.Count > 0
                     ? map.Breaks.Where(double.IsFinite).Select(value => format.Integers ? Math.Ceiling(value) : value)
                         .Where(value => value > values[0] && value <= values[^1]).Distinct().OrderBy(value => value).Take(4).ToArray()
-                    : NiceCuts(values, format.Integers);
+                    : NiceCuts(values, format.Integers, string.Equals(map.ColorScale, "log", StringComparison.OrdinalIgnoreCase));
                 var lower = double.NegativeInfinity;
                 foreach (var upper in cuts.Append(double.PositiveInfinity))
                 {
@@ -171,8 +171,23 @@ public static class MapLegendBuilder
         };
     }
 
-    private static double[] NiceCuts(double[] values, bool integers)
+    private static double[] NiceCuts(double[] values, bool integers, bool log = false)
     {
+        if (log && values[0] > 0)
+        {
+            // Skewed data: a global span/10 step rounds most quantile cuts to zero, so each
+            // cut is rounded to two significant digits of its own magnitude instead.
+            var logCuts = Enumerable.Range(1, 4).Select(i =>
+            {
+                var position = (values.Length - 1) * i / 5d;
+                var lo = (int)Math.Floor(position);
+                var quantile = values[lo] + (values[(int)Math.Ceiling(position)] - values[lo]) * (position - lo);
+                var unit = Math.Pow(10, Math.Floor(Math.Log10(quantile)) - 1);
+                if (integers) unit = Math.Max(1, unit);
+                return Math.Round(Math.Round(quantile / unit, MidpointRounding.AwayFromZero) * unit, 10);
+            }).Where(cut => cut > values[0] && cut <= values[^1]);
+            return logCuts.Distinct().OrderBy(cut => cut).Take(4).ToArray();
+        }
         var span = values[^1] - values[0];
         var rough = span / 10;
         var magnitude = Math.Pow(10, Math.Floor(Math.Log10(rough)));
@@ -284,7 +299,8 @@ public static class MapLegendBuilder
         public string Value(double value, bool boundary = true)
         {
             if (Type == "percent" && fractionalPercent) value *= 100;
-            var compact = Type is "year" or "percent" or "rank_only" ? (1d, "") : Compact(value);
+            // Legend thresholds stay compact (250k); a single state's value is shown in full (1,548,422).
+            var compact = Type is "year" or "percent" or "rank_only" || !boundary ? (1d, "") : Compact(value);
             // Compact counts still need fractional thousands/millions to preserve their thresholds.
             var number = compact.Item1 > 1 ? Math.Round(value / compact.Item1, 6).ToString("0.######", En) : Number(value, boundary ? 10 : decimals);
             return currency + number + compact.Item2 + suffix;

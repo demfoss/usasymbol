@@ -231,7 +231,7 @@ namespace Usasymbol.Helpers
         private static string Unit(RankingMetric? metric, double value) => value == 1 ? metric!.UnitSingular! : metric!.UnitPlural!;
         private static string ResolveLabel(PageContent content, TableColumn column) =>
             (string.Equals(content.Map?.MetricKey, column.Key, StringComparison.OrdinalIgnoreCase)
-                ? content.Map?.MetricLabel ?? column.Label : column.Label).Trim().ToLowerInvariant();
+                ? content.Map?.MetricLabel ?? column.Label : column.Label).Trim().LowerKeepingAcronyms();
         private static string Format(double value, TableColumn column)
         {
             var format = column.Format ?? "N2";
@@ -259,4 +259,12 @@ namespace Usasymbol.Helpers
             double.TryParse(row.GetString(key).Replace(",", "").Replace("$", "").Replace("%", "").Replace("−", "-"),
                 NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
     }
+}
+
+internal static class LabelCaseExtensions
+{
+    // "NWSL Teams" reads as "NWSL teams", not "nwsl teams": all-caps words are acronyms.
+    public static string LowerKeepingAcronyms(this string label) => string.Join(" ", label.Split(' ')
+        .Select(word => word.Length > 1 && word.Any(char.IsLetter) && word.Where(char.IsLetter).All(char.IsUpper)
+            ? word : word.ToLowerInvariant()));
 }

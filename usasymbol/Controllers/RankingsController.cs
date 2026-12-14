@@ -130,7 +130,8 @@ namespace USASymbol.Controllers
                     var choropleth = string.IsNullOrWhiteSpace(content.Map.MetricKey)
                         ? ChoroplethBuilder.BuildFlat(content.Table.Rows)
                         : ChoroplethBuilder.Build(content.Map, content.Table.Rows,
-                            content.Table.Columns.FirstOrDefault(column => column.Key == content.Map.MetricKey));
+                            content.Table.Columns.FirstOrDefault(column => column.Key == content.Map.MetricKey),
+                            content.Table.Columns);
 
                     var mapPngPath = await _mapPngService.EnsureMapPngAsync(slug, choropleth.Entries);
                     if (mapPngPath != null)

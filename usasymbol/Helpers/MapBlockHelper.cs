@@ -55,7 +55,7 @@ namespace Usasymbol.Helpers
 
                 if (!string.IsNullOrWhiteSpace(map.MetricKey))
                     result = ChoroplethBuilder.Build(map, table.Rows,
-                        table.Columns.FirstOrDefault(column => column.Key == map.MetricKey));
+                        table.Columns.FirstOrDefault(column => column.Key == map.MetricKey), table.Columns);
                 else
                     result = ChoroplethBuilder.BuildFlat(table.Rows, map: map);
 

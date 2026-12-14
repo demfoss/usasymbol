@@ -438,8 +438,9 @@
                 return s;
 
             case "date":
-                if (DateTime.TryParse(s, out var d))
-                    return d.ToString(col.Format ?? "MMM d, yyyy");
+                var dateCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+                if (DateTime.TryParse(s, dateCulture, System.Globalization.DateTimeStyles.None, out var d))
+                    return d.ToString(col.Format ?? "MMM d, yyyy", dateCulture);
                 return s;
 
             default:

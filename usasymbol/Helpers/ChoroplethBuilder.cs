@@ -85,10 +85,11 @@ namespace Usasymbol.Helpers
             ["wisconsin"] = "WI", ["wyoming"] = "WY",
         };
 
-        public static ChoroplethResult Build(PageMap map, List<TableRow> rows, TableColumn? metricColumn = null)
+        public static ChoroplethResult Build(PageMap map, List<TableRow> rows, TableColumn? metricColumn = null,
+            IReadOnlyList<TableColumn>? columns = null)
         {
             var key = map.MetricKey!;
-            var parsed = ToMapRows(rows, map, key, r => r.GetString(key));
+            var parsed = ToMapRows(rows, map, key, r => r.GetString(key), columns);
             if (IsCategoricalMap(map) || map.ValueType is "category" or "ordinal" or "boolean")
                 return BuildCategorical(parsed, map);
 
@@ -384,7 +385,8 @@ namespace Usasymbol.Helpers
             List<TableRow> rows,
             PageMap map,
             string metricKey,
-            Func<TableRow, string> displaySelector)
+            Func<TableRow, string> displaySelector,
+            IReadOnlyList<TableColumn>? columns = null)
         {
             return rows
                 .Select(r => new MapSourceRow(
@@ -394,7 +396,7 @@ namespace Usasymbol.Helpers
                     TryInt(r, "rank") ?? TryInt(r, "order"),
                     TryDouble(r, metricKey),
                     displaySelector(r),
-                    BuildDetails(r, map),
+                    BuildDetails(r, map, columns),
                     GetImageUrl(r, map),
                     r.GetString("fill_color"),
                     GetSummary(r, map),
@@ -461,15 +463,28 @@ namespace Usasymbol.Helpers
                 .ToList();
         }
 
-        private static IReadOnlyList<MapEntryDetail> BuildDetails(TableRow row, PageMap map)
+        private static IReadOnlyList<MapEntryDetail> BuildDetails(TableRow row, PageMap map,
+            IReadOnlyList<TableColumn>? columns = null)
         {
             var keys = GetDetailKeys(row, map);
 
             return keys
-                .Select(key => (Key: key, Value: row.GetString(key)))
+                .Select(key => (Key: key, Value: row.GetString(key), Column: columns?.FirstOrDefault(c => c.Key == key)))
                 .Where(x => !string.IsNullOrWhiteSpace(x.Value))
-                .Select(x => new MapEntryDetail(FormatLabel(x.Key), x.Value))
+                .Select(x => new MapEntryDetail(
+                    string.IsNullOrWhiteSpace(x.Column?.Label) ? FormatLabel(x.Key) : x.Column!.Label,
+                    FormatDetailValue(x.Value, x.Column)))
                 .ToList();
+        }
+
+        // Table columns carry the reader-facing label and number format; reuse them in the map drawer.
+        private static string FormatDetailValue(string value, TableColumn? column)
+        {
+            if (column == null || column.Type != "number") return value;
+            var en = CultureInfo.GetCultureInfo("en-US");
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) return value;
+            if (!string.IsNullOrWhiteSpace(column.Format)) return number.ToString(column.Format, en);
+            return number == Math.Truncate(number) ? number.ToString("N0", en) : number.ToString("#,0.##", en);
         }
 
         private static IReadOnlyList<string> GetDetailKeys(TableRow row, PageMap map)

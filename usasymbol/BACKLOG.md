@@ -306,7 +306,7 @@
 
 | # | slug | Угол | Источник | Статус |
 |---|---|---|---|---|
-| 290 | economy/income-inequality-by-state | Коэффициент Джини: Нью-Йорк против Юты | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
+| 290 | economy/income-inequality-by-state | Коэффициент Джини: Нью-Йорк против Юты | Census ACS | [x] Написано 2026-12-12, 50 штатов |
 | 291 | economy/bankruptcy-rate-by-state | Банкротства на 1000 жителей | US Courts | [ ] |
 | 292 | economy/average-funeral-cost-by-state | Похороны и кремация по штатам | NFDA | [ ] |
 
@@ -316,7 +316,7 @@
 |---|---|---|---|---|
 | 293 | health/fertility-rate-by-state | Южная Дакота против Вермонта | CDC NVSS | [ ] |
 | 294 | health/average-age-of-first-time-mothers-by-state | Возраст матери при первых родах | CDC NVSS | [ ] |
-| 295 | culture/spanish-speakers-by-state | Испаноговорящие жители | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
+| 295 | culture/spanish-speakers-by-state | Испаноговорящие жители | Census ACS | [x] Написано 2026-12-12, 50 штатов |
 
 ### Military & Veterans (3)
 
@@ -796,10 +796,10 @@
 | 674 | geography/most-common-county-name | Geography Facts | Округ Вашингтон есть в 31 штате | Census | [ ] |
 | 675 | geography/most-common-city-name | Geography Facts | Одинаковые названия городов в разных штатах | USGS GNIS | [ ] |
 | 676 | geography/highest-town-by-state | Geography Facts | Ледвилл, Колорадо — самый высокий город (10 152 фута) | USGS | [ ] |
-| 677 | geography/second-largest-city-by-state | Geography Facts | Второй город каждого штата | Census | [ ] |
-| 678 | geography/smallest-town-by-state | Geography Facts | Самые маленькие города | Census | [ ] |
+| 677 | geography/second-largest-city-by-state | Geography Facts | Второй город каждого штата | Census | [x] Написано 2026-12-14, 49 штатов |
+| 678 | geography/smallest-town-by-state | Geography Facts | Самые маленькие города | Census | [x] Написано 2026-12-14, 49 штатов |
 | 679 | geography/longest-tunnel-by-state | Geography Facts | Самые длинные тоннели | FHWA | [ ] |
-| 680 | geography/largest-city-by-area-by-state | Geography Facts | Ситка и Джуно больше многих штатов по площади | Census | [x] ???????? 2026-12-12, 50 ?????? |
+| 680 | geography/largest-city-by-area-by-state | Geography Facts | Ситка и Джуно больше многих штатов по площади | Census | [x] Написано 2026-12-12, 50 штатов |
 | 681 | geography/rust-belt-states | Regions of the U.S. | Упадок промышленности Среднего Запада | editorial, Census | [ ] |
 | 682 | geography/tornado-alley-states | Regions of the U.S. | Равнины, где сталкиваются воздушные массы | NOAA SPC | [ ] |
 | 683 | geography/dixie-alley-states | Regions of the U.S. | Ночные торнадо Юга | NOAA SPC | [ ] |
@@ -815,7 +815,7 @@
 | 693 | geography/deadliest-disasters-by-state | Weather & Disasters | Ураган в Галвестоне (1900) | NOAA | [ ] |
 | 694 | geography/biggest-earthquakes-by-state | Weather & Disasters | Аляска, 1964, магнитуда 9,2 | USGS | [ ] |
 | 695 | geography/biggest-wildfires-by-state | Weather & Disasters | Крупнейшие лесные пожары | NIFC | [ ] |
-| 696 | geography/record-snowfall-by-state | Weather & Disasters | Рекордный снегопад за сутки | NOAA | [ ] |
+| 696 | geography/record-snowfall-by-state | Weather & Disasters | Рекордный снегопад за сутки | NOAA | [x] Написано 2026-12-14, 50 штатов |
 | 697 | geography/record-wind-gust-by-state | Weather & Disasters | Гора Вашингтон, 231 миля в час (1934) | NOAA | [ ] |
 
 ### История (44)
@@ -823,14 +823,14 @@
 | # | slug | Хаб | Угол | Источник | Статус |
 |---|---|---|---|---|---|
 | 698 | geography/civil-war-border-states | History | Кентукки, Миссури, Мэриленд, Делавэр остались в Союзе | NPS | [ ] |
-| 699 | geography/how-long-each-state-was-a-territory | History | Нью-Мексико ждал статуса штата более 60 лет | NARA | [ ] |
+| 699 | geography/how-long-each-state-was-a-territory | History | Нью-Мексико ждал статуса штата более 60 лет | NARA | [x] Написано 2026-12-14, 31 штат, файл в government/ |
 | 700 | geography/slave-and-free-states | History | Миссурийский компромисс (1820) | NPS | [ ] |
 | 701 | geography/civil-war-soldiers-by-state | History | Сколько солдат дал каждый штат | NPS | [ ] |
-| 702 | geography/vietnam-war-deaths-by-state | History | Потери по штатам, проверить лидера на душу населения | NARA | [ ] |
+| 702 | geography/vietnam-war-deaths-by-state | History | Потери по штатам, проверить лидера на душу населения | NARA | [x] Написано 2026-12-14, файл в government/, 50 штатов |
 | 703 | geography/wwii-deaths-by-state | History | Потери Второй мировой по штатам | NARA | [ ] |
-| 704 | culture/presidents-buried-by-state | History | Где похоронены президенты | NPS | [ ] |
+| 704 | culture/presidents-buried-by-state | History | Где похоронены президенты | NPS | [x] Написано 2026-12-14, 19 штатов |
 | 705 | culture/presidential-libraries-by-state | History | Президентские библиотеки | NARA | [ ] |
-| 706 | geography/unesco-world-heritage-sites-by-state | History | Объекты наследия ЮНЕСКО | UNESCO | [ ] |
+| 706 | geography/unesco-world-heritage-sites-by-state | History | Объекты наследия ЮНЕСКО | UNESCO | [x] Написано 2026-12-14, 23 штата |
 | 707 | geography/national-register-historic-places-by-state | History | Объекты Национального реестра | NPS | [ ] |
 | 708 | geography/historic-forts-by-state | History | Форты фронтира и колоний | NPS | [ ] |
 | 709 | geography/spanish-missions-by-state | History | 21 миссия Калифорнии | NPS | [ ] |
@@ -880,7 +880,7 @@
 | 748 | culture/first-ladies-born-by-state | Famous People | Первые леди по штатам | White House Historical Assn | [ ] |
 | 749 | sports/super-bowls-hosted-by-state | Sports Teams | Флорида принимала чаще всех, проверить | NFL | [ ] |
 | 750 | culture/oldest-stadium-by-state | Sports Teams | Фенуэй Парк (1912) — старейший стадион MLB | editorial | [ ] |
-| 751 | geography/fastest-growing-city-by-state | Population & People | Самый быстрорастущий город | Census | [ ] |
+| 751 | geography/fastest-growing-city-by-state | Population & People | Самый быстрорастущий город | Census | [x] Написано 2026-12-14, 49 штатов, файл в demographics/ |
 
 
 ## Пачка 6 (№752–1014): рыба, специи, цветы, животные, спорт, культура и остальное
@@ -983,16 +983,16 @@
 | 818 | sports/winter-olympians-by-state | Famous People | Колорадо, Миннесота, Юта | Team USA | [ ] |
 | 819 | sports/college-world-series-titles-by-state | Sports Teams | Чемпионы студенческого бейсбола | NCAA | [ ] |
 | 820 | sports/womens-college-basketball-titles-by-state | Sports Teams | Коннектикут (UConn) | NCAA | [ ] |
-| 821 | sports/stanley-cup-wins-by-state | Sports Teams | Кубки Стэнли по штатам | NHL | [ ] |
+| 821 | sports/stanley-cup-wins-by-state | Sports Teams | Кубки Стэнли по штатам | NHL | [x] Написано 2026-12-14, 14 штатов |
 | 822 | sports/nba-championships-by-state | Sports Teams | Массачусетс и Калифорния | NBA | [ ] |
-| 823 | sports/world-series-wins-by-state | Sports Teams | Нью-Йорк (Yankees) | MLB | [ ] |
+| 823 | sports/world-series-wins-by-state | Sports Teams | Нью-Йорк (Yankees) | MLB | [x] Написано 2026-12-14, 15 штатов |
 | 824 | sports/kentucky-derby-winners-by-state-bred | Sports Teams | Большинство победителей выращены в Кентукки | Churchill Downs | [ ] |
 | 825 | sports/pga-tour-events-by-state | Sports Teams | Турниры PGA | PGA Tour | [ ] |
 | 826 | sports/largest-stadium-by-state | Sports Teams | Мичиган Стэдиум — более 107 тысяч мест | editorial | [ ] |
 | 827 | sports/spring-training-states | Sports Teams | Грейпфрутовая и Кактусовая лиги | MLB | [ ] |
 | 828 | sports/golf-major-champions-born-by-state | Famous People | Чемпионы мейджоров по гольфу | editorial | [ ] |
 | 829 | sports/most-common-high-school-mascot-by-state | Pop Culture & Fun | Eagles, Tigers, Bulldogs | MaxPreps | [ ] |
-| 830 | sports/fishing-licenses-sold-by-state | Outdoors & Recreation | Проданные лицензии рыбака | USFWS | [x] ???????? 2026-12-12, 50 ?????? |
+| 830 | sports/fishing-licenses-sold-by-state | Outdoors & Recreation | Проданные лицензии рыбака | USFWS | [x] Написано 2026-12-12, 50 штатов |
 
 ### Культура, досуг, религия (18)
 
@@ -1114,7 +1114,7 @@
 | 914 | demographics/retirees-share-by-state | Population & People | Мэн и Флорида — штаты пенсионеров | Census ACS | [ ] |
 | 915 | demographics/children-share-by-state | Population & People | Юта — самая молодая | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 916 | demographics/lgbtq-population-by-state | Population & People | Доля ЛГБТ-взрослых | Gallup | [ ] |
-| 917 | demographics/multigenerational-households-by-state | Population & People | Гавайи — несколько поколений под одной крышей | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
+| 917 | demographics/multigenerational-households-by-state | Population & People | Гавайи — несколько поколений под одной крышей | Census ACS | [x] Написано 2026-12-12, 50 штатов |
 | 918 | demographics/racial-diversity-index-by-state | Population & People | Гавайи и Калифорния — самые разнообразные | Census | [ ] |
 | 919 | demographics/hispanic-population-by-state | Population & People | Нью-Мексико — больше всего в процентах | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 920 | demographics/black-population-by-state | Population & People | Миссисипи — наибольшая доля | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
@@ -1184,11 +1184,11 @@
 | 969 | economy/average-mortgage-payment-by-state | Cost of Living | Ежемесячный платёж по ипотеке | Census ACS | [ ] |
 | 970 | economy/housing-affordability-by-state | Cost of Living | Доступность жилья | NAR, editorial | [ ] |
 | 971 | economy/vacancy-rate-by-state | Housing & Property | Пустующее жильё | Census | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
-| 972 | economy/vacation-homes-by-state | Housing & Property | Мэн и Вермонт — край вторых домов | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
+| 972 | economy/vacation-homes-by-state | Housing & Property | Мэн и Вермонт — край вторых домов | Census ACS | [x] Написано 2026-12-12, 50 штатов |
 | 973 | economy/mobile-homes-by-state | Housing & Property | Доля мобильных домов | Census ACS | [x] Написано 2026-11-29, все 50 штатов, hero и два фото под H2 |
 | 974 | economy/average-age-of-homes-by-state | Housing & Property | Старейший жилой фонд на Северо-Востоке | Census ACS | [ ] |
 | 975 | economy/new-home-construction-by-state | Housing & Property | Разрешения на строительство | Census BPS | [ ] |
-| 976 | economy/cars-per-household-by-state | Cars & Roads | Машин на семью | Census ACS | [x] ???????? 2026-12-12, 50 ?????? |
+| 976 | economy/cars-per-household-by-state | Cars & Roads | Машин на семью | Census ACS | [x] Написано 2026-12-12, 50 штатов |
 | 977 | economy/average-car-age-by-state | Cars & Roads | Средний возраст машин | S&P Global Mobility | [ ] |
 | 978 | economy/pickup-truck-ownership-by-state | Cars & Roads | Пикапы Вайоминга и Монтаны | registration data | [ ] |
 | 979 | economy/electric-vehicle-ownership-by-state | Cars & Roads | Калифорния — больше всего электромобилей | AFDC | [ ] |
