@@ -10,6 +10,24 @@
 
 Главный вывод: сайт уже широкий. Рост — в **качестве существующих страниц**, а не в новых темах.
 
+### 0e. Чистка старых рейтингов (СЛЕДУЮЩАЯ после символов, добавлено 2026-12-15)
+> Начинать, когда закончены чистка Content/states и её финальный проход. Старые страницы писались до нынешних правил, в них ожидаются ошибки в таблицах, H2 и тексте.
+
+- **Масштаб:** работа не меньше чистки символов, скорее больше: 907 файлов на 13,8 МБ против 1381 файла на 11,5 МБ у штатов (рейтинг в среднем 15 КБ против 8 КБ), и числа в тексте надо сверять с таблицами. Планировать на несколько сессий.
+- **Объём:** «старые» = `date_modified` раньше 2026-10 или поля нет. По подсчёту 2026-12-15 это ~900 из 1017 yaml в `Content/rankings` (792 без даты, ~115 за июль–сентябрь). Возраст по git не определить: массовый коммит в ноябре задел 903 файла.
+- **Порядок:** сначала страницы с показами из выгрузки GSC (`Страницы.csv`), потом остальные по хабам.
+- **Что проверять** (правила: `prompts/ranking.md` + чек-лист ревью рейтингов):
+  - таблицы: нет мусорных и дублирующих топ-10, нет пустых и N/A ячеек, единица не повторяется в заголовке и ячейке, нет технических подписей (сырые ключи, «log scale», коды станций);
+  - каждое число и место в тексте, FAQ и description совпадает с таблицей;
+  - H2: коротко (до 46 знаков), без двоеточия и тире, ключ естественно, вопросы в меньшинстве;
+  - title без чисел (год только «by State 2026», редко), названия источников (BLS, Census, CDC…) только в методологии;
+  - текст: без длинного тире, двоеточий, AI-штампов и «стен» текста, тон справочника;
+  - **проверка на AI-текст:** в бриф входят приёмы humanizer (повтор H2 в первом предложении, раздутая значимость, хвосты «, reflecting/highlighting…», «not just X but Y», двойные оговорки, одинаковый ритм абзацев) и шаблонные фразы, повторяющиеся на десятках страниц; до и после чистки — read-only подсчёт штампов на 10 тыс. слов (как для штатов 2026-12-15), чтобы видеть результат цифрами;
+  - карта в 5 упорядоченных цветовых группах; фото только под H2 текстовых секций; «smallest/least» страницы с asc-сортировкой;
+  - устаревшее: «currently/recently», данные старше последнего доступного выпуска (обновление данных — отдельным решением, не молча).
+- **Метод:** как в чистке символов — агент-писатель на пачку страниц одного хаба, затем агент-проверяющий по git diff (новые числа и факты сверяет поиском). Правки только вручную (AGENT_RULES), проверка YAML после каждой пачки, `date_modified` ставится только при содержательной правке. Без коммита до решения владельца.
+- [ ] Составить список старых страниц с приоритетом по GSC и бриф для агентов (`.claude/briefs/rankings-cleanup-brief.md`).
+
 ### 0d. Редизайн страниц по образцу новой главной (на выходных, добавлено 2026-12-12)
 > Образец: `docs/design/home-redesign-mockup-2026-12.png` (главная) и `docs/design/illustration-set-2026-12.png` (набор SVG-иллюстраций). Главную переносим первой, остальные страницы потом по тем же правилам. Перед правкой каждого шаблона сверяться с ad layout contract (одна `.article-content` в `<article>`, один полный по высоте сайдбар, без липких полос, без «ad» в именах классов).
 
@@ -65,15 +83,15 @@
 Не работает (не писать такое снова, только title/description по волне 3): borders (michigan 4110 · 0,36%), letter-страницы (letter-y 22060 · 0,23%), average-height 16108 · 0,43%, states-with-no-snow 7935 · 0,43%. Сети магазинов приносят клики (PNC 30, Starbucks 25, Chase 16, Target 14), но решение «новые не делать» в силе.
 
 **Написать: законы (по решению «реальные пробелы в законах»)**
-- [ ] stun-gun-taser-laws-by-state
-- [ ] pepper-spray-laws-by-state
-- [ ] brass-knuckles-legal-states
-- [ ] hitchhiking-laws-by-state
-- [ ] cottage-food-laws-by-state (продажа домашней еды)
-- [ ] kratom-legality-by-state
+- [x] stun-gun-taser-laws-by-state — написано 2026-12-15 как law/taser-stun-gun-laws-by-state
+- [x] pepper-spray-laws-by-state — написано 2026-12-15
+- [x] brass-knuckles-legal-states — написано 2026-12-15 как law/brass-knuckles-laws-by-state
+- [x] hitchhiking-laws-by-state — написано 2026-12-15
+- [x] cottage-food-laws-by-state (продажа домашней еды) — написано 2026-12-15
+- [x] kratom-legality-by-state — написано 2026-12-15 как law/kratom-laws-by-state
 - [ ] golf-cart-street-legal-states
-- [ ] body-armor-laws-by-state
-- [ ] suppressor-legal-states
+- [x] body-armor-laws-by-state — написано 2026-12-15
+- [x] suppressor-legal-states — написано 2026-12-15 как law/suppressor-laws-by-state
 - [ ] metal-detecting-laws-by-state
 - [ ] scattering-ashes-laws-by-state
 
@@ -84,7 +102,7 @@
 - [ ] unclaimed-property-by-state (данные штатов / NAUPA)
 - [ ] car-theft-by-state (NICB / FBI)
 - [ ] catalytic-converter-theft-by-state (NICB)
-- [ ] internet-crime-losses-by-state (FBI IC3, соседняя тема fraud-scam-losses)
+- [x] internet-crime-losses-by-state (FBI IC3, соседняя тема fraud-scam-losses) — 2026-12-15 вместо новой страницы обновлён crime/cybercrime-by-state на IC3 2025 (потери на жителя), версия 2024 лежит в ranking-history
 - [x] robocalls-by-state (FTC Do Not Call data book) — написано 2026-12-14 как crime/robocall-complaints-by-state
 
 **Написать: новые категории символов (для детей и учителей, связка с приложением)**
@@ -783,7 +801,9 @@
 
 | Дата | Что сделано | Проверить |
 |---|---|---|
+| 2026-12-15 | В очередь добавлен пункт 0e: после чистки символов пройтись по старым рейтингам (~900 yaml без даты или с датой до октября): таблицы, H2, числа в тексте, title, карта, фото. Чистка штатов: полностью готовы VA, WA, AZ, KS, WV, OH, MN; в работе AK, HI, NE, NM, SD, ID | Бриф для рейтингов перед стартом |
 | 2026-12-14 | Четвёртая партия, 10 рейтингов (отчёт content-pipeline/reports/rankings-written-2026-12-14d.md): lowest-city (Census + USGS), oldest-power-plant, largest-hydroelectric-plant, battery-storage (EIA-860 2024), high-hazard-dams (USACE NID), tobacco-tax-revenue, alcohol-tax-revenue, corporate-income-tax-revenue, state-liquor-store-revenue (Census ASFIN 2023), do-not-call-registrations (FTC DNC FY2025). Фото в wwwroot/images/rankings/december-14d, залиты в Bunny | Через 4 недели показы; налоговые страницы сравнить с severance |
+| 2026-12-15 | Шестая партия, 20 рейтингов агентами (отчёт content-pipeline/reports/rankings-written-2026-12-15b.md): законы pepper-spray, taser-stun-gun, brass-knuckles, body-armor, hitchhiking, kratom, suppressor, cottage-food; GNIS lakes, islands, waterfalls, mountains; NID dams, oldest-dam; Census fastest-shrinking-county; ASFIN higher-education-spending, parks-and-recreation-spending, sales-tax-revenue, income-tax-revenue; cybercrime-by-state обновлён на IC3 2025 (старая версия в ranking-history/crime/cybercrime-by-state/2026-08-13.yml). Генератор tmp/rankings-dec15b (build.py + page_<slug>.py), бриф агентов BRIEF.md, проверка CHECK-BRIEF.md | Законы с датами: NY pepper spray A1838 (на подписи у губернатора), NY body armor Heeter v. James (2-й округ), NYC stun gun cert (конференция 8.01.2027), Колорадо cottage food с 1.01.2027, Кентукки kratom с 1.07.2027; states-with-no-natural-lakes: Trout Pond в WV |
 | 2026-12-15 | Пятая партия, 10 рейтингов (отчёт content-pipeline/reports/rankings-written-2026-12-15.md): prison-spending, highway-spending, public-welfare-spending, state-debt-interest, estate-tax-revenue, real-estate-transfer-tax-revenue (Census ASFIN 2023), birth-rate, death-rate (Census V2025), largest-coal-power-plant, largest-natural-gas-power-plant (EIA-860 2024). Отклонены: sports-betting revenue, state police spending, parks spending, vehicle license revenue (разная классификация по штатам). Фото в wwwroot/images/rankings/december-15, залиты в Bunny | Через 4 недели показы; проверить, берут ли birth-rate и death-rate широкий спрос |
 | 2026-12-14 | Третья партия, 10 рейтингов (отчёт content-pipeline/reports/rankings-written-2026-12-14c.md): korean-war-deaths (NARA), least-densely-populated-county (Census V2025 + Gazetteer), highest-city (Census V2025 + USGS GNIS/3DEP), tallest-dam (USACE NID), robocall-complaints (FTC DNC FY2025), severance-tax-revenue (Census ASFIN 2023), largest-school-district (Census F-33), largest-power-plant, largest-solar-farm, largest-wind-farm (EIA-860 2024). Фото Unsplash в wwwroot/images/rankings/december-14c, залиты в Bunny | Через 4 недели показы; robocalls: Иллинойс и Невада почти вровень, при новых данных проверить лидера |
 | 2026-12-14 | Ещё 10 рейтингов (отчёт content-pipeline/reports/rankings-written-2026-12-14b.md): fastest-shrinking-city, fastest-growing-county, most-densely-populated-county (Census V2025 + Gazetteer), state-debt-per-capita, state-tax-revenue-per-capita (Census ASFIN 2023), crypto-scam-losses (FBI IC3 2025), vietnam-war-deaths (NARA), unesco-world-heritage-sites, world-series-wins, stanley-cup-wins. Фото Unsplash в wwwroot/images/rankings/december-14b, december-14 и 14b залиты в Bunny | Через 4 недели показы новых страниц |

@@ -131,7 +131,7 @@
 
 | # | slug | Угол | Источник | Статус |
 |---|---|---|---|---|
-| 190 | geography/islands-by-state | Аляска — тысячи островов | USGS | [ ] |
+| 190 | geography/islands-by-state | Аляска — тысячи островов | USGS | [x] Написано 2026-12-15 (партия 6), 50 штатов, USGS GNIS |
 | 191 | geography/mountains-over-14000-feet-by-state | Колорадо — больше всего «четырнадцатитысячников» | USGS | [ ] |
 | 192 | geography/largest-dam-by-state | Плотина Гувера и Гранд-Кули | USACE NID | [x] Написано 2026-12-14 как geography/tallest-dam-by-state, 50 штатов, без хвостохранилищ |
 | 193 | geography/longest-bridge-by-state | Мост через озеро Пончартрейн | FHWA | [ ] |
@@ -216,10 +216,10 @@
 
 | # | slug | Угол | Источник | Статус |
 |---|---|---|---|---|
-| 245 | law/suppressor-legality-by-state | Глушители легальны в большинстве штатов, но с федеральной регистрацией | ATF, state codes | [ ] |
-| 246 | law/taser-stun-gun-laws-by-state | Шокеры: от свободной продажи до лицензии | state codes | [ ] |
-| 247 | law/pepper-spray-laws-by-state | Объём баллона и возраст | state codes | [ ] |
-| 248 | law/body-armor-laws-by-state | Бронежилеты для гражданских | state codes | [ ] |
+| 245 | law/suppressor-legality-by-state | Глушители легальны в большинстве штатов, но с федеральной регистрацией | ATF, state codes | [x] Написано 2026-12-15 (партия 6) как law/suppressor-laws-by-state, 50 штатов |
+| 246 | law/taser-stun-gun-laws-by-state | Шокеры: от свободной продажи до лицензии | state codes | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 247 | law/pepper-spray-laws-by-state | Объём баллона и возраст | state codes | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 248 | law/body-armor-laws-by-state | Бронежилеты для гражданских | state codes | [x] Написано 2026-12-15 (партия 6), 50 штатов |
 | 249 | law/open-carry-laws-by-state | Открытое ношение против скрытого | state codes, Giffords | [ ] |
 | 250 | law/red-flag-laws-by-state | Изъятие оружия по решению суда | state codes | [ ] |
 | 251 | law/minimum-age-to-buy-a-gun-by-state | Винтовка и пистолет — разный возраст | ATF, state codes | [ ] |
@@ -241,7 +241,7 @@
 |---|---|---|---|---|
 | 258 | law/smoking-in-cars-with-children-laws | Запрет курить в машине с детьми | state codes | [ ] |
 | 259 | law/indoor-smoking-bans-by-state | Бары и рестораны без дыма | CDC STATE System | [ ] |
-| 260 | law/kratom-laws-by-state | Кратом: запреты и регулирование | state codes | [ ] |
+| 260 | law/kratom-laws-by-state | Кратом: запреты и регулирование | state codes | [x] Написано 2026-12-15 (партия 6), 50 штатов |
 | 261 | law/delta-8-thc-laws-by-state | Лазейка закона о конопле 2018 года | state codes | [ ] |
 | 262 | law/psilocybin-laws-by-state | Орегон и Колорадо легализовали грибы | state codes | [ ] |
 
@@ -249,7 +249,7 @@
 
 | # | slug | Угол | Источник | Статус |
 |---|---|---|---|---|
-| 263 | law/cottage-food-laws-by-state | Продажа домашней выпечки | Institute for Justice | [ ] |
+| 263 | law/cottage-food-laws-by-state | Продажа домашней выпечки | Institute for Justice | [x] Написано 2026-12-15 (партия 6), 50 штатов, законы штатов |
 | 264 | food/bbq-styles-by-state | Техас, Канзас-Сити, Мемфис, Каролины | editorial | [ ] |
 | 265 | food/wineries-by-state | Калифорния и неожиданные винодельческие штаты | TTB | [ ] |
 | 266 | food/farmers-markets-by-state | Фермерские рынки | USDA AMS | [ ] |
@@ -790,7 +790,7 @@
 | 668 | geography/sand-dunes-by-state | Geography Facts | Великие песчаные дюны Колорадо — самые высокие в Северной Америке | NPS | [ ] |
 | 669 | geography/deserts-by-state | Geography Facts | Мохаве, Сонора, Чиуауа, Большой Бассейн | USGS | [ ] |
 | 670 | geography/wetlands-by-state | Geography Facts | Болота Луизианы и Эверглейдс | USFWS NWI | [ ] |
-| 671 | geography/lakes-by-state | Geography Facts | «Земля 10 000 озёр» против 3 миллионов озёр Аляски | USGS | [ ] |
+| 671 | geography/lakes-by-state | Geography Facts | «Земля 10 000 озёр» против 3 миллионов озёр Аляски | USGS | [x] Написано 2026-12-15 (партия 6), 50 штатов, USGS GNIS |
 | 672 | geography/major-rivers-by-state | Geography Facts | Главные реки каждого штата | USGS | [ ] |
 | 673 | geography/state-capitals-on-rivers | Geography Facts | Большинство столиц стоят на реках | editorial | [ ] |
 | 674 | geography/most-common-county-name | Geography Facts | Округ Вашингтон есть в 31 штате | Census | [ ] |
@@ -873,7 +873,7 @@
 |---|---|---|---|---|---|
 | 742 | geography/national-seashores-by-state | Outdoors & Recreation | Национальные побережья и озёрные берега | NPS | [ ] |
 | 743 | geography/wilderness-areas-by-state | Outdoors & Recreation | Аляска — больше всего дикой природы под охраной | Wilderness.net | [ ] |
-| 744 | geography/waterfalls-by-state | Outdoors & Recreation | Число водопадов | USGS, state tourism | [ ] |
+| 744 | geography/waterfalls-by-state | Outdoors & Recreation | Число водопадов | USGS, state tourism | [x] Написано 2026-12-15 (партия 6), 49 штатов (в Делавэре нет названных водопадов) |
 | 745 | geography/natural-arches-by-state | Outdoors & Recreation | Национальный парк Арки, Юта | NPS | [ ] |
 | 746 | culture/vice-presidents-born-by-state | Famous People | Родина вице-президентов, проверить лидера | Senate.gov | [ ] |
 | 747 | culture/supreme-court-justices-by-state | Famous People | Судьи Верховного суда по штатам | supremecourt.gov | [ ] |
@@ -1255,3 +1255,13 @@
 | 1040 | demographics/death-rate-by-state | Population & People | Западная Вирджиния; в 17 штатах смертей больше, чем рождений | Census V2025 | [x] Написано 2026-12-15, 50 штатов |
 | 1041 | infrastructure/largest-coal-power-plant-by-state | Energy | Plant Bowen, Джорджия; в 10 штатах угольных станций нет | EIA-860 | [x] Написано 2026-12-15, 40 штатов |
 | 1042 | infrastructure/largest-natural-gas-power-plant-by-state | Energy | West County, Флорида; 6 из 10 крупнейших во Флориде | EIA-860 | [x] Написано 2026-12-15, 48 штатов |
+| 1043 | law/hitchhiking-laws-by-state | Driving Laws | Кентукки запретил в 2026; Юта и Вайоминг сняли запрет | state codes | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 1044 | law/brass-knuckles-laws-by-state | Guns & Weapons | Калифорния строже всех; Техас разрешил в 2019 | state codes | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 1045 | geography/mountains-by-state | Geography Facts | Калифорния 5 599 названных вершин; самое частое имя Round Mountain | USGS GNIS | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 1046 | infrastructure/dams-by-state | Infrastructure | Техас 7 400; плотины против паводков 1950–60-х | USACE NID | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 1047 | infrastructure/oldest-dam-by-state | Infrastructure | Ипсвич, Массачусетс, 1637 | USACE NID | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 1048 | demographics/fastest-shrinking-county-by-state | Population & People | Ривз, Техас −17,67% (закрыт центр содержания) | Census V2025 | [x] Написано 2026-12-15 (партия 6), 45 штатов |
+| 1049 | government/higher-education-spending-per-capita-by-state | Government | Юта первая, Флорида последняя | Census ASFIN / unit files 2023 | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 1050 | government/parks-and-recreation-spending-per-capita-by-state | Government | Делавэр первый; Висконсин последний | Census ASFIN 2023 | [x] Написано 2026-12-15 (партия 6), 50 штатов |
+| 1051 | taxes/sales-tax-revenue-per-capita-by-state | Taxes | Гавайи (GET); 5 штатов без налога | Census ASFIN 2023 | [x] Написано 2026-12-15 (партия 6), 45 штатов |
+| 1052 | taxes/income-tax-revenue-per-capita-by-state | Taxes | Орегон; 7 штатов без налога | Census ASFIN 2023 | [x] Написано 2026-12-15 (партия 6), 43 штата |
