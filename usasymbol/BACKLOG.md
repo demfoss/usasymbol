@@ -1,6 +1,6 @@
 # Бэклог рейтингов
 
-**Всего: 1 014 тем** — №1–100 в PLAN.md, №101–1014 здесь. Темп 20–30 в день → ~35–50 рабочих дней.
+**Всего: 1 042 темы** — №1–100 в PLAN.md, №101–1042 здесь. Темп 20–30 в день → ~35–50 рабочих дней.
 
 | Пачка | № | Тем | Фокус |
 |---|---|---|---|
@@ -133,7 +133,7 @@
 |---|---|---|---|---|
 | 190 | geography/islands-by-state | Аляска — тысячи островов | USGS | [ ] |
 | 191 | geography/mountains-over-14000-feet-by-state | Колорадо — больше всего «четырнадцатитысячников» | USGS | [ ] |
-| 192 | geography/largest-dam-by-state | Плотина Гувера и Гранд-Кули | USACE NID | [ ] |
+| 192 | geography/largest-dam-by-state | Плотина Гувера и Гранд-Кули | USACE NID | [x] Написано 2026-12-14 как geography/tallest-dam-by-state, 50 штатов, без хвостохранилищ |
 | 193 | geography/longest-bridge-by-state | Мост через озеро Пончартрейн | FHWA | [ ] |
 | 194 | geography/area-codes-by-state | Калифорния — больше всего телефонных кодов | NANPA | [ ] |
 | 195 | geography/zip-codes-by-state | Почтовые индексы по штатам | USPS | [ ] |
@@ -795,7 +795,7 @@
 | 673 | geography/state-capitals-on-rivers | Geography Facts | Большинство столиц стоят на реках | editorial | [ ] |
 | 674 | geography/most-common-county-name | Geography Facts | Округ Вашингтон есть в 31 штате | Census | [ ] |
 | 675 | geography/most-common-city-name | Geography Facts | Одинаковые названия городов в разных штатах | USGS GNIS | [ ] |
-| 676 | geography/highest-town-by-state | Geography Facts | Ледвилл, Колорадо — самый высокий город (10 152 фута) | USGS | [ ] |
+| 676 | geography/highest-town-by-state | Geography Facts | Ледвилл, Колорадо — самый высокий город (10 152 фута) | USGS | [x] Написано 2026-12-14 как geography/highest-city-by-state, города от 5 000 жителей (Ледвилл не проходит порог) |
 | 677 | geography/second-largest-city-by-state | Geography Facts | Второй город каждого штата | Census | [x] Написано 2026-12-14, 49 штатов |
 | 678 | geography/smallest-town-by-state | Geography Facts | Самые маленькие города | Census | [x] Написано 2026-12-14, 49 штатов |
 | 679 | geography/longest-tunnel-by-state | Geography Facts | Самые длинные тоннели | FHWA | [ ] |
@@ -1227,4 +1227,31 @@
 | 1012 | economy/self-storage-per-capita-by-state | Housing & Property | Склады самостоятельного хранения | SSA industry data | [ ] |
 | 1013 | economy/gun-stores-per-capita-by-state | Guns & Weapons | Лицензированные продавцы оружия | ATF FFL | [ ] |
 | 1014 | economy/hair-salons-per-capita-by-state | Jobs & Wages | Парикмахерские | Census CBP | [ ] |
-
+| 1015 | government/korean-war-deaths-by-state | History | Гавайи — больше всех на душу населения | NARA | [x] Написано 2026-12-14, 50 штатов |
+| 1016 | geography/least-densely-populated-county-by-state | Geography Facts | Юкон-Коюкук, Аляска; Лавинг, Техас | Census | [x] Написано 2026-12-14, 50 штатов |
+| 1017 | crime/robocall-complaints-by-state | Crime & Safety | Иллинойс и Невада почти вровень по жалобам на робозвонки | FTC Do Not Call Data Book | [x] Написано 2026-12-14, 50 штатов |
+| 1018 | taxes/severance-tax-revenue-by-state | Taxes | Северная Дакота и Аляска — налог на нефть | Census ASFIN | [x] Написано 2026-12-14, 33 штата |
+| 1019 | education/largest-school-district-by-state | Schools & Education | Нью-Йорк — 847 тыс. учеников | Census F-33 | [x] Написано 2026-12-14, 50 штатов |
+| 1020 | infrastructure/largest-power-plant-by-state | Energy | Гранд-Кули | EIA-860 | [x] Написано 2026-12-14, 50 штатов |
+| 1021 | infrastructure/largest-solar-farm-by-state | Energy | Флорида — фермы ровно по 74,9 МВт | EIA-860 | [x] Написано 2026-12-14, 49 штатов |
+| 1022 | infrastructure/largest-wind-farm-by-state | Energy | Техас; первая морская ветроферма — Род-Айленд | EIA-860 | [x] Написано 2026-12-14, 43 штата |
+| 1023 | geography/lowest-city-by-state | Geography Facts | Калипатрия −180 футов; самый низкий город Колорадо выше самого высокого города в 36 штатах | Census + USGS GNIS/3DEP | [x] Написано 2026-12-14, 49 штатов |
+| 1024 | infrastructure/oldest-power-plant-by-state | Energy | Whiting, Висконсин, 1891 | EIA-860 | [x] Написано 2026-12-14, 50 штатов |
+| 1025 | infrastructure/largest-hydroelectric-plant-by-state | Energy | Гранд-Кули; в Делавэре и Миссисипи ГЭС нет | EIA-860 | [x] Написано 2026-12-14, 48 штатов |
+| 1026 | infrastructure/battery-storage-by-state | Energy | Калифорния 11,8 ГВт, Moss Landing | EIA-860 | [x] Написано 2026-12-14, 42 штата |
+| 1027 | infrastructure/high-hazard-dams-by-state | Infrastructure | Северная Каролина — больше всего плотин высокой опасности | USACE NID | [x] Написано 2026-12-14, 50 штатов |
+| 1028 | taxes/tobacco-tax-revenue-by-state | Taxes | Нью-Гэмпшир — сигареты для соседей | Census ASFIN | [x] Написано 2026-12-14, 50 штатов |
+| 1029 | taxes/alcohol-tax-revenue-by-state | Taxes | Вашингтон; контрольные штаты внизу | Census ASFIN | [x] Написано 2026-12-14, 50 штатов |
+| 1030 | taxes/corporate-income-tax-revenue-by-state | Taxes | Нью-Йорк; 5 штатов без налога | Census ASFIN | [x] Написано 2026-12-14, 45 штатов |
+| 1031 | taxes/state-liquor-store-revenue-by-state | Taxes | Нью-Гэмпшир — магазины на трассах | Census ASFIN | [x] Написано 2026-12-14, 16 штатов |
+| 1032 | government/do-not-call-registrations-by-state | Government | Нью-Гэмпшир — больше всего номеров в реестре | FTC Do Not Call Data Book | [x] Написано 2026-12-14, 50 штатов |
+| 1033 | government/prison-spending-per-capita-by-state | Government | Аляска — штат сам ведёт все тюрьмы и местные изоляторы | Census ASFIN | [x] Написано 2026-12-15, 50 штатов |
+| 1034 | government/highway-spending-per-capita-by-state | Government | Аляска $2 005 на жителя; Невада меньше всех | Census ASFIN | [x] Написано 2026-12-15, 50 штатов |
+| 1035 | government/public-welfare-spending-per-capita-by-state | Government | Калифорния, Medi-Cal | Census ASFIN | [x] Написано 2026-12-15, 50 штатов |
+| 1036 | government/state-debt-interest-per-capita-by-state | Government | Коннектикут платит больше всех процентов; Флорида меньше всех | Census ASFIN | [x] Написано 2026-12-15, 50 штатов |
+| 1037 | taxes/estate-tax-revenue-by-state | Taxes | Массачусетс; налог на наследство только в 16 штатах | Census ASFIN | [x] Написано 2026-12-15, 16 штатов |
+| 1038 | taxes/real-estate-transfer-tax-revenue-by-state | Taxes | Делавэр — пляжные дома; Техас без налога | Census ASFIN | [x] Написано 2026-12-15, 29 штатов |
+| 1039 | demographics/birth-rate-by-state | Population & People | Юта 13,3 на 1 000, Вермонт 7,7 | Census V2025 | [x] Написано 2026-12-15, 50 штатов |
+| 1040 | demographics/death-rate-by-state | Population & People | Западная Вирджиния; в 17 штатах смертей больше, чем рождений | Census V2025 | [x] Написано 2026-12-15, 50 штатов |
+| 1041 | infrastructure/largest-coal-power-plant-by-state | Energy | Plant Bowen, Джорджия; в 10 штатах угольных станций нет | EIA-860 | [x] Написано 2026-12-15, 40 штатов |
+| 1042 | infrastructure/largest-natural-gas-power-plant-by-state | Energy | West County, Флорида; 6 из 10 крупнейших во Флориде | EIA-860 | [x] Написано 2026-12-15, 48 штатов |
