@@ -1,0 +1,16 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@using USASymbol.Helpers
+@*
+    One contextual link to the sister site National Symbol (same editor), only on pages mapped in
+    Content/data/sister-links.json; renders nothing elsewhere. Followed link: no rel (nationalsymbol.org is also on the dofollow list in Extensions/LinkUrlExtensions.cs).
+*@
+@{
+    var sister = SisterLinks.For(Env.ContentRootPath, Context.Request.Path.Value);
+}
+@if (sister != null)
+{
+    <aside class="wc-sister" aria-label="On @SisterLinks.SiteName">
+        <p class="wc-sister__kicker">@sister.Kicker</p>
+        <p class="wc-sister__line"><a class="wc-sister__link" href="@SisterLinks.Href(sister)">@sister.Title <span aria-hidden="true">→</span></a> <span class="wc-sister__site">on @SisterLinks.SiteName, our sister site</span></p>
+    </aside>
+}

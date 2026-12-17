@@ -30,6 +30,9 @@ public static class LinkUrlExtensions
         "www.goairports.org",
         "vehiclelogos.org",
         "www.vehiclelogos.org",
+        // Own sister site (same editor): world countries, national symbols and rankings.
+        "nationalsymbol.org",
+        "www.nationalsymbol.org",
     };
 
     public static bool IsExternalUrl(this string? url)
