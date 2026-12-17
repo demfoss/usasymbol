@@ -1,0 +1,33 @@
+@using USASymbol.Models.Content
+@model List<SecondarySong>
+@* Other official songs of the state (song pages, section "other-state-songs"). *@
+@{
+    var songs = (Model ?? new List<SecondarySong>()).Where(s => !string.IsNullOrWhiteSpace(s.Name)).ToList();
+}
+@if (songs.Count > 0)
+{
+    <div class="wc-table-wrap" role="region" tabindex="0" aria-label="Other state songs, scrollable table">
+        <table class="wc-table wc-table--roomy">
+            <thead>
+                <tr>
+                    <th scope="col">Song</th>
+                    <th scope="col">Designation</th>
+                    <th scope="col">Writer</th>
+                    <th scope="col" class="wc-num">Year</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var song in songs)
+                {
+                    var writer = string.Join(" / ", new[] { song.Composer, song.Lyricist }.Where(w => !string.IsNullOrWhiteSpace(w)));
+                    <tr>
+                        <td>@song.Name</td>
+                        <td>@song.Designation</td>
+                        <td>@(string.IsNullOrWhiteSpace(writer) ? "N/A" : writer)</td>
+                        <td class="wc-num">@song.Year</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

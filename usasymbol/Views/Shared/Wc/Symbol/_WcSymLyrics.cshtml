@@ -1,0 +1,80 @@
+@using USASymbol.Models.Content
+@using USASymbol.Extensions
+@model SongContent
+@*
+    Song lyrics: public-domain / editor-supplied verses with a copy button, or a copyright note + outside link.
+    The copy button is wired by the small inline script below.
+*@
+@{
+    var hasVerses = (Model.LyricsIsPublicDomain || Model.LyricsIsUserProvided)
+        && Model.LyricsVerses?.Any(v => !string.IsNullOrWhiteSpace(v)) == true;
+    var songName = string.IsNullOrWhiteSpace(Model.Name) ? "this song" : Model.Name;
+    var textId = $"lyrics-text-{Guid.NewGuid():N}";
+    var copyId = $"lyrics-copy-{Guid.NewGuid():N}";
+}
+<div class="wc-sym-lyrics">
+    <div class="wc-sym-lyrics__head">
+        <p class="wc-eyebrow"><i class="fa-solid fa-quote-left" aria-hidden="true"></i> Lyrics</p>
+        @if (hasVerses)
+        {
+            <button id="@copyId" type="button" class="wc-btn" data-copy-lyrics="@textId">
+                <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                <span>Copy lyrics</span>
+            </button>
+        }
+    </div>
+    @if (hasVerses)
+    {
+        <div id="@textId" class="wc-sym-lyrics__text">
+            @foreach (var verse in Model.LyricsVerses!.Where(v => !string.IsNullOrWhiteSpace(v)))
+            {
+                <p>@verse.Trim()</p>
+            }
+        </div>
+        @if (Model.LyricsIsUserProvided || !string.IsNullOrWhiteSpace(Model.LyricsSourceUrl))
+        {
+            <p class="wc-sym-note">
+                @(Model.LyricsIsPublicDomain ? "Public domain lyrics." : "Lyrics supplied by the site editor.")
+                @if (!string.IsNullOrWhiteSpace(Model.LyricsSourceUrl))
+                {
+                    <a href="@Model.LyricsSourceUrl" target="_blank" rel="noopener noreferrer">@(string.IsNullOrWhiteSpace(Model.LyricsSourceName) ? "Source" : Model.LyricsSourceName)</a>
+                }
+            </p>
+        }
+    }
+    else
+    {
+        <p class="wc-sym-lyrics__note">
+            @(string.IsNullOrWhiteSpace(Model.LyricsNote)
+                ? $"{songName} remains under copyright, so its full lyrics are not reproduced here."
+                : Model.LyricsNote.RenderAutoLinks())
+        </p>
+        @if (!string.IsNullOrWhiteSpace(Model.LyricsSourceUrl))
+        {
+            <p><a class="wc-sym-go wc-sym-go--out" href="@Model.LyricsSourceUrl" target="_blank" rel="noopener noreferrer">Read the full lyrics</a></p>
+        }
+    }
+</div>
+@if (hasVerses)
+{
+    <script>
+    (() => {
+        const button = document.getElementById('@copyId');
+        const lyrics = document.getElementById('@textId');
+        if (!button || !lyrics) return;
+        button.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(lyrics.innerText.trim());
+                button.querySelector('span').textContent = 'Copied';
+                button.querySelector('i').className = 'fa-solid fa-check';
+                window.setTimeout(() => {
+                    button.querySelector('span').textContent = 'Copy lyrics';
+                    button.querySelector('i').className = 'fa-regular fa-copy';
+                }, 1800);
+            } catch {
+                window.getSelection()?.selectAllChildren(lyrics);
+            }
+        });
+    })();
+    </script>
+}

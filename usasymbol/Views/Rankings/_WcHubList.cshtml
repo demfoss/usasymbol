@@ -1,0 +1,30 @@
+@using System.Globalization
+@model (IReadOnlyList<USASymbol.Models.ViewModels.RankingDirectoryEntry> Items, bool ShowCategory, int Start)
+@*
+    Ranking list rows for the rankings hub, category hubs and tag pages (Rankings hub mockup "All rankings A–Z"):
+    title, the ranking's one-line summary, then topic · data year · updated. Whole row is the link.
+*@
+<ol role="list" class="rkh-list" start="@Model.Start">
+    @foreach (var item in Model.Items)
+    {
+        var topic = Model.ShowCategory ? item.CategoryTitle : (string.IsNullOrWhiteSpace(item.Topic) ? item.CategoryTitle : item.Topic);
+        <li>
+            <a class="rkh-row" href="@item.Url">
+                <span class="rkh-row__body">
+                    <span class="rkh-row__title">@item.Title</span>
+                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                    {
+                        <span class="rkh-row__desc">@item.Description</span>
+                    }
+                    <span class="rkh-row__meta">
+                        <span>@topic</span>
+                        @if (item.DataYear.HasValue) { <span>@item.DataYear data</span> }
+                        @if (!string.IsNullOrWhiteSpace(item.Source)) { <span class="rkh-row__src">@item.Source</span> }
+                        @if (item.Updated.HasValue) { <span>Updated <time datetime="@item.Updated.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@item.Updated.Value.ToString("MMM yyyy", CultureInfo.InvariantCulture)</time></span> }
+                    </span>
+                </span>
+                <span class="rkh-row__arrow" aria-hidden="true">→</span>
+            </a>
+        </li>
+    }
+</ol>

@@ -1,0 +1,28 @@
+@model USASymbol.Models.ViewModels.Wc.WcLinkTiles
+@* Link tiles: with Icon -> 72px tile with round icon + sub line; without -> 48px text tile. *@
+@{
+    var anyIcon = Model.Items.Any(i => !string.IsNullOrWhiteSpace(i.Icon));
+}
+@if (Model.Items.Count > 0)
+{
+    <ul role="list" class="wc-tiles @(anyIcon ? "wc-tiles--icon" : "")" aria-label="@Model.Label">
+        @foreach (var t in Model.Items)
+        {
+            var hasIcon = !string.IsNullOrWhiteSpace(t.Icon);
+            <li>
+                <a class="wc-tile @(hasIcon ? "wc-tile--icon" : "") @(t.Accent ? "wc-tile--accent" : "")" href="@t.Href">
+                    @if (hasIcon)
+                    {
+                        <span class="wc-tile__icon" aria-hidden="true"><i class="@t.Icon"></i></span>
+                        <span class="wc-tile__body"><span>@t.Title</span>@if (!string.IsNullOrWhiteSpace(t.Sub)) {<span class="wc-tile__sub">@t.Sub</span>}</span>
+                        <span class="wc-tile__arrow" aria-hidden="true">→</span>
+                    }
+                    else
+                    {
+                        <span class="wc-tile__body"><span>@t.Title <span aria-hidden="true">→</span></span>@if (!string.IsNullOrWhiteSpace(t.Sub)) {<span class="wc-tile__sub">@t.Sub</span>}</span>
+                    }
+                </a>
+            </li>
+        }
+    </ul>
+}

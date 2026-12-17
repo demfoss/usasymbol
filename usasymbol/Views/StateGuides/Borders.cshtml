@@ -3,6 +3,7 @@
 @model BorderDetailViewModel
 
 @inject IImageUrlService Images
+@using USASymbol.Models.ViewModels.Wc
 
 @{
     const string baseUrl = "https://usasymbol.com";
@@ -194,1030 +195,454 @@
     ViewData["OgImage"] = ogImage;
     ViewData["OgType"] = "article";
     ViewData["Canonical"] = canonicalUrl;
+    ViewData["Wc"] = true;
+
+    // White Cube map: the state in cobalt, its neighbours in the light map tone (labels stay readable).
+    var bdMap = new WcHighlightMap
+    {
+        Id = "bd-map",
+        AriaLabel = borderContent.Map?.ImageAlt ?? $"Map of {Model.State.Name} and the states that border it.",
+        DataAttributes = $"data-border-map data-current-state=\"{currentStateCode.ToLowerInvariant()}\"",
+    };
+    if (!string.IsNullOrEmpty(currentStateCode))
+    {
+        bdMap.Fills[currentStateCode] = "#1F3BB3";
+        bdMap.LabelFills[currentStateCode] = "#FFFFFF";
+    }
+    foreach (var nc in borderingStateCodes)
+    {
+        bdMap.Fills[nc.ToUpperInvariant()] = "#A9B8F0";
+        bdMap.LabelFills[nc.ToUpperInvariant()] = "#111111";
+    }
+    var bdSummary = borderContent.BorderSummary;
+    var bdWater = bdSummary == null ? null
+        : !string.IsNullOrWhiteSpace(bdSummary.OceanBorders) && bdSummary.OceanBorders != "None" ? bdSummary.OceanBorders
+        : !string.IsNullOrWhiteSpace(bdSummary.GreatLakeBorders) ? bdSummary.GreatLakeBorders : "None";
+    var bdSlotCount = 0;
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
+}
 <style>
-    h2[id], h3[id], section[id], div[id] {
-        scroll-margin-top: 100px;
-    }
-
-    .borders-page {
-        color: #0f172a;
-    }
-
-    .subsection-anchor {
-        scroll-margin-top: 100px;
-    }
-
-    .map-caption {
-        font-style: italic;
-        color: #64748b;
-        text-align: center;
-    }
-
-    .border-card-link {
-        text-decoration: none;
-        color: inherit;
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-    }
-
-    .border-card {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-    }
-
-    .border-card .bd-card-body {
-        flex: 1 1 auto;
-    }
-
-    .border-map-shell {
-        background:
-            radial-gradient(circle at top left, rgba(59, 130, 246, 0.14), transparent 34%),
-            linear-gradient(135deg, #f8fbff 0%, #eef4ff 100%);
-    }
-
-    .border-map-frame {
-        box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.8),
-            0 24px 48px -30px rgba(15, 23, 42, 0.4);
-    }
-
-    .borders-page .rounded-sm,
-    .borders-page .rounded,
-    .borders-page .rounded-md,
-    .borders-page .rounded-lg,
-    .borders-page .rounded-xl,
-    .borders-page .rounded-2xl,
-    .borders-page .rounded-3xl,
-    .borders-page .rounded-full,
-    .borders-page .rounded-\[1\.5rem\],
-    .borders-page .rounded-\[2rem\] {
-        border-radius: 0 !important;
-    }
-
-    .borders-page .shadow-md,
-    .borders-page .shadow-lg,
-    .borders-page .shadow-xl,
-    .borders-page .shadow-2xl {
-        box-shadow: none !important;
-    }
-
-    .borders-page .border-card-link:hover .border-card {
-        transform: none;
-        box-shadow: none;
-    }
-
-    .borders-hero-map {
-        position: relative;
-        overflow: hidden;
-    }
-
-    .borders-hero-map svg {
-        display: block;
-        width: 100%;
-        height: auto;
-    }
-
-    .borders-hero-map .map-state {
-        transition: fill .18s ease, opacity .18s ease;
-    }
-
-    .borders-hero-map .map-state--base {
-        fill: #dbe4f0;
-    }
-
-    .borders-hero-map .map-state--neighbor {
-        fill: #15803d;
-    }
-
-    .borders-hero-map .map-state--current {
-        fill: #b91c1c;
-    }
-
-    .borders-page .toc-link,
-    .borders-page .toc-mobile-link,
-    .borders-page .border-card,
-    .borders-page details,
-    .borders-page #sources > div,
-    .borders-page #faq > div,
-    .borders-page .border-map-shell,
-    .borders-page .border-map-frame {
-        border-radius: 0 !important;
-    }
-
-    .borders-page #faq > div,
-    .borders-page #sources > div,
-    .borders-page details,
-    .borders-page .toc-mobile-link {
-        background: #fff !important;
-        border-color: #e2e8f0 !important;
-    }
-
-    .borders-page #tocOverlay #tocDrawer,
-    .borders-page #tocOverlay .sticky {
-        border-radius: 0 !important;
-    }
-
-    /* ── Border State Drawer ────────────────────────────────── */
-    .bd-drawer-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 1500;
-        background: rgba(15, 23, 42, 0.32);
-    }
-    .bd-drawer {
-        position: fixed;
-        top: 0;
-        right: 0;
-        z-index: 1600;
-        width: min(400px, 100vw);
-        height: 100dvh;
-        transform: translateX(100%);
-        transition: transform 0.28s ease;
-        overflow: hidden;
-    }
+    /* Border state drawer (dialog) */
+    .bd-drawer-backdrop { position: fixed; inset: 0; z-index: 1500; background: rgba(17, 17, 17, 0.4); }
+    .bd-drawer { position: fixed; top: 0; right: 0; z-index: 1600; width: min(420px, 100vw); height: 100dvh; transform: translateX(100%); transition: transform 0.28s ease; overflow: hidden; font-family: var(--wc-font); }
     .bd-drawer.bd-drawer--open { transform: translateX(0); }
-    .bd-drawer__inner {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        background: #fff;
-        box-shadow: -18px 0 44px rgba(15, 23, 42, 0.18);
-    }
-    .bd-drawer__close {
-        align-self: flex-end;
-        margin: 0.875rem 0.875rem 0 0;
-        width: 2.5rem;
-        height: 2.5rem;
-        border: 1px solid #e2e8f0;
-        background: #fff;
-        color: #475569;
-        font-size: 1.1rem;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-    }
-    .bd-drawer__close:hover { background: #f1f5f9; }
+    .bd-drawer__inner { display: flex; flex-direction: column; height: 100%; background: #FFFFFF; border-left: 1px solid var(--wc-ink); }
+    .bd-drawer__close { align-self: flex-end; margin: 12px 12px 0 0; width: 44px; height: 44px; border: 1px solid var(--wc-control); border-radius: var(--wc-r); background: #FFFFFF; color: var(--wc-ink); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .bd-drawer__close:hover { border-color: var(--wc-ink); }
     .bd-drawer__body { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; }
-    .bd-drawer__park-img-wrap { position: relative; overflow: hidden; aspect-ratio: 16/9; }
+    .bd-drawer__park-img-wrap { position: relative; overflow: hidden; aspect-ratio: 16/9; margin: 12px 24px 0; border-radius: var(--wc-r); }
     .bd-drawer__park-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .bd-drawer__park-overlay {
-        position: absolute; bottom: 0; left: 0; right: 0;
-        padding: 0.5rem 0.9rem 0.6rem;
-        background: linear-gradient(to top, rgba(15,23,42,.75), transparent);
-    }
-    .bd-drawer__park-overlay p { margin: 0; color: #fff; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.04em; }
-    .bd-drawer__hero { padding: 1.1rem 1.25rem 1rem; border-bottom: 1px solid #e2e8f0; }
-    .bd-drawer__badge {
-        display: inline-block; padding: 0.2rem 0.55rem; border: 1px solid #cbd5e1;
-        background: #f8fafc; color: #475569; font-size: 0.65rem; font-weight: 800;
-        text-transform: uppercase; letter-spacing: 0.16em; margin-bottom: 0.45rem;
-    }
-    .bd-drawer__title { font-size: clamp(1.2rem, 4vw, 1.55rem); font-weight: 700; color: #0f172a; line-height: 1.1; margin: 0; }
-    .bd-drawer__meta { display: grid; gap: 0.55rem; padding: 0.9rem 1.25rem; border-bottom: 1px solid #e2e8f0; }
-    .bd-drawer__meta-row { display: flex; align-items: center; gap: 0.65rem; }
-    .bd-drawer__meta-label { flex-shrink: 0; width: 52px; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; }
-    .bd-drawer__meta-value { display: inline-flex; align-items: center; padding: 0.18rem 0.5rem; min-height: 1.6rem; background: #f1f5f9; color: #334155; font-size: 0.78rem; font-weight: 600; }
-    .bd-drawer__desc { padding: 0.9rem 1.25rem 0; font-size: 0.875rem; color: #334155; line-height: 1.7; margin: 0; }
-    .bd-drawer__paras { padding: 0 1.25rem 1.5rem; }
-    .bd-drawer__paras p { font-size: 0.85rem; color: #475569; line-height: 1.7; margin: 0 0 0.75rem; }
-    .bd-drawer__paras p:last-child { margin-bottom: 0; }
-    .bd-drawer__footer { position: sticky; bottom: 0; padding: 0.875rem 1.25rem 1rem; border-top: 1px solid #e2e8f0; background: #f8fafc; }
-    .bd-drawer__link {
-        display: flex; justify-content: center; align-items: center; width: 100%;
-        min-height: 2.75rem; padding: 0 1rem; background: #0b7a5c; color: #fff;
-        font-size: 0.85rem; font-weight: 700; text-decoration: none; letter-spacing: 0.02em;
-    }
-    .bd-drawer__link:hover { background: #0a6b50; }
-
-    /* ── Border Tooltip ─────────────────────────────────────── */
-    #bd-tooltip {
-        position: fixed; z-index: 9999; pointer-events: none;
-        min-width: 140px; max-width: 240px;
-        padding: 0.6rem 0.8rem 0.55rem;
-        background: #fff; border: 1px solid #d9e3ea;
-        box-shadow: 0 10px 24px rgba(15,23,42,.14);
-    }
-    #bd-tt-name { margin: 0; font-size: 0.88rem; font-weight: 700; color: #111827; }
-    #bd-tt-badge { margin-top: 0.2rem; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: #64748b; }
-
-    /* ── Interactive card ───────────────────────────────────── */
+    .bd-drawer__park-overlay p { margin: 6px 24px 0; color: var(--wc-muted); font-size: 13px; }
+    .bd-drawer__park-overlay p:empty { display: none; }
+    .bd-drawer__hero { padding: 16px 24px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .bd-drawer__badge { align-self: flex-start; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--wc-line); border-radius: var(--wc-r); font-family: var(--wc-mono); font-size: 13px; color: var(--wc-muted); }
+    body.wc .bd-drawer__title { font-size: 28px; font-weight: 800; color: var(--wc-ink); line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
+    .bd-drawer__meta { margin: 0 24px; border-top: 1px solid var(--wc-rule); }
+    .bd-drawer__meta-row { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--wc-line); }
+    .bd-drawer__meta-label { font-size: 14px; color: var(--wc-muted); }
+    .bd-drawer__meta-value { font-size: 16px; font-weight: 600; color: var(--wc-ink); }
+    body.wc .bd-drawer__desc { padding: 16px 24px 0; font-size: 16px; color: var(--wc-body); line-height: 1.6; margin: 0; }
+    .bd-drawer__paras { padding: 12px 24px 24px; }
+    body.wc .bd-drawer__paras p { font-size: 15px; color: var(--wc-body); line-height: 1.65; margin: 0 0 12px; }
+    .bd-drawer__footer { padding: 16px 24px; border-top: 1px solid var(--wc-line); background: #FFFFFF; }
+    body.wc .bd-drawer__link { display: flex; justify-content: center; align-items: center; width: 100%; box-sizing: border-box; height: 48px; padding: 0 20px; border-radius: var(--wc-r); background: var(--wc-cobalt); color: #FFFFFF; font-size: 15px; font-weight: 700; text-decoration: none; }
+    body.wc .bd-drawer__link:hover { background: var(--wc-cobalt-hover); color: #FFFFFF; }
+    #bd-tooltip { position: fixed; z-index: 9999; pointer-events: none; min-width: 140px; max-width: 240px; padding: 10px 12px; background: var(--wc-ink); border-radius: var(--wc-r); font-family: var(--wc-font); }
+    #bd-tooltip.hidden, .bd-drawer-backdrop.hidden, .bd-drawer__park-img-wrap.hidden { display: none; }
+    #bd-tt-name { margin: 0; font-size: 15px; font-weight: 700; color: #FFFFFF; }
+    #bd-tt-badge { margin: 2px 0 0; font-family: var(--wc-mono); font-size: 13px; color: var(--wc-dark-muted); }
+    #bd-tt-badge:empty { display: none; }
     [data-border-card] { cursor: pointer; }
-    .bd-card--active .border-card { outline: 2px solid #0b7a5c; outline-offset: 0; }
-    .bd-card--active .border-card .bd-hint { display: none; }
-
-    /* ── Map hover states ───────────────────────────────────── */
-    .borders-hero-map .map-state--neighbor { cursor: pointer; }
-    .borders-hero-map .map-state--neighbor:hover { fill-opacity: 0.78; }
-    [data-border-map] .map-state--neighbor { cursor: pointer; }
-    [data-border-map] .map-state--neighbor:hover { fill-opacity: 0.78; }
 </style>
 
-<!-- Progress Bar -->
-<div id="progressBar"
-     class="fixed top-0 left-0 h-1 bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900
-            z-50 transition-all duration-150"
-     style="width: 0%">
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("States", "/states"), new WcCrumb(Model.State.Name, $"/states/{Model.State.Slug}"), new WcCrumb("Borders") })
 </div>
 
-<!-- BREADCRUMBS -->
-<nav class="border-b border-slate-200/70 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/60" aria-label="Breadcrumb">
-    <div class="max-w-[1440px] mx-auto px-4 py-3 lg:px-6 xl:px-8">
-        <ol class="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-            <li><a href="/" class="hover:text-slate-900 transition">Home</a></li>
-            <li class="text-slate-300">/</li>
-            <li><a href="/states" class="hover:text-slate-900 transition">States</a></li>
-            <li class="text-slate-300">/</li>
-            <li><a href="/states/@Model.State.Slug" class="hover:text-slate-900 transition">@Model.State.Name</a></li>
-            <li class="text-slate-300">/</li>
-            <li class="text-slate-900 font-semibold">Borders</li>
-        </ol>
-    </div>
-</nav>
+@{
+    var bordersAuthorBox = new USASymbol.Models.ViewModels.AuthorBox
+    {
+        DateModified = Model.BorderContent?.DateModified,
+        Author = Model.BorderContent?.Author
+    };
+}
 
-<!-- MAIN CONTENT -->
-<article class="borders-page page-shell-2col max-w-[1440px] mx-auto px-4 pb-16 pt-6 lg:px-6 xl:px-8">
-<div class="article-content min-w-0">
-
-    @{
-        var bordersAuthorBox = new USASymbol.Models.ViewModels.AuthorBox
-        {
-            DateModified = Model.BorderContent?.DateModified,
-            Author = Model.BorderContent?.Author
-        };
-    }
 <!-- SECTION 1: GEOGRAPHIC OVERVIEW (Hero) -->
-<section id="geographic-overview" class="mb-12 scroll-mt-20">
-    <div class="border border-slate-200 bg-white shadow-sm">
-        <div class="p-6 sm:p-8 lg:p-10">
-            <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                State Borders Guide
-            </div>
-
-            <h1 class="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-                What States Border @Model.State.Name
-            </h1>
-
-            @if (Model.HasIntro)
-            {
-                <p class="mt-4 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg">
-                    @Model.BorderContent.IntroText.RenderAutoLinks()
-                </p>
-            }
-
-            @if (Model.BorderContent?.BorderSummary != null)
-            {
-                var summary = Model.BorderContent.BorderSummary;
-
-                <dl class="mt-8 grid grid-cols-2 border border-slate-200 sm:grid-cols-4">
-                    <div class="border-b border-r border-slate-200 px-4 py-4 sm:px-5">
-                        <dt class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Bordering States</dt>
-                        <dd class="mt-2 text-2xl font-semibold text-slate-900">@summary.BorderingStatesCount</dd>
-                    </div>
-
-                    <div class="border-b border-slate-200 px-4 py-4 sm:border-r sm:px-5">
-                        <dt class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">International</dt>
-                        <dd class="mt-2 text-base font-semibold text-slate-900">@(!string.IsNullOrWhiteSpace(summary.CountryBorders) ? summary.CountryBorders : "None")</dd>
-                    </div>
-
-                    <div class="border-r border-slate-200 px-4 py-4 sm:px-5">
-                        <dt class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Water Border</dt>
-                        <dd class="mt-2 text-base font-semibold text-slate-900">
-                            @if (!string.IsNullOrWhiteSpace(summary.OceanBorders) && summary.OceanBorders != "None")
-                            {
-                                @summary.OceanBorders
-                            }
-                            else if (!string.IsNullOrWhiteSpace(summary.GreatLakeBorders))
-                            {
-                                @summary.GreatLakeBorders
-                            }
-                            else
-                            {
-                                @:None
-                            }
-                        </dd>
-                    </div>
-
-                    <div class="px-4 py-4 sm:px-5">
-                        <dt class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Access</dt>
-                        <dd class="mt-2 text-base font-semibold text-slate-900">@(summary.Landlocked ? "Landlocked" : "Coast or water access")</dd>
-                    </div>
-                </dl>
-            }
-
-            <div class="mt-6 flex flex-wrap items-center gap-3">
-                <button id="shareButton" class="inline-flex min-h-[44px] items-center gap-2 border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50">
-                    <i class="fas fa-share-nodes" aria-hidden="true"></i>
-                    Share
-                </button>
-                <button id="copyLinkBtn" class="inline-flex min-h-[44px] items-center gap-2 border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50">
-                    <i class="fas fa-copy" aria-hidden="true"></i>
-                    Copy Link
-                </button>
-            </div>
-        </div>
+<section id="geographic-overview" class="wc-container wc-sp-hero" aria-labelledby="bd-h1">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Updated = Model.BorderContent?.DateModified })
+    <h1 id="bd-h1">What States Border @Model.State.Name</h1>
+    @if (Model.HasIntro)
+    {
+        <p class="wc-lead">@Model.BorderContent.IntroText.RenderAutoLinks()</p>
+    }
+    @if (bdSummary != null)
+    {
+        <dl class="wc-stats" style="margin:0">
+            <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-map wc-sp-sico" aria-hidden="true"></i> Bordering states</dt><dd class="wc-stat__value wc-stat__value--accent" style="margin:0">@bdSummary.BorderingStatesCount</dd></div>
+            <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-globe wc-sp-sico" aria-hidden="true"></i> International</dt><dd class="wc-stat__sub wc-sp-statv">@(!string.IsNullOrWhiteSpace(bdSummary.CountryBorders) ? bdSummary.CountryBorders : "None")</dd></div>
+            <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-water wc-sp-sico" aria-hidden="true"></i> Water border</dt><dd class="wc-stat__sub wc-sp-statv">@bdWater</dd></div>
+            <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-anchor wc-sp-sico" aria-hidden="true"></i> Access</dt><dd class="wc-stat__sub wc-sp-statv">@(bdSummary.Landlocked ? "Landlocked" : "Coast or water access")</dd></div>
+        </dl>
+    }
+    <div class="wc-sp-actions">
+        <button type="button" id="shareButton" class="wc-btn wc-btn--sm"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share</button>
+        <button type="button" id="copyLinkBtn" class="wc-btn wc-btn--sm"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy Link</button>
     </div>
 </section>
+
+<!-- TABLE OF CONTENTS (not sticky) -->
+@if (Model.HasSections)
+{
+    <nav class="wc-sp-toc" aria-label="Table of contents">
+        <ul role="list" class="wc-container">
+            @if (Model.HasMap)
+            {
+                <li><a href="#border-map">Border Map</a></li>
+            }
+            @if (Model.HasCards)
+            {
+                <li><a href="#border-cards">Border Overview</a></li>
+            }
+            @foreach (var contentSection in borderContent.Sections!)
+            {
+                <li><a href="#section-@contentSection.Id">@contentSection.Title</a></li>
+            }
+            @if (Model.HasFaq)
+            {
+                <li><a href="#faq">Frequently Asked Questions</a></li>
+            }
+            @if (Model.HasSources)
+            {
+                <li><a href="#sources">Sources &amp; References</a></li>
+            }
+        </ul>
+    </nav>
+}
+
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
 
     <!-- SECTION 2: BORDER MAP -->
     @if (Model.HasMap)
     {
         var map = borderContent.Map!;
-
-        <section id="border-map" class="mb-12 scroll-mt-20">
-            <div>
-                <div class="mb-3">
-                    <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-                        <div>
-                            <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 mb-2">Border Map</div>
-                            <h2 class="text-2xl md:text-3xl font-semibold tracking-tight text-slate-900 flex items-center gap-3">
-                                <i class="fas fa-map text-blue-700" aria-hidden="true"></i>
-                                @map.Title
-                            </h2>
-                        </div>
-
-                        @if (!string.IsNullOrEmpty(map.Caption))
-                        {
-                            <p class="hidden lg:block max-w-md text-sm leading-relaxed text-slate-500 text-right">
-                                @map.Caption
-                            </p>
-                        }
-                    </div>
-                </div>
-
-                <!-- Legend -->
-                <div class="flex flex-wrap items-center gap-4 mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500">
-                    <span class="inline-flex items-center gap-2">
-                        <span class="h-3 w-3 border border-slate-300 bg-[#b91c1c]"></span>
-                        @Model.State.Name
-                    </span>
-                    <span class="inline-flex items-center gap-2">
-                        <span class="h-3 w-3 border border-slate-300 bg-[#15803d]"></span>
-                        Bordering states
-                    </span>
-                    <span class="inline-flex items-center gap-2">
-                        <span class="h-3 w-3 border border-slate-300 bg-[#dbeafe]"></span>
-                        Water
-                    </span>
-                    <span class="ml-auto text-slate-400 normal-case font-normal tracking-normal">Click a state for details</span>
-                </div>
-
-                <!-- Interactive SVG map — no outer card border, fills naturally -->
-                <div class="borders-hero-map"
-                     data-border-map
-                     style="aspect-ratio:959/593;min-height:380px"
-                     data-current-state="@currentStateCode.ToLowerInvariant()"
-                     data-bordering-states='@Html.Raw(borderingStateCodesJson)'
-                     role="img"
-                     aria-label="@map.ImageAlt">
-                </div>
-                @if (!string.IsNullOrEmpty(map.Caption))
+        bdMap.Caption = map.Caption;
+        <section id="border-map" class="wc-sp-sec" aria-labelledby="bd-map-h">
+            <h2 id="bd-map-h">@map.Title</h2>
+            <ul class="wc-sp-legend" aria-label="Map key">
+                <li><span class="wc-sp-legend__sw" style="background:#1F3BB3" aria-hidden="true"></span>@Model.State.Name</li>
+                @if (borderingStateCodes.Any())
                 {
-                    <p class="map-caption text-sm mt-3">@map.Caption</p>
+                    <li><span class="wc-sp-legend__sw" style="background:#A9B8F0" aria-hidden="true"></span>Bordering states</li>
                 }
-            </div>
+                <li><span class="wc-sp-legend__sw" style="background:#E3E5EA" aria-hidden="true"></span>Other states</li>
+                @if (borderDataDict.Any())
+                {
+                    <li class="wc-sp-legend__hint">Select a bordering state for details</li>
+                }
+            </ul>
+            @await Html.PartialAsync("Wc/State/_WcHighlightMap", bdMap)
         </section>
-    }
-
-    <!-- TABLE OF CONTENTS -->
-    @if (Model.HasSections)
-    {
-        <section class="mb-8 md:mb-12">
-            <div class="border border-slate-200 bg-white shadow-sm overflow-hidden">
-                <button id="tocToggle" class="w-full px-5 py-4 flex items-center justify-between border-b border-slate-200 hover:bg-slate-50 transition min-h-[60px]" aria-expanded="false" aria-controls="tocContent">
-                    <div class="flex items-center gap-3">
-                        <i class="fas fa-list text-slate-700 text-lg" aria-hidden="true"></i>
-                        <span class="font-semibold text-slate-900 text-base md:text-lg">Table of Contents</span>
-                    </div>
-                    <i id="tocToggleIcon" class="fas fa-chevron-down text-slate-500 transition-transform" aria-hidden="true"></i>
-                </button>
-                <div id="tocContent" class="hidden px-5 pb-5">
-                    <nav class="space-y-2 pt-2" aria-label="Table of contents">
-                        @if (Model.HasCards)
-                        {
-                            <a href="#border-cards" class="toc-link flex items-center gap-3 border border-slate-200 p-3 hover:bg-slate-50 transition group min-h-[48px]">
-                                <i class="fas fa-map-marked-alt text-slate-600 text-sm group-hover:scale-110 transition-transform" aria-hidden="true"></i>
-                                <span class="text-slate-800 font-medium text-sm md:text-base group-hover:text-slate-900">Border Overview</span>
-                            </a>
-                        }
-                        @if (Model.HasMap)
-                        {
-                            <a href="#border-map" class="toc-link flex items-center gap-3 border border-slate-200 p-3 hover:bg-slate-50 transition group min-h-[48px]">
-                                <i class="fas fa-map text-slate-600 text-sm group-hover:scale-110 transition-transform" aria-hidden="true"></i>
-                                <span class="text-slate-800 font-medium text-sm md:text-base group-hover:text-slate-900">Border Map</span>
-                            </a>
-                        }
-                        @{
-                            var contentSections = borderContent.Sections!;
-                        }
-                        @foreach (var contentSection in contentSections)
-                        {
-                            var sectionId = $"section-{contentSection.Id}";
-                            <a href="#@sectionId" class="toc-link flex items-center gap-3 border border-slate-200 p-3 hover:bg-slate-50 transition group min-h-[48px]">
-                                <span class="text-slate-800 font-medium text-sm md:text-base group-hover:text-slate-900">@contentSection.Title</span>
-                            </a>
-                        }
-                        @if (Model.HasFaq)
-                        {
-                            <a href="#faq" class="toc-link flex items-center gap-3 border border-slate-200 p-3 hover:bg-slate-50 transition group min-h-[48px]">
-                                <i class="fas fa-question-circle text-slate-600 text-sm group-hover:scale-110 transition-transform" aria-hidden="true"></i>
-                                <span class="text-slate-800 font-medium text-sm md:text-base group-hover:text-slate-900">Frequently Asked Questions</span>
-                            </a>
-                        }
-                        @if (Model.HasSources)
-                        {
-                            <a href="#sources" class="toc-link flex items-center gap-3 border border-slate-200 p-3 hover:bg-slate-50 transition group min-h-[48px]">
-                                <i class="fas fa-book text-slate-600 text-sm group-hover:scale-110 transition-transform" aria-hidden="true"></i>
-                                <span class="text-slate-800 font-medium text-sm md:text-base group-hover:text-slate-900">Sources & References</span>
-                            </a>
-                        }
-                    </nav>
-                </div>
-            </div>
-        </section>
-
-        <!-- Floating TOC Button (Mobile Only) -->
-        <button id="floatingTocBtn" class="fixed bottom-6 right-6 h-14 w-14 border border-slate-900 bg-slate-900 text-white flex items-center justify-center z-40 lg:hidden transition-all duration-300 hover:bg-slate-800 active:scale-95" aria-label="Open table of contents">
-            <i class="fas fa-list text-lg" aria-hidden="true"></i>
-        </button>
-
-        <!-- TOC Overlay (Mobile) -->
-        <div id="tocOverlay" class="fixed inset-0 bg-black/50 z-50 hidden lg:hidden transition-opacity" aria-hidden="true">
-            <div id="tocDrawer" class="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 transform translate-y-full transition-transform duration-300 max-h-[80vh] overflow-y-auto" role="dialog" aria-label="Table of contents">
-                <div class="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between z-10">
-                    <h3 class="text-slate-900 font-semibold text-lg flex items-center gap-2">
-                        <i class="fas fa-list" aria-hidden="true"></i>
-                        <span>Jump to Section</span>
-                    </h3>
-                    <button id="closeTocDrawer" class="text-slate-700 hover:bg-slate-100 w-10 h-10 flex items-center justify-center transition min-h-[44px]" aria-label="Close menu">
-                        <i class="fas fa-times text-xl" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <nav class="p-5 space-y-2 pb-8" aria-label="Table of contents mobile">
-                    @if (Model.HasCards)
-                    {
-                        <a href="#border-cards" class="toc-mobile-link flex items-center gap-3 p-4 hover:bg-slate-50 transition border border-slate-200 min-h-[64px]">
-                            <div class="w-10 h-10 border border-slate-200 bg-slate-50 flex items-center justify-center flex-shrink-0">
-                                <i class="fas fa-map-marked-alt text-slate-700" aria-hidden="true"></i>
-                            </div>
-                            <span class="text-slate-800 font-semibold text-base">Border Overview</span>
-                        </a>
-                    }
-                    @foreach (var contentSection in contentSections)
-                    {
-                        var sectionId = $"section-{contentSection.Id}";
-                        <a href="#@sectionId" class="toc-mobile-link flex items-center gap-3 p-4 hover:bg-slate-50 transition border border-slate-200 min-h-[64px]">
-                            <span class="text-slate-800 font-semibold text-base">@contentSection.Title</span>
-                        </a>
-                    }
-                    @if (Model.HasFaq)
-                    {
-                        <a href="#faq" class="toc-mobile-link flex items-center gap-3 p-4 hover:bg-slate-50 transition border border-slate-200 min-h-[64px]">
-                            <div class="w-10 h-10 border border-slate-200 bg-slate-50 flex items-center justify-center flex-shrink-0">
-                                <i class="fas fa-question-circle text-slate-700" aria-hidden="true"></i>
-                            </div>
-                            <span class="text-slate-800 font-semibold text-base">Frequently Asked Questions</span>
-                        </a>
-                    }
-                </nav>
-            </div>
-        </div>
     }
 
     <!-- SECTION 3: BORDER CARDS (Overview) -->
     @if (Model.HasCards)
     {
-        <section id="border-cards" class="mb-12 scroll-mt-20">
-            <div class="mb-6">
-                <h2 class="text-2xl md:text-3xl font-bold text-gray-900 mb-2 flex items-center gap-3">
-                    <i class="fas fa-map-marked-alt text-blue-700" aria-hidden="true"></i>
-                    Border Details
-                </h2>
-                <p class="text-gray-600">Explore each of @Model.State.Name's borders in detail. Click any card to learn more.</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                @{
-                    var borderCards = borderContent.Cards!;
-                }
-                @foreach (var card in borderCards)
+        <section id="border-cards" class="wc-sp-sec" aria-labelledby="bd-cards-h">
+            <h2 id="bd-cards-h">Border Details</h2>
+            <p class="wc-sp-sec__intro">Explore each of @Model.State.Name's borders in detail. Click any card to learn more.</p>
+            <ul role="list" class="wc-sp-cards">
+                @foreach (var card in borderContent.Cards!)
                 {
-                    var borderColorClass = card.NeighborKind.ToLower() switch
-                    {
-                        "country"    => "border-l-4 border-red-400 bg-red-50",
-                        "water"      => "border-l-4 border-blue-400 bg-blue-50",
-                        "great lake" => "border-l-4 border-cyan-400 bg-cyan-50",
-                        _            => "border-l-4 border-green-400 bg-green-50"
-                    };
-                    var badgeColorClass = card.NeighborKind.ToLower() switch
-                    {
-                        "country"    => "border border-red-300 bg-red-100 text-red-800",
-                        "water"      => "border border-blue-300 bg-blue-100 text-blue-800",
-                        "great lake" => "border border-cyan-300 bg-cyan-100 text-cyan-800",
-                        _            => "border border-green-300 bg-green-100 text-green-800"
-                    };
                     var iconClass = card.NeighborKind.ToLower() switch
                     {
-                        "country"    => "fas fa-flag",
-                        "water"      => "fas fa-water",
-                        "great lake" => "fas fa-water",
-                        _            => "fas fa-map-pin"
+                        "country"    => "fa-solid fa-flag",
+                        "water"      => "fa-solid fa-water",
+                        "great lake" => "fa-solid fa-water",
+                        _            => "fa-solid fa-location-dot"
                     };
-
                     var cardAnchor = !string.IsNullOrEmpty(card.Anchor) ? $"#{card.Anchor}" : "#";
-
-                    // Resolve image: YAML takes priority, fallback to global stateParkImageMap
-                    string? cardImage = null; // 2026-12: no decorative park photos on border cards (image must show what it names)
-                    var cardParkName = ResolveCardPark(card.Name, card.ParkName, card.Image);
-
                     string? cardStateCode = null;
                     if (card.NeighborKind.Equals("State", StringComparison.OrdinalIgnoreCase)
                         && stateCodes.TryGetValue(card.Name, out var resolvedCode))
                     {
                         cardStateCode = resolvedCode?.ToUpperInvariant();
                     }
-                    var isStateCard = cardStateCode != null;
-
-                    if (isStateCard && cardStateCode != null)
-                    {
-                        <!-- Interactive state card: opens drawer on click -->
-                        <div data-border-card data-state-code="@cardStateCode" class="border-card-link">
-                            <div class="border-card @borderColorClass border-t border-r border-b overflow-hidden">
-                                @if (!string.IsNullOrEmpty(cardImage))
-                                {
-                                    <div class="relative overflow-hidden" style="aspect-ratio:16/9">
-                                        <img src="@cardImage"
-                                             alt="@(cardParkName ?? card.Name)"
-                                             class="w-full h-full object-cover"
-                                             loading="lazy">
-                                        @if (!string.IsNullOrEmpty(cardParkName))
-                                        {
-                                            <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-900/70 to-transparent px-3 py-2.5">
-                                                <p class="text-white text-[10px] font-semibold tracking-wide">@cardParkName</p>
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                                <div class="border-b border-slate-200/60 px-4 py-4 text-slate-900">
-                                    <div class="flex items-center justify-between">
-                                        <div class="flex items-center gap-2">
-                                            <i class="@iconClass text-lg text-slate-700" aria-hidden="true"></i>
-                                            <h3 class="text-lg md:text-xl font-bold">@card.Name</h3>
-                                        </div>
-                                        <span class="@badgeColorClass px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em]">
-                                            @card.Badge
-                                        </span>
-                                    </div>
+                    <li>
+                        @if (cardStateCode != null)
+                        {
+                            <div class="wc-sp-card" data-border-card data-state-code="@cardStateCode">
+                                <div class="wc-sp-card__head">
+                                    <span class="wc-sp-card__icon" aria-hidden="true"><i class="@iconClass"></i></span>
+                                    <h3 class="wc-sp-card__title">@card.Name</h3>
+                                    <span class="wc-sp-tag">@card.Badge</span>
                                 </div>
-                                <div class="bd-card-body p-4 md:p-5">
-                                    <div class="space-y-2 mb-3">
-                                        <div class="flex items-center gap-2">
-                                            <i class="fas fa-tag text-gray-400 text-sm" aria-hidden="true"></i>
-                                            <span class="text-sm text-gray-500">Type:</span>
-                                            <span class="font-semibold text-gray-900">@card.NeighborKind</span>
-                                        </div>
-                                        <div class="flex items-center gap-2">
-                                            <i class="fas fa-border-style text-gray-400 text-sm" aria-hidden="true"></i>
-                                            <span class="text-sm text-gray-500">Border:</span>
-                                            <span class="font-semibold text-gray-900">@card.BorderType</span>
-                                        </div>
-                                    </div>
-                                    <p class="text-gray-700 leading-relaxed text-sm">@card.Features</p>
-                                    <div class="bd-hint mt-3 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-xs text-teal-700 font-semibold">
-                                        <i class="fas fa-info-circle text-xs" aria-hidden="true"></i>
-                                        Click for details
-                                    </div>
+                                <dl class="wc-sp-facts">
+                                    <div><dt>Type</dt><dd>@card.NeighborKind</dd></div>
+                                    <div><dt>Border</dt><dd>@card.BorderType</dd></div>
+                                </dl>
+                                <p class="wc-sp-card__text">@card.Features</p>
+                                <div class="wc-sp-card__foot">
+                                    <button type="button" class="wc-btn wc-btn--sm" aria-haspopup="dialog" aria-controls="bd-drawer">Border details <span aria-hidden="true">→</span></button>
                                 </div>
                             </div>
-                        </div>
-                    }
-                    else
-                    {
-                        <!-- Water / country card: scroll to anchor section -->
-                        <a href="@cardAnchor" class="border-card-link">
-                            <div class="border-card transition-all duration-300 @borderColorClass border-t border-r border-b overflow-hidden">
-                                @if (!string.IsNullOrEmpty(cardImage))
-                                {
-                                    <div class="relative overflow-hidden" style="aspect-ratio:16/9">
-                                        <img src="@cardImage"
-                                             alt="@(cardParkName ?? card.Name)"
-                                             class="w-full h-full object-cover"
-                                             loading="lazy">
-                                        @if (!string.IsNullOrEmpty(cardParkName))
-                                        {
-                                            <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-900/70 to-transparent px-3 py-2.5">
-                                                <p class="text-white text-[10px] font-semibold tracking-wide">@cardParkName</p>
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                                <div class="border-b border-slate-200/60 px-4 py-4 text-slate-900">
-                                    <div class="flex items-center justify-between">
-                                        <div class="flex items-center gap-2">
-                                            <i class="@iconClass text-lg text-slate-700" aria-hidden="true"></i>
-                                            <h3 class="text-lg md:text-xl font-bold">@card.Name</h3>
-                                        </div>
-                                        <span class="@badgeColorClass px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em]">
-                                            @card.Badge
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="bd-card-body p-4 md:p-5">
-                                    <div class="space-y-2 mb-3">
-                                        <div class="flex items-center gap-2">
-                                            <i class="fas fa-tag text-gray-400 text-sm" aria-hidden="true"></i>
-                                            <span class="text-sm text-gray-500">Type:</span>
-                                            <span class="font-semibold text-gray-900">@card.NeighborKind</span>
-                                        </div>
-                                        <div class="flex items-center gap-2">
-                                            <i class="fas fa-border-style text-gray-400 text-sm" aria-hidden="true"></i>
-                                            <span class="text-sm text-gray-500">Border:</span>
-                                            <span class="font-semibold text-gray-900">@card.BorderType</span>
-                                        </div>
-                                    </div>
-                                    <p class="text-gray-700 leading-relaxed text-sm">@card.Features</p>
-                                </div>
-                            </div>
-                        </a>
-                    }
+                        }
+                        else
+                        {
+                            <a class="wc-sp-card" href="@cardAnchor">
+                                <span class="wc-sp-card__head">
+                                    <span class="wc-sp-card__icon" aria-hidden="true"><i class="@iconClass"></i></span>
+                                    <h3 class="wc-sp-card__title">@card.Name</h3>
+                                    <span class="wc-sp-tag">@card.Badge</span>
+                                </span>
+                                <dl class="wc-sp-facts">
+                                    <div><dt>Type</dt><dd>@card.NeighborKind</dd></div>
+                                    <div><dt>Border</dt><dd>@card.BorderType</dd></div>
+                                </dl>
+                                <span class="wc-sp-card__text">@card.Features</span>
+                                <span class="wc-sp-card__foot wc-sp-sec__more">Read more <span aria-hidden="true">↓</span></span>
+                            </a>
+                        }
+                    </li>
                 }
-            </div>
+            </ul>
         </section>
+        @await Html.PartialAsync("Wc/_WcSlot", "content")
+        bdSlotCount++;
     }
 
     <!-- COMPARE WITH NEIGHBORS -->
     @if (hasStateNeighbors)
     {
-        <section id="compare-neighbors" class="mb-12 scroll-mt-20">
-            <div class="border border-slate-200 bg-white p-6 md:p-8">
-                <h2 class="text-xl md:text-2xl lg:text-3xl font-bold text-gray-900 mb-2 flex items-center gap-3">
-                    <i class="fas fa-scale-balanced text-blue-700" aria-hidden="true"></i>
-                    Compare @Model.State.Name With Its Neighbors
-                </h2>
-                <p class="text-gray-600 mb-5">See how @Model.State.Name stacks up against each bordering state on cost of living, taxes, schools and more.</p>
-                <ul class="divide-y divide-slate-200 border border-slate-200">
-                    @for (var ni = 0; ni < neighborStates.Count; ni++)
-                    {
-                        var nb = neighborStates[ni];
-                        var pairSlug = USASymbol.Services.ComparisonService.CanonicalPairSlug(Model.State.Slug, nb.Slug);
-                        <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
-                            <a href="/compare/@pairSlug" class="font-semibold text-blue-700 hover:underline">@Model.State.Name vs @nb.Name</a>
-                            @if (true)
+        <section id="compare-neighbors" class="wc-sp-sec" aria-labelledby="bd-compare-h">
+            <h2 id="bd-compare-h">Compare @Model.State.Name With Its Neighbors</h2>
+            <p class="wc-sp-sec__intro">See how @Model.State.Name stacks up against each bordering state on cost of living, taxes, schools and more.</p>
+            <div class="wc-table-block">
+                <div class="wc-table-wrap" role="region" tabindex="0" aria-label="Compare @Model.State.Name with its neighbors">
+                    <table class="wc-table wc-table--roomy wc-sp-linktable">
+                        <caption>Side-by-side comparisons with each bordering state</caption>
+                        <thead><tr><th scope="col">Comparison</th><th scope="col">Cost of living</th><th scope="col">Income tax</th><th scope="col">Schools</th><th scope="col" class="wc-hide-m">Its borders</th></tr></thead>
+                        <tbody>
+                            @foreach (var nb in neighborStates)
                             {
-                                <span class="text-sm text-slate-500">
-                                    <a href="/compare/@pairSlug/cost-of-living" class="hover:underline">Cost of living</a>
-                                    <span class="text-slate-300">·</span>
-                                    <a href="/compare/@pairSlug/income-tax" class="hover:underline">Income tax</a>
-                                    <span class="text-slate-300">·</span>
-                                    <a href="/compare/@pairSlug/public-school-rank" class="hover:underline">Schools</a>
-                                </span>
+                                var pairSlug = USASymbol.Services.ComparisonService.CanonicalPairSlug(Model.State.Slug, nb.Slug);
+                                <tr>
+                                    <th scope="row"><a href="/compare/@pairSlug">@Model.State.Name vs @nb.Name</a></th>
+                                    <td><a href="/compare/@pairSlug/cost-of-living">Cost of living</a></td>
+                                    <td><a href="/compare/@pairSlug/income-tax">Income tax</a></td>
+                                    <td><a href="/compare/@pairSlug/public-school-rank">Schools</a></td>
+                                    <td class="wc-hide-m"><a href="/states/@nb.Slug/borders">@nb.Name borders</a></td>
+                                </tr>
                             }
-                        </li>
-                    }
-                </ul>
-                <p class="mt-4 text-sm"><a href="/compare-states" class="font-semibold text-blue-700 hover:underline">Compare any two states →</a></p>
+                        </tbody>
+                    </table>
+                </div>
             </div>
+            <p><a class="wc-link" href="/compare-states">Compare any two states →</a></p>
         </section>
     }
 
     @if (Model.HasSections)
     {
         var contentSections = borderContent.Sections!;
+        var sectionIndex = 0;
+        @foreach (var contentSection in contentSections)
+        {
+            var sectionId = $"section-{contentSection.Id}";
+            sectionIndex++;
+            <section id="@sectionId" class="wc-sp-sec" aria-labelledby="@(sectionId)-h">
+                <h2 id="@(sectionId)-h">@contentSection.Title</h2>
 
-        <div class="space-y-10">
-            @foreach (var contentSection in contentSections)
-            {
-                var sectionId = $"section-{contentSection.Id}";
-
-                <section id="@sectionId" class="scroll-mt-20">
-                    @{ var isKeyFacts = contentSection.Id == "key-facts"; }
-                    <div class="@(isKeyFacts ? "" : "bg-white p-6 md:p-8 border border-slate-200 shadow-sm")">
-                        <!-- H2 Section Title -->
-                        <h2 class="text-xl md:text-2xl lg:text-3xl font-bold text-gray-900 mb-6 flex items-center gap-3">
-                            @contentSection.Title
-                        </h2>
-
-                        @if (contentSection.Paragraphs?.Any() == true)
+                @if (contentSection.Paragraphs?.Any() == true)
+                {
+                    <div class="wc-prose wc-sp-prose">
+                        @foreach (var para in contentSection.Paragraphs)
                         {
-                            <div class="prose prose-lg max-w-none space-y-4 mb-6">
-                                @foreach (var para in contentSection.Paragraphs)
-                                {
-                                    <p class="text-gray-700 leading-relaxed text-base md:text-lg">@para.RenderAutoLinks()</p>
-                                }
-                            </div>
-                        }
-
-                        @if (contentSection.Bullets?.Any() == true)
-                        {
-                            <ul class="space-y-3 mb-6">
-                                @foreach (var bullet in contentSection.Bullets)
-                                {
-                                    <li class="flex items-start gap-3">
-                                        <i class="fas fa-compass text-blue-600 mt-1.5 flex-shrink-0" aria-hidden="true"></i>
-                                        <span class="text-gray-700 text-base md:text-lg">@bullet</span>
-                                    </li>
-                                }
-                            </ul>
-                        }
-
-                        @if (contentSection.Subsections != null && contentSection.Subsections.Any())
-                        {
-                            <div class="mt-8 space-y-8">
-                                @foreach (var subsection in contentSection.Subsections)
-                                {
-                                    var subsectionId = !string.IsNullOrEmpty(subsection.Id) ? subsection.Id : subsection.Subtitle?.ToLower().Replace(" ", "-").Replace(":", "");
-
-                                    <div id="@subsectionId" class="subsection-anchor border-t border-gray-200 pt-6">
-                                        <!-- H3 Subsection Title -->
-                                        <h3 class="text-lg md:text-xl lg:text-2xl font-bold text-gray-900 mb-4">
-                                            @subsection.Subtitle
-                                        </h3>
-
-                                        @{
-                                            var subImgKey = subsection.Id ?? "";
-                                            var hasSubImg = cardImageByAnchor.TryGetValue(subImgKey, out var subImgData);
-                                        }
-                                        @if (hasSubImg && subImgData != null)
-                                        {
-                                            <div class="relative overflow-hidden mb-5" style="aspect-ratio:16/9;max-height:320px">
-                                                <img src="@subImgData.image"
-                                                     alt="@(subImgData.parkName ?? subsection.Subtitle)"
-                                                     class="w-full h-full object-cover"
-                                                     loading="lazy">
-                                                @if (!string.IsNullOrEmpty(subImgData.parkName))
-                                                {
-                                                    <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-900/70 to-transparent px-4 py-3">
-                                                        <p class="text-white text-[11px] font-semibold tracking-wide">@subImgData.parkName</p>
-                                                    </div>
-                                                }
-                                            </div>
-                                        }
-
-                                        @if (!string.IsNullOrEmpty(subsection.Text))
-                                        {
-                                            <p class="text-gray-700 leading-relaxed text-base md:text-lg mb-4">
-                                                @subsection.Text.RenderAutoLinks()
-                                            </p>
-                                        }
-
-                                        @if (subsection.Paragraphs != null && subsection.Paragraphs.Any())
-                                        {
-                                            <div class="space-y-4">
-                                                @foreach (var para in subsection.Paragraphs)
-                                                {
-                                                    <p class="text-gray-700 leading-relaxed text-base md:text-lg">
-                                                        @para.RenderAutoLinks()
-                                                    </p>
-                                                }
-                                            </div>
-                                        }
-
-                                        @if (subsection.Bullets != null && subsection.Bullets.Any())
-                                        {
-                                            <ul class="mt-4 space-y-2">
-                                                @foreach (var bullet in subsection.Bullets)
-                                                {
-                                                    <li class="flex items-start gap-3">
-                                                        <i class="fas fa-check-circle text-green-600 mt-1 flex-shrink-0" aria-hidden="true"></i>
-                                                        <span class="text-gray-700 text-base md:text-lg">@bullet</span>
-                                                    </li>
-                                                }
-                                            </ul>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        }
-
-                        @if (contentSection.Table != null && contentSection.Table.Rows?.Any() == true)
-                        {
-                            <!-- MOBILE: Cards (visible on small screens) -->
-                            <div class="mt-6 md:hidden space-y-4">
-                                @foreach (var row in contentSection.Table.Rows)
-                                {
-                                    <div class="bg-slate-50 p-5 border border-slate-200">
-                                        @foreach (var column in contentSection.Table.Columns)
-                                        {
-                                            var key = column.ToLower().Replace(" ", "_");
-                                            var value = row.Data.ContainsKey(key) ? row.Data[key] : "";
-
-                                            @if (!string.IsNullOrEmpty(value))
-                                            {
-                                                <div class="mb-3 last:mb-0">
-                                                    <div class="text-xs font-bold text-blue-700 uppercase tracking-wide mb-1">@column</div>
-                                                    <div class="text-sm text-gray-900 font-medium">@value</div>
-                                                </div>
-                                            }
-                                        }
-                                    </div>
-                                }
-                            </div>
-
-                            <!-- DESKTOP: Table (hidden on small screens) -->
-                            <div class="mt-6 hidden md:block border border-slate-200 overflow-x-auto">
-                                <table class="min-w-full bg-white">
-                                    <thead class="bg-slate-50 border-b border-slate-200">
-                                        <tr>
-                                            @foreach (var column in contentSection.Table.Columns)
-                                            {
-                                                <th scope="col" class="px-4 lg:px-6 py-4 text-left text-sm font-semibold text-slate-700 uppercase tracking-[0.16em]">
-                                                    @column
-                                                </th>
-                                            }
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-100">
-                                        @for (int i = 0; i < contentSection.Table.Rows.Count; i++)
-                                        {
-                                            var row = contentSection.Table.Rows[i];
-                                            var rowBgClass = i % 2 == 0 ? "bg-slate-50/40" : "bg-white";
-
-                                            <tr class="@rowBgClass hover:bg-slate-50 transition-colors">
-                                                @foreach (var column in contentSection.Table.Columns)
-                                                {
-                                                    var key = column.ToLower().Replace(" ", "_");
-                                                    var value = row.Data.ContainsKey(key) ? row.Data[key] : "";
-                                                    <td class="px-4 lg:px-6 py-4 text-sm text-gray-800 font-medium">@value</td>
-                                                }
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-
-                        @if (contentSection.Facts != null && contentSection.Facts.Any())
-                        {
-                            <div class="overflow-hidden border border-slate-200 mt-8">
-                                    <!-- Header -->
-                                    <div class="border-b border-slate-200 px-5 py-3 flex items-center justify-between">
-                                        <div class="flex items-center gap-2 text-slate-900">
-                                            <i class="fas fa-lightbulb text-lg text-amber-500" aria-hidden="true"></i>
-                                            <span class="font-semibold text-sm uppercase tracking-[0.16em] text-slate-600">@Model.State.Name Border Facts</span>
-                                        </div>
-                                        <span id="factCounter-@contentSection.Id" class="text-slate-500 text-sm font-medium">
-                                            1 of @contentSection.Facts.Count
-                                        </span>
-                                    </div>
-
-                                    <!-- Fact Content -->
-                                    <div class="px-5 py-6 min-h-[100px] flex items-center">
-                                        <p id="factText-@contentSection.Id" class="text-gray-800 text-base md:text-lg leading-relaxed font-medium transition-opacity duration-150">
-                                            @contentSection.Facts.First()
-                                        </p>
-                                    </div>
-
-                                    <!-- Button -->
-                                    <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-                                        <button id="nextFactBtn-@contentSection.Id"
-                                                type="button"
-                                                class="inline-flex items-center gap-2 px-5 py-2.5 border border-slate-900 bg-slate-900 text-white font-semibold hover:bg-slate-800 active:scale-95 transition-all text-sm min-h-[44px]"
-                                                aria-label="Show next fact">
-                                            <span>Next Fact</span>
-                                            <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <!-- JavaScript for Facts -->
-                                <script>
-                                    (function () {
-                                        const facts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(contentSection.Facts));
-                                        let currentIndex = 0;
-
-                                        const factText = document.getElementById('factText-@contentSection.Id');
-                                        const factCounter = document.getElementById('factCounter-@contentSection.Id');
-                                        const nextBtn = document.getElementById('nextFactBtn-@contentSection.Id');
-
-                                        if (factText && factCounter && nextBtn) {
-                                            nextBtn.addEventListener('click', function () {
-                                                currentIndex = (currentIndex + 1) % facts.length;
-
-                                                factText.style.opacity = '0';
-                                                setTimeout(() => {
-                                                    factText.textContent = facts[currentIndex];
-                                                    factCounter.textContent = `${currentIndex + 1} of ${facts.length}`;
-                                                    factText.style.opacity = '1';
-                                                }, 150);
-                                            });
-                                        }
-                                    })();
-                                </script>
+                            <p>@para.RenderAutoLinks()</p>
                         }
                     </div>
-                </section>
+                }
+
+                @if (contentSection.Bullets?.Any() == true)
+                {
+                    <ul class="wc-sp-checks">
+                        @foreach (var bullet in contentSection.Bullets)
+                        {
+                            <li><i class="fa-solid fa-compass" aria-hidden="true"></i><span>@bullet</span></li>
+                        }
+                    </ul>
+                }
+
+                @if (contentSection.Subsections != null && contentSection.Subsections.Any())
+                {
+                    <div class="wc-stack" style="gap:28px;margin-top:8px">
+                        @foreach (var subsection in contentSection.Subsections)
+                        {
+                            var subsectionId = !string.IsNullOrEmpty(subsection.Id) ? subsection.Id : subsection.Subtitle?.ToLower().Replace(" ", "-").Replace(":", "");
+                            var subImgKey = subsection.Id ?? "";
+                            var hasSubImg = cardImageByAnchor.TryGetValue(subImgKey, out var subImgData);
+                            <div id="@subsectionId" class="wc-sp-sub">
+                                <h3>@subsection.Subtitle</h3>
+                                @if (hasSubImg && subImgData != null && !string.IsNullOrEmpty(subImgData.image))
+                                {
+                                    <figure class="wc-sp-figure">
+                                        <div class="wc-sp-figure__img">
+                                            <img src="@subImgData.image" alt="@(subImgData.parkName ?? subsection.Subtitle)" loading="lazy" decoding="async" width="720" height="405">
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(subImgData.parkName))
+                                        {
+                                            <figcaption>@subImgData.parkName</figcaption>
+                                        }
+                                    </figure>
+                                }
+                                <div class="wc-prose wc-sp-prose">
+                                    @if (!string.IsNullOrEmpty(subsection.Text))
+                                    {
+                                        <p>@subsection.Text.RenderAutoLinks()</p>
+                                    }
+                                    @if (subsection.Paragraphs != null && subsection.Paragraphs.Any())
+                                    {
+                                        @foreach (var para in subsection.Paragraphs)
+                                        {
+                                            <p>@para.RenderAutoLinks()</p>
+                                        }
+                                    }
+                                </div>
+                                @if (subsection.Bullets != null && subsection.Bullets.Any())
+                                {
+                                    <ul class="wc-sp-checks">
+                                        @foreach (var bullet in subsection.Bullets)
+                                        {
+                                            <li><i class="fa-solid fa-check" aria-hidden="true"></i><span>@bullet</span></li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (contentSection.Table != null && contentSection.Table.Rows?.Any() == true)
+                {
+                    <div class="wc-table-block">
+                        <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@contentSection.Title table">
+                            <table class="wc-table wc-table--roomy" style="min-width:560px">
+                                <caption>@contentSection.Title</caption>
+                                <thead>
+                                    <tr>
+                                        @foreach (var column in contentSection.Table.Columns)
+                                        {
+                                            <th scope="col">@column</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in contentSection.Table.Rows)
+                                    {
+                                        <tr>
+                                            @for (var ci = 0; ci < contentSection.Table.Columns.Count; ci++)
+                                            {
+                                                var column = contentSection.Table.Columns[ci];
+                                                var key = column.ToLower().Replace(" ", "_");
+                                                var value = row.Data.ContainsKey(key) ? row.Data[key] : "";
+                                                if (ci == 0)
+                                                {
+                                                    <th scope="row">@value</th>
+                                                }
+                                                else
+                                                {
+                                                    <td>@value</td>
+                                                }
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+
+                @if (contentSection.Facts != null && contentSection.Facts.Any())
+                {
+                    <h3 style="margin-top:12px">@Model.State.Name Border Facts</h3>
+                    <ol class="wc-sp-factlist">
+                        @foreach (var fact in contentSection.Facts)
+                        {
+                            <li>@fact</li>
+                        }
+                    </ol>
+                }
+            </section>
+            @if (sectionIndex == 2 && bdSlotCount < 3)
+            {
+                @await Html.PartialAsync("Wc/_WcSlot", "content")
+                bdSlotCount++;
             }
-        </div>
+        }
+    }
+
+    @if (bdSlotCount < 3)
+    {
+        @await Html.PartialAsync("Wc/_WcSlot", "content")
     }
 
     <!-- SECTION: FAQ -->
     @if (Model.HasFaq)
     {
-        <section id="faq" class="mt-12 mb-12 scroll-mt-20">
-            <div>
-                <h2 class="text-xl md:text-2xl lg:text-3xl font-semibold tracking-tight mb-6 text-slate-900 flex items-center gap-3">
-                    <i class="fas fa-question-circle text-blue-700" aria-hidden="true"></i>
-                    Frequently Asked Questions
-                </h2>
-                <div class="space-y-3 md:space-y-4">
-                    @{
-                        var faqItems = USASymbol.Helpers.BorderFaqFilter.Dedupe(borderContent.Faq!, Model.State.Name);
-                    }
-                    @foreach (var faq in faqItems)
-                    {
-                        <details class="group border border-slate-200 hover:border-slate-300 transition-all">
-                            <summary class="flex justify-between items-center cursor-pointer p-4 md:p-5 font-semibold text-gray-900 text-base md:text-lg list-none">
-                                <span class="flex items-start gap-3 pr-4">
-                                    <i class="fas fa-chevron-circle-right text-slate-500 mt-0.5 group-open:rotate-90 transition-transform flex-shrink-0" aria-hidden="true"></i>
-                                    <span>@faq.Question</span>
-                                </span>
-                            </summary>
-                            <div class="px-4 md:px-5 pb-4 md:pb-5 pt-2 text-gray-700 leading-relaxed border-t border-slate-200 text-base md:text-lg ml-8">
-                                @faq.Answer.RenderMarkdown()
-                            </div>
-                        </details>
-                    }
-                </div>
-            </div>
-        </section>
+        var faqItems = USASymbol.Helpers.BorderFaqFilter.Dedupe(borderContent.Faq!, Model.State.Name);
+        <div id="faq" class="wc-sp-sec">
+            @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = "Frequently Asked Questions", HeadingId = "bd-faq-h", Items = faqItems.Select(f => new WcFaqItem(f.Question, f.Answer)).ToList() })
+        </div>
     }
 
     <!-- AUTHOR BOX -->
-    <div class="mb-8">
-        @await Html.PartialAsync("_AuthorBox", bordersAuthorBox)
-    </div>
+    @await Html.PartialAsync("_AuthorBox", bordersAuthorBox)
 
     <!-- SECTION: SOURCES & REFERENCES -->
     @if (Model.HasSources)
     {
-        <section id="sources" class="mb-12 scroll-mt-20">
-            <div class="bg-white p-6 md:p-8 border border-slate-200 shadow-sm">
-                <h2 class="text-xl md:text-2xl font-semibold mb-2 text-gray-900 flex items-center gap-2">
-                    <i class="fas fa-book text-blue-700" aria-hidden="true"></i>
-                    Sources & References
-                </h2>
-                <p class="text-gray-600 mb-6 text-sm md:text-base">
-                    This article has been researched using authoritative sources to ensure accuracy and reliability.
-                </p>
-                <div class="space-y-4">
-                    @{
-                        var sources = borderContent.Sources!;
-                        int sourceIndex = 1;
-                    }
-                    @foreach (var source in sources)
+        <section id="sources" class="wc-sp-sources" aria-labelledby="bd-sources-h">
+            <h2 id="bd-sources-h">Sources &amp; References</h2>
+            <p>This article has been researched using authoritative sources to ensure accuracy and reliability.</p>
+            <ol>
+                @foreach (var source in borderContent.Sources!)
+                {
+                    @if (!source.Url.IsSuppressedSourceUrl())
                     {
-                        <div class="flex items-start gap-4 border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">
-                            <div class="flex-shrink-0 w-8 h-8 border border-slate-200 bg-slate-50 text-slate-900 flex items-center justify-center font-semibold text-sm">
-                                @sourceIndex
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                @if (!source.Url.IsSuppressedSourceUrl())
-                                {
-                                    <div class="font-bold text-gray-900 mb-1">@source.Name</div>
-                                    @if (!string.IsNullOrEmpty(source.Url))
-                                    {
-                                        <a href="@source.Url" target="_blank" rel="nofollow noopener noreferrer"
-                                           class="text-blue-700 hover:underline text-sm break-all">@source.Url</a>
-                                    }
-                                    @if (!string.IsNullOrEmpty(source.Description))
-                                    {
-                                        <p class="text-sm text-gray-600 mt-1">@source.Description</p>
-                                    }
-                                }
-                            </div>
-                        </div>
-                        sourceIndex++;
+                        <li>
+                            <strong>@source.Name</strong>
+                            @if (!string.IsNullOrEmpty(source.Url))
+                            {
+                                <br /><a href="@source.Url" target="_blank" rel="nofollow noopener noreferrer">@source.Url</a>
+                            }
+                            @if (!string.IsNullOrEmpty(source.Description))
+                            {
+                                <span class="wc-sp-sources__desc">@source.Description</span>
+                            }
+                        </li>
                     }
-                </div>
-            </div>
+                }
+            </ol>
         </section>
     }
+
+    @await Html.PartialAsync("Wc/_WcCite", new WcCite { Title = $"What States Border {Model.State.Name}", Url = canonicalUrl, Updated = Model.BorderContent?.DateModified })
 
     <!-- RELATED SYMBOLS -->
     @if (Model.RelatedSymbols?.Any() == true)
     {
-        <section class="mb-12">
-            <h2 class="text-xl md:text-2xl font-semibold mb-6 text-gray-900">Other @Model.State.Name Symbols</h2>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                @foreach (var symbol in Model.RelatedSymbols.Take(4))
-                {
-                    var symbolUrl = symbol.ToSymbolUrl(Model.State.Slug);
-                    <a href="@symbolUrl" class="bg-white p-4 md:p-5 transition border border-slate-200 hover:border-slate-400 text-center">
-                        <div class="text-xs text-slate-500 font-semibold uppercase tracking-[0.16em] mb-2">@GetSymbolTypeName(symbol.Type)</div>
-                        <h3 class="text-sm md:text-base font-bold text-gray-800">@symbol.Name</h3>
-                    </a>
-                }
-            </div>
-            <div class="text-center mt-6">
-                <a href="/states/@Model.State.Slug" class="text-blue-700 font-semibold hover:underline">
-                    View All @Model.State.Name Symbols →
-                </a>
-            </div>
+        <section class="wc-sp-sec" aria-labelledby="bd-symbols-h">
+            <h2 id="bd-symbols-h">Other @Model.State.Name Symbols</h2>
+            @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles
+            {
+                Label = $"Other {Model.State.Name} symbols",
+                Items = Model.RelatedSymbols.Take(4).Select(sym => new WcLinkTile(sym.Name, sym.ToSymbolUrl(Model.State.Slug), GetSymbolTypeName(sym.Type)))
+                    .Append(new WcLinkTile($"View All {Model.State.Name} Symbols", $"/states/{Model.State.Slug}", Accent: true)).ToList()
+            })
         </section>
     }
 
@@ -1229,7 +654,7 @@
 
     <!-- BORDER STATE DRAWER -->
     <div id="bd-backdrop" class="bd-drawer-backdrop hidden"></div>
-    <aside id="bd-drawer" class="bd-drawer" aria-hidden="true" aria-label="Border state details">
+    <div id="bd-drawer" class="bd-drawer" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bd-name" hidden>
         <div class="bd-drawer__inner">
             <button type="button" id="bd-close" class="bd-drawer__close" aria-label="Close border details">
                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -1237,13 +662,11 @@
             <div class="bd-drawer__body">
                 <div id="bd-img-wrap" class="bd-drawer__park-img-wrap hidden">
                     <img id="bd-img" alt="Neighboring state flag" loading="lazy">
-                    <div class="bd-drawer__park-overlay">
-                        <p id="bd-park-name"></p>
-                    </div>
                 </div>
+                <div class="bd-drawer__park-overlay"><p id="bd-park-name"></p></div>
                 <div class="bd-drawer__hero">
                     <div id="bd-badge" class="bd-drawer__badge"></div>
-                    <h3 id="bd-name" class="bd-drawer__title"></h3>
+                    <h2 id="bd-name" class="bd-drawer__title"></h2>
                 </div>
                 <div class="bd-drawer__meta">
                     <div class="bd-drawer__meta-row">
@@ -1264,35 +687,48 @@
                 </a>
             </div>
         </div>
-    </aside>
-
-    <!-- NAVIGATION BUTTONS -->
-    <div class="flex flex-wrap gap-4 justify-center">
-        <a href="/states"
-           class="px-6 md:px-8 py-3 border border-slate-300 bg-white text-slate-800 font-semibold hover:bg-slate-50 transition text-sm md:text-base min-h-[48px] flex items-center">
-            ← Back to All States
-        </a>
-        <a href="/states/@Model.State.Slug"
-           class="px-6 md:px-8 py-3 border border-slate-900 bg-slate-900 text-white font-semibold hover:bg-slate-800 transition text-sm md:text-base min-h-[48px] flex items-center">
-            See All @Model.State.Name Symbols →
-        </a>
     </div>
 
-    <div class="mt-12 lg:hidden">
+    <!-- NAVIGATION BUTTONS -->
+    <nav class="wc-sp-pager" aria-label="More states">
+        <a href="/states"><span class="wc-sp-pager__k">← Back</span><span class="wc-sp-pager__v">Back to All States</span></a>
+        <a class="is-next" href="/states/@Model.State.Slug"><span class="wc-sp-pager__k">Next →</span><span class="wc-sp-pager__v">See All @Model.State.Name Symbols</span></a>
+    </nav>
+
+    <div class="wc-sp-mobile-related">
         @await Html.PartialAsync("_GuidesAndRankingsSidebar")
     </div>
 </div>
+</article>
 
-<aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
     <div class="sidebar-content">
-        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        <div class="wc-sp-rail">
+            @if (hasStateNeighbors)
+            {
+                <nav class="wc-sp-rail__sec" aria-label="Borders of neighboring states">
+                    <h2 class="wc-sp-rail__title">Neighbor borders</h2>
+                    @foreach (var nb in neighborStates)
+                    {
+                        <a class="wc-sp-rail__item" href="/states/@nb.Slug/borders">
+                            <span class="wc-sp-rail__ico" aria-hidden="true"><b style="font-size:14px">@(stateCodes.TryGetValue(nb.Name, out var nbc) ? nbc : "")</b></span>
+                            <span class="wc-sp-rail__body"><span class="wc-sp-rail__n">What states border @nb.Name</span></span>
+                        </a>
+                    }
+                    <a class="wc-sp-rail__more" href="/guides/state-borders">All state borders →</a>
+                </nav>
+            }
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
     </div>
 </aside>
-</article>
+</div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Moving to a neighboring state?", Text = "Compare costs, taxes and schools side by side.", LinkText = "Compare two states", Href = "/compare-states", HeadingId = "bd-cta" })
 
 <script>
 // ================================================================
-// BORDER PAGE: Interactive maps, tooltip, and state detail drawer
+// BORDER PAGE: map, tooltip, and state detail drawer
 // ================================================================
 (function () {
     'use strict';
@@ -1301,15 +737,16 @@
     var CURRENT_CODE = '@currentStateCode.ToLowerInvariant()';
     var CURRENT_NAME = '@Model.State.Name';
 
-    // ── Drawer ────────────────────────────────────────────────
     var drawer   = document.getElementById('bd-drawer');
     var backdrop = document.getElementById('bd-backdrop');
     var bdClose  = document.getElementById('bd-close');
+    var lastFocus = null;
 
     function openDrawer(code) {
         var key  = code.toUpperCase();
         var data = BORDER_DATA[key];
         if (!data) return;
+        lastFocus = document.activeElement;
 
         var imgWrap = document.getElementById('bd-img-wrap');
         if (data.image) {
@@ -1320,6 +757,7 @@
             imgWrap.classList.remove('hidden');
         } else {
             imgWrap.classList.add('hidden');
+            document.getElementById('bd-park-name').textContent = '';
         }
 
         document.getElementById('bd-badge').textContent    = data.badge;
@@ -1331,29 +769,27 @@
         var parasEl = document.getElementById('bd-paras');
         if (parasEl) {
             parasEl.innerHTML = '';
-            if (data.paragraphs && data.paragraphs.length) {
-                data.paragraphs.forEach(function (txt) {
-                    var p = document.createElement('p');
-                    p.textContent = txt;
-                    parasEl.appendChild(p);
-                });
-            }
+            (data.paragraphs || []).forEach(function (txt) {
+                var p = document.createElement('p');
+                p.textContent = txt;
+                parasEl.appendChild(p);
+            });
         }
 
         var link = document.getElementById('bd-link');
         link.href = '/states/' + data.slug + '/borders';
         link.textContent = 'View ' + data.name + ' Borders →';
 
-        document.querySelectorAll('[data-border-card]').forEach(function (c) {
-            c.classList.remove('bd-card--active');
-        });
+        document.querySelectorAll('[data-border-card]').forEach(function (c) { c.classList.remove('is-active'); });
         var match = document.querySelector('[data-border-card][data-state-code="' + key + '"]');
-        if (match) match.classList.add('bd-card--active');
+        if (match) match.classList.add('is-active');
 
-        drawer.classList.add('bd-drawer--open');
+        drawer.hidden = false;
+        requestAnimationFrame(function () { drawer.classList.add('bd-drawer--open'); });
         drawer.setAttribute('aria-hidden', 'false');
         backdrop.classList.remove('hidden');
         document.body.style.overflow = 'hidden';
+        bdClose.focus();
     }
 
     function closeDrawer() {
@@ -1362,129 +798,65 @@
         drawer.setAttribute('aria-hidden', 'true');
         backdrop.classList.add('hidden');
         document.body.style.overflow = '';
-        document.querySelectorAll('[data-border-card]').forEach(function (c) {
-            c.classList.remove('bd-card--active');
-        });
+        setTimeout(function () { drawer.hidden = true; }, 300);
+        document.querySelectorAll('[data-border-card]').forEach(function (c) { c.classList.remove('is-active'); });
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
     }
 
     if (bdClose)  bdClose.addEventListener('click', closeDrawer);
     if (backdrop) backdrop.addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
 
-    // ── Tooltip ───────────────────────────────────────────────
+    // Tooltip
     var tooltip = document.getElementById('bd-tooltip');
-
     function showTooltip(cx, cy, name, badge) {
         if (!tooltip) return;
         document.getElementById('bd-tt-name').textContent  = name  || '';
         document.getElementById('bd-tt-badge').textContent = badge || '';
-        var left = cx + 14;
-        var top  = cy - 80;
-        if (left + 240 > window.innerWidth)  left = cx - 248;
+        var left = cx + 14, top = cy - 70;
+        if (left + 240 > window.innerWidth) left = cx - 248;
         if (top < 8) top = cy + 16;
         tooltip.style.left = left + 'px';
         tooltip.style.top  = top  + 'px';
         tooltip.classList.remove('hidden');
     }
+    function hideTooltip() { if (tooltip) tooltip.classList.add('hidden'); }
 
-    function hideTooltip() {
-        if (tooltip) tooltip.classList.add('hidden');
-    }
-
-    // ── Map helpers ───────────────────────────────────────────
     function getStateCode(el) {
         if (!el || el.tagName !== 'path') return null;
         return Array.from(el.classList).find(function (c) { return /^[a-z]{2}$/.test(c); }) || null;
     }
 
-    function colorSvg(mapEl, svg) {
-        var cur = (mapEl.dataset.currentState || '').toLowerCase();
-        var nbr;
-        try { nbr = JSON.parse(mapEl.dataset.borderingStates || '[]'); } catch (e) { nbr = []; }
-
-        svg.removeAttribute('width');
-        svg.setAttribute('width', '100%');
-        svg.setAttribute('height', '100%');
-
-        svg.querySelectorAll('g.state path').forEach(function (path) {
-            var code = getStateCode(path);
-            if (!code) return;
-            path.classList.add('map-state');
-            path.classList.remove('map-state--base', 'map-state--neighbor', 'map-state--current');
-            if (code === cur)           path.classList.add('map-state--current');
-            else if (nbr.includes(code)) path.classList.add('map-state--neighbor');
-            else                         path.classList.add('map-state--base');
+    var mapEl = document.querySelector('[data-border-map]');
+    if (mapEl) {
+        Object.keys(BORDER_DATA).forEach(function (k) {
+            var p = mapEl.querySelector('.state .' + k.toLowerCase());
+            if (p) p.style.cursor = 'pointer';
         });
-
-        svg.querySelectorAll('.borders').forEach(function (b) {
-            b.style.stroke = '#ffffff';
-            b.style.strokeWidth = '1.1';
-        });
-    }
-
-    function attachHandlers(mapEl) {
         mapEl.addEventListener('mousemove', function (e) {
             var code = getStateCode(e.target);
             if (!code) { hideTooltip(); return; }
-            var up   = code.toUpperCase();
-            var data = BORDER_DATA[up];
+            var data = BORDER_DATA[code.toUpperCase()];
             var isCur = code === CURRENT_CODE;
             if (!data && !isCur) { hideTooltip(); return; }
-            showTooltip(e.clientX, e.clientY,
-                isCur ? CURRENT_NAME : data.name,
-                isCur ? ''           : data.badge
-            );
+            showTooltip(e.clientX, e.clientY, isCur ? CURRENT_NAME : data.name, isCur ? '' : data.badge);
         });
-
         mapEl.addEventListener('mouseleave', hideTooltip);
-
         mapEl.addEventListener('click', function (e) {
             var code = getStateCode(e.target);
-            if (!code) return;
-            var up = code.toUpperCase();
-            if (BORDER_DATA[up]) { hideTooltip(); openDrawer(up); }
+            if (code && BORDER_DATA[code.toUpperCase()]) { hideTooltip(); openDrawer(code); }
         });
-
-        mapEl.addEventListener('touchstart', function (e) {
-            var code = getStateCode(e.target);
-            if (!code) return;
-            var up = code.toUpperCase();
-            if (BORDER_DATA[up]) { e.preventDefault(); openDrawer(up); }
-        }, { passive: false });
     }
 
-    // ── SVG load & init ──────────────────────────────────────
-    var cachedSvg = null;
-
-    function initMap(mapEl) {
-        function apply(text) {
-            mapEl.innerHTML = text;
-            var svg = mapEl.querySelector('svg');
-            if (svg) { colorSvg(mapEl, svg); attachHandlers(mapEl); }
-        }
-
-        if (cachedSvg) { apply(cachedSvg); return; }
-
-        fetch('/maps/us-states.svg')
-            .then(function (r) { return r.ok ? r.text() : Promise.reject(new Error('SVG load failed')); })
-            .then(function (t) { cachedSvg = t; apply(t); })
-            .catch(function () {
-                mapEl.innerHTML = '<div class="flex items-center justify-center h-full min-h-[280px] p-6 text-center text-sm text-slate-500">Map preview unavailable.</div>';
-            });
-    }
-
-    document.querySelectorAll('[data-border-map]').forEach(initMap);
-
-    // ── Card clicks ───────────────────────────────────────────
     document.querySelectorAll('[data-border-card]').forEach(function (card) {
         card.addEventListener('click', function (e) {
             var code = card.dataset.stateCode;
             if (code && BORDER_DATA[code]) { e.preventDefault(); openDrawer(code); }
         });
     });
-
 })();
 </script>
+
 <!-- SCHEMA.ORG - ARTICLE -->
 <script type="application/ld+json">
     {
@@ -1619,191 +991,30 @@
 }
 
 <script>
-    // ====================================
-    // SHARE & COPY BUTTONS
-    // ====================================
-    const shareButton = document.getElementById("shareButton");
-    const copyBtn = document.getElementById("copyLinkBtn");
-
-    if (shareButton) {
-        shareButton.addEventListener("click", async () => {
-            const shareData = {
-                title: document.title,
-                text: "Check out the borders of @Model.State.Name!",
-                url: window.location.href
-            };
-
-            if (navigator.share) {
-                try {
-                    await navigator.share(shareData);
-                    return;
-                } catch (err) {
-                    console.log("Share failed, fallback to copy");
+    // Share & copy
+    (function () {
+        var shareButton = document.getElementById("shareButton");
+        var copyBtn = document.getElementById("copyLinkBtn");
+        function flash(btn) {
+            var old = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Copied!';
+            setTimeout(function () { btn.innerHTML = old; }, 1500);
+        }
+        if (shareButton) {
+            shareButton.addEventListener("click", async function () {
+                var shareData = { title: document.title, text: "Check out the borders of @Model.State.Name!", url: window.location.href };
+                if (navigator.share) {
+                    try { await navigator.share(shareData); return; } catch (err) { }
                 }
-            }
-
-            try {
-                await navigator.clipboard.writeText(window.location.href);
-                shareButton.innerHTML = `<i class="fas fa-check"></i> Copied!`;
-                shareButton.classList.add("bg-green-600");
-                setTimeout(() => {
-                    shareButton.innerHTML = `<i class="fas fa-share-nodes"></i> Share`;
-                    shareButton.classList.remove("bg-green-600");
-                }, 1500);
-            } catch (err) {
-                alert("Your browser does not support copying.");
-            }
-        });
-    }
-
-    if (copyBtn) {
-        copyBtn.addEventListener("click", async () => {
-            try {
-                await navigator.clipboard.writeText(window.location.href);
-                copyBtn.innerHTML = `<i class="fas fa-check"></i> Copied!`;
-                copyBtn.classList.add("bg-green-600");
-                setTimeout(() => {
-                    copyBtn.innerHTML = `<i class="fas fa-copy"></i> Copy Link`;
-                    copyBtn.classList.remove("bg-green-600");
-                }, 1500);
-            } catch (err) {
-                alert("Copy failed.");
-            }
-        });
-    }
-
-    // ====================================
-    // TABLE OF CONTENTS
-    // ====================================
-    const tocToggle = document.getElementById('tocToggle');
-    const tocContent = document.getElementById('tocContent');
-    const tocToggleIcon = document.getElementById('tocToggleIcon');
-
-    if (tocToggle && tocContent) {
-        tocToggle.addEventListener('click', () => {
-            const isHidden = tocContent.classList.contains('hidden');
-            if (isHidden) {
-                tocContent.classList.remove('hidden');
-                tocToggleIcon.classList.add('rotate-180');
-                tocToggle.setAttribute('aria-expanded', 'true');
-            } else {
-                tocContent.classList.add('hidden');
-                tocToggleIcon.classList.remove('rotate-180');
-                tocToggle.setAttribute('aria-expanded', 'false');
-            }
-        });
-
-        const tocLinks = tocContent.querySelectorAll('.toc-link');
-        tocLinks.forEach(link => {
-            link.addEventListener('click', () => {
-                tocContent.classList.add('hidden');
-                tocToggleIcon.classList.remove('rotate-180');
-                tocToggle.setAttribute('aria-expanded', 'false');
+                try { await navigator.clipboard.writeText(window.location.href); flash(shareButton); } catch (err) { alert("Your browser does not support copying."); }
             });
-        });
-    }
-
-    // Mobile Floating Button & Drawer
-    const floatingBtn = document.getElementById('floatingTocBtn');
-    const tocOverlay = document.getElementById('tocOverlay');
-    const tocDrawer = document.getElementById('tocDrawer');
-    const closeDrawerBtn = document.getElementById('closeTocDrawer');
-
-    function openTocDrawer() {
-        if (tocOverlay && tocDrawer) {
-            tocOverlay.classList.remove('hidden');
-            tocOverlay.setAttribute('aria-hidden', 'false');
-            setTimeout(() => {
-                tocDrawer.classList.remove('translate-y-full');
-            }, 10);
-            document.body.style.overflow = 'hidden';
         }
-    }
-
-    function closeTocDrawer() {
-        if (tocOverlay && tocDrawer) {
-            tocDrawer.classList.add('translate-y-full');
-            setTimeout(() => {
-                tocOverlay.classList.add('hidden');
-                tocOverlay.setAttribute('aria-hidden', 'true');
-            }, 300);
-            document.body.style.overflow = '';
+        if (copyBtn) {
+            copyBtn.addEventListener("click", async function () {
+                try { await navigator.clipboard.writeText(window.location.href); flash(copyBtn); } catch (err) { alert("Copy failed."); }
+            });
         }
-    }
-
-    if (floatingBtn) {
-        floatingBtn.addEventListener('click', openTocDrawer);
-    }
-
-    if (closeDrawerBtn) {
-        closeDrawerBtn.addEventListener('click', closeTocDrawer);
-    }
-
-    if (tocOverlay) {
-        tocOverlay.addEventListener('click', (e) => {
-            if (e.target === tocOverlay) {
-                closeTocDrawer();
-            }
-        });
-    }
-
-    const mobileTocLinks = document.querySelectorAll('.toc-mobile-link');
-    mobileTocLinks.forEach(link => {
-        link.addEventListener('click', () => {
-            closeTocDrawer();
-        });
-    });
-
-    // Smooth scroll for all anchor links
-    document.querySelectorAll('a[href^="#"]').forEach(link => {
-        link.addEventListener('click', (e) => {
-            const targetId = link.getAttribute('href');
-            if (targetId && targetId !== '#') {
-                const targetElement = document.querySelector(targetId);
-
-                if (targetElement) {
-                    e.preventDefault();
-                    const offset = 100; // Matches scroll-margin-top
-                    const elementPosition = targetElement.getBoundingClientRect().top;
-                    const offsetPosition = elementPosition + window.pageYOffset - offset;
-
-                    window.scrollTo({
-                        top: offsetPosition,
-                        behavior: 'smooth'
-                    });
-                }
-            }
-        });
-    });
-
-    // Hide floating button at bottom
-    if (floatingBtn) {
-        window.addEventListener('scroll', () => {
-            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-            const windowHeight = window.innerHeight;
-            const documentHeight = document.documentElement.scrollHeight;
-
-            if (scrollTop + windowHeight >= documentHeight - 150) {
-                floatingBtn.style.opacity = '0';
-                floatingBtn.style.pointerEvents = 'none';
-            } else {
-                floatingBtn.style.opacity = '1';
-                floatingBtn.style.pointerEvents = 'auto';
-            }
-        });
-    }
-
-    // ====================================
-    // READING PROGRESS BAR
-    // ====================================
-    window.addEventListener('scroll', () => {
-        const windowHeight = document.documentElement.scrollHeight - window.innerHeight;
-        const scrolled = (window.scrollY / windowHeight) * 100;
-        const progressBar = document.getElementById('progressBar');
-        if (progressBar) {
-            progressBar.style.setProperty('--p', Math.min(scrolled, 100) / 100);
-        }
-    });
+    })();
 </script>
 
 @functions {

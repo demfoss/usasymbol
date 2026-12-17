@@ -1,0 +1,31 @@
+@using USASymbol.Models.Content
+@using USASymbol.Extensions
+@model List<DanceStep>
+@* Numbered dance steps (dance pages, section "how to dance"). *@
+@{
+    var steps = (Model ?? new List<DanceStep>())
+        .Where(s => !string.IsNullOrWhiteSpace(s.Title) || !string.IsNullOrWhiteSpace(s.Description))
+        .ToList();
+}
+@if (steps.Count > 0)
+{
+    <ol class="wc-sym-steps">
+        @for (var i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+            <li class="wc-sym-step">
+                <span class="wc-sym-step__n" aria-hidden="true">@(i + 1)</span>
+                <div class="wc-sym-step__body">
+                    @if (!string.IsNullOrWhiteSpace(step.Title))
+                    {
+                        <p class="wc-sym-step__title">@step.Title</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(step.Description))
+                    {
+                        <p>@step.Description.RenderAutoLinks()</p>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+}

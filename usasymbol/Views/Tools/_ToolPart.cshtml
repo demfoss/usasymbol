@@ -261,8 +261,8 @@
 {
     if (part == "head")
     {
-        <div class="tl-panel-head">
-            <span class="tl-panel-icon"><i class="fa-solid @t.Icon" aria-hidden="true"></i></span>
+        <div class="wt-head">
+            <span class="wt-head__icon" aria-hidden="true"><i class="fa-solid @t.Icon" aria-hidden="true"></i></span>
             <div>
                 <h2>@t.Head</h2>
                 <p>@t.Helper</p>
@@ -273,13 +273,13 @@
     {
         if (t.Chips.Length > 0)
         {
-            <div class="tl-try" role="group" aria-label="Examples">
+            <div class="wt-try"><span class="wt-try__label" id="wt-try-l">Try an example</span><div class="wc-chips" role="group" aria-labelledby="wt-try-l">
                 @foreach (var c in t.Chips)
                 {
                     var f = c.Split('|');
-                    <button type="button" class="tl-chip" data-tl-fill="@f[1]" data-tl-form="@f[2]" data-tl-click="@f[3]">@f[0]</button>
+                    <button type="button" class="wc-chip" data-tl-fill="@f[1]" data-tl-form="@f[2]" data-tl-click="@f[3]">@f[0].Replace("Try: ", "")</button>
                 }
-            </div>
+            </div></div>
             <script>
                 document.addEventListener('click', function (e) {
                     var b = e.target.closest ? e.target.closest('[data-tl-fill]') : null;
@@ -313,7 +313,7 @@
     {
         if (!string.IsNullOrEmpty(t.Hint))
         {
-            <div class="tl-empty">
+            <div class="wt-hint">
                 <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
                 <p>@t.Hint</p>
             </div>
@@ -321,16 +321,18 @@
     }
     else if (part == "extras")
     {
-        <section class="tl-extra" aria-labelledby="tl-how-h">
-            <h2 class="tl-h2" id="tl-how-h">How it works</h2>
-            <ol class="tl-steps">
+        @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+        <section class="wt-sec" aria-labelledby="tl-how-h">
+            <h2 id="tl-how-h">How it works</h2>
+            <ol class="wt-steps" role="list">
                 @{ var n = 0; }
                 @foreach (var s in t.Steps)
                 {
                     n++;
                     var sp = s.Split('|');
-                    <li class="tl-step">
-                        <span class="tl-step-num">@n</span>
+                    <li class="wt-step">
+                        <span class="wt-step__num" aria-hidden="true">@n</span>
                         <h3>@sp[0]</h3>
                         <p>@sp[1]</p>
                     </li>
@@ -338,45 +340,41 @@
             </ol>
         </section>
 
-        <section class="tl-extra tl-prose">
-            <h2 class="tl-h2">@t.ExplH2</h2>
+        <section class="wt-sec">
+            <h2>@t.ExplH2</h2>
+            <div class="wc-prose">
             @foreach (var p in t.Paras)
             {
                 <p>@p</p>
             }
-        </section>
-
-        <section class="tl-extra" aria-labelledby="tl-faq-h">
-            <h2 class="tl-h2" id="tl-faq-h">Frequently asked questions</h2>
-            <div class="tl-faq">
-                @foreach (var q in t.Faq)
-                {
-                    var qa = q.Split('|');
-                    <details>
-                        <summary>@qa[0]</summary>
-                        <p>@qa[1]</p>
-                    </details>
-                }
             </div>
         </section>
 
-        <section class="tl-extra" aria-labelledby="tl-rel-h">
-            <h2 class="tl-h2" id="tl-rel-h">Related tools</h2>
-            <div class="tl-rel-grid">
+        @await Html.PartialAsync("Wc/_WcFaq", new USASymbol.Models.ViewModels.Wc.WcFaq
+        {
+            Title = "Frequently asked questions",
+            HeadingId = "tl-faq-h",
+            Markdown = false,
+            Items = t.Faq.Select(q => q.Split('|')).Select(qa => new USASymbol.Models.ViewModels.Wc.WcFaqItem(qa[0], qa[1])).ToList()
+        })
+
+        <section class="wt-sec" aria-labelledby="tl-rel-h">
+            <h2 id="tl-rel-h">Related tools</h2>
+            <div class="wt-rel" role="list">
                 @foreach (var rk in t.Related)
                 {
                     if (!Catalog.TryGetValue(rk, out var r)) { continue; }
-                    <a class="tl-rel-card" href="@r.Url">
-                        <span class="tl-tool-icon"><i class="fa-solid @r.Icon" aria-hidden="true"></i></span>
-                        <span class="tl-rel-body"><strong>@r.Name</strong><span>@r.Desc</span></span>
+                    <a class="wt-card" role="listitem" href="@r.Url">
+                        <span class="wt-card__icon" aria-hidden="true"><i class="fa-solid @r.Icon" aria-hidden="true"></i></span>
+                        <span class="wt-card__body"><span class="wt-card__title">@r.Name</span><span class="wt-card__text">@r.Desc</span></span>
                     </a>
                 }
             </div>
-            <div class="tl-link-row">
+            <div class="wt-links">
                 @foreach (var lu in LinkSet(key))
                 {
                     var l = SiteLinks.First(x => x.Url == lu);
-                    <a class="tl-link-card" href="@l.Url"><strong>@l.Title</strong><span>@l.Desc</span></a>
+                    <a class="wt-link" href="@l.Url"><span class="wt-link__title">@l.Title<span class="wc-arrow" aria-hidden="true">→</span></span><span class="wt-link__text">@l.Desc</span></a>
                 }
             </div>
         </section>

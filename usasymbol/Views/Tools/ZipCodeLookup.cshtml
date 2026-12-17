@@ -1,59 +1,52 @@
+@using USASymbol.Models.ViewModels.Wc
 @{
     Layout = "_Layout";
-    ViewData["BodyClass"] = "tools-surface";
+    ViewData["Wc"] = true;
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/tools.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/wc-tools.css" asp-append-version="true" />
 }
 
-<div class="tl-page">
-    <section class="tl-hero">
-        <div class="tl-shell">
-            <nav class="tl-breadcrumb" aria-label="Breadcrumb">
-                <a href="/">Home</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <a href="/tools">Tools</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span aria-current="page">ZIP Code Lookup</span>
-            </nav>
-            <p class="tl-eyebrow"><span></span> Tools</p>
-            <h1>ZIP Code <em>Lookup</em></h1>
-            <p class="tl-lede">
-                Enter any 5-digit U.S. ZIP code to find its city, county, state, and flag.
-            </p>
-        </div>
-    </section>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Tools", "/tools"), new WcCrumb("ZIP Code Lookup") })
+</div>
 
-    <article class="tl-shell page-shell-2col">
-    <section class="article-content min-w-0">
-        <div class="zg-panel" id="zip-lookup" data-lookup-url="/tools/zip-code-lookup/lookup">
+<section class="wc-container hb-head hb-head--tool">
+    <h1>ZIP Code Lookup</h1>
+    <p class="wc-lead">Enter any 5-digit U.S. ZIP code to find its city, county, state, and flag.</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wt-tool">
+        <div class="wt-panel" id="zip-lookup" data-lookup-url="/tools/zip-code-lookup/lookup">
             @await Html.PartialAsync("_ToolPart", "zip-lookup:head")
-            <form class="tl-lookup-form" id="zl-form">
-                <div class="zg-field">
+            <form class="wt-form" id="zl-form">
+                <div class="wc-field wt-field">
                     <label for="zl-zip">ZIP code</label>
-                    <input type="text" id="zl-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="e.g. 90210" autocomplete="off" />
+                    <input class="wc-input" type="text" id="zl-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="e.g. 90210" autocomplete="off" />
                 </div>
-                <div class="zg-actions">
-                    <button type="submit" class="zg-btn zg-btn-primary">
+                <div class="wt-actions">
+                    <button type="submit" class="wc-btn wc-btn--primary">
                         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Look Up
                     </button>
                 </div>
             </form>
             @await Html.PartialAsync("_ToolPart", "zip-lookup:try")
-            <p class="zg-status" id="zl-status" role="status" aria-live="polite"></p>
+            <p class="wt-status" id="zl-status" role="status" aria-live="polite"></p>
             @await Html.PartialAsync("_ToolPart", "zip-lookup:hint")
             <div id="zl-result"></div>
         </div>
         @await Html.PartialAsync("_ToolPart", "zip-lookup:extras")
-    </section>
+            </div>
+    </article>
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>
 
 @section Scripts {

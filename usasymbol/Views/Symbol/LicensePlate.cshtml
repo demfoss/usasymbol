@@ -3,10 +3,11 @@
 @using USASymbol.Extensions
 @using USASymbol.Models.Content
 @using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
 @inject IImageUrlService Images
 
 @{
-    // License plate page (2026-12 redesign, fp-* shell). Hero right = plate image if present, otherwise a plate-style wording card.
+    // License plate page (2026-12 redesign, White Cube). Hero right = plate image if present, otherwise a plate-style wording card.
     // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky.
     var sloganName = SymbolDetailViewModel.FirstNonEmpty(Model.LicensePlateContent?.Title, Model.Symbol?.Name) ?? "State License Plate Slogan";
     var stateName = Model.State.Name;
@@ -76,84 +77,105 @@
         .Where(s => string.Equals(s.Style, "meaning-banner", StringComparison.OrdinalIgnoreCase))
         .Select(s => s.Id ?? "")
         .ToHashSet();
+
+    // ---- White Cube shell (stage 6): exhibit + label hero, tail and rail partials ----
+    ViewData["Wc"] = true;
+    ViewData["WcSymYear"] = adoptedYear;
+    var wcNoun = "license plate";
+    var wcHero = new WcSymHero
+    {
+        Page = Model,
+        Crumbs = WcSym.Crumbs(Model, "License plate"),
+        Tag = WcSym.Tag(Model.IsNationalSymbol ? "USA" : Model.State?.Abbreviation, wcNoun, adoptedYear),
+        Icon = WcSym.Icon(Model.Symbol?.Type ?? Model.SymbolTypeSlug),
+        Exhibit = "contain",
+        ImageUrl = heroImage,
+        ImageAlt = heroAlt,
+        ImageHeight = 600,
+        Credit = Model.LicensePlateContent?.HeroImageCaption,
+        Text = displayName,
+        TextQuoted = true,
+        Eyebrow = string.Join(" · ", eyebrow),
+        H1 = h1,
+        Lead = lead,
+        Facts = quickFacts.ToList(),
+        Tabs = WcSymTabs.FromSections(Model, ViewData["FpLeading"], ViewData["FpSkipSections"], ViewData["FpTrailing"])
+    };
+    var wcTail = new WcSymTail { Page = Model, Title = h1, Noun = wcNoun, QuizUrl = ViewData["FpQuizUrl"] as string, QuizLabel = ViewData["FpQuizLabel"] as string, ShowAcross = !Model.IsNationalSymbol };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/symbol-text.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-symbol.css" asp-append-version="true" />
 }
 
-<div class="fp-page">
-    <header class="fp-head">
-        <div class="fp-wrap fp-head-grid">
-            <div class="fp-head-copy">
-                <nav class="fp-crumbs" aria-label="Breadcrumb">
-                    <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a><span> / </span><a href="/symbols/license-plate-slogans">License plates</a>
-                </nav>
-                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
-                <h1>@h1</h1>
-                <p class="fp-lead">@lead</p>
+<div class="wc-sym">
+    @await Html.PartialAsync("Wc/Symbol/_WcSymHero", wcHero)
 
-                @if (quickFacts.Any())
-                {
-                    <dl class="fp-facts" aria-label="Key facts">
-                        @foreach (var fact in quickFacts)
-                        {
-                            <div>
-                                <dt>@fact.Label</dt>
-                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
-                            </div>
-                        }
-                    </dl>
-                }
-
-                @await Html.PartialAsync("_FpTextMeta", Model)
-            </div>
-
-            <div class="fp-hero-media">
-                @if (!string.IsNullOrWhiteSpace(heroImage))
-                {
-                    <figure class="fp-hero-figure">
-                        <img src="@Images.Hero(heroImage, 1200)"
-                             srcset="@Images.Hero(heroImage, 480) 480w, @Images.Hero(heroImage, 768) 768w, @Images.Hero(heroImage, 1200) 1200w"
-                             sizes="(max-width: 1023px) 100vw, 500px"
-                             alt="@heroAlt" width="1200" height="800"
-                             loading="eager" fetchpriority="high" />
-                    </figure>
-                }
-                else
-                {
-                    <div class="fpt-wording fpt-wording--plate">
-                        <span class="fpt-badge">@stateName</span>
-                        <p class="fpt-wording-text">@displayName</p>
-                    </div>
-                }
-            </div>
-        </div>
-
-        @await Html.PartialAsync("_FpTextTabs", Model)
-    </header>
-
-    <article class="fp-wrap fp-layout">
-        <div class="article-content">
+    <div class="wc-container wc-layout wc-sym-layout">
+        <article class="wc-main">
+            <div class="article-content wc-sym-body">
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
             <div id="top"></div>
 
-            <section id="overview" class="fp-brief">
-                <p class="fp-eyebrow">In brief</p>
-                <p>@briefHtml.RenderAutoLinks()</p>
-            </section>
+            @await Html.PartialAsync("Wc/Symbol/_WcSymBrief", new WcSymBrief(briefHtml))
 
-            @await Html.PartialAsync("_LicensePlateSections", Model)
+            @{
+                // Timeline is not shown on license plate pages; "meaning-banner" sections are replaced by the meaning callout.
+                var lpSections = (Model.LicensePlateContent?.Sections ?? new()).Where(s => !string.Equals(s.Style, "meaning-banner", StringComparison.OrdinalIgnoreCase)).ToList();
+                var lpVisuals = Model.LicensePlateContent?.VisualAssets?.ToList() ?? new List<VisualAsset>();
+                var lpSlug = Model.State?.Slug ?? "";
+                var lpMeaningAfter = (Model.MeaningAfterSectionId ?? "").Trim();
+                if (lpMeaningAfter.Length == 0) { lpMeaningAfter = lpSections.LastOrDefault()?.Id ?? ""; }
+                var lpMeaningTitle = Model.MeaningTitle ?? ("Meaning of " + (Model.LicensePlateContent?.Title ?? Model.Symbol?.Name ?? ""));
+                var lpMeaningText = !string.IsNullOrEmpty(Model.LicensePlateContent?.Meaning) ? Model.LicensePlateContent!.Meaning : (Model.Meaning ?? "");
+                var lpVersions = new Dictionary<string, IHtmlContent>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in lpSections.Where(s => s.Versions?.Any() == true))
+                {
+                    var versionItems = item.Versions.Select(v => new VersionDisplayItem { Name = v.Name, Years = v.Years, Image = v.Image, Description = v.Description }).ToList();
+                    lpVersions[item.Id] = await Html.PartialAsync("Wc/Symbol/_WcSymVersions", (IReadOnlyList<VersionDisplayItem>)versionItems, new ViewDataDictionary(ViewData) { ["WcBasePath"] = $"/images/license-plates/{lpSlug}" });
+                }
+                var wcSlots = new List<WcSymSlot>();
+                if (Model.LicensePlateContent?.BigStat != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymStat", Model.LicensePlateContent.BigStat)) { AfterId = (Model.BigStatAfterSectionId ?? "").Trim() });
+                }
+                if (Model.LicensePlateContent?.ExpertQuote != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymQuote", Model.LicensePlateContent.ExpertQuote)) { AfterId = (Model.ExpertQuoteAfterSectionId ?? "").Trim() });
+                }
+                if (!string.IsNullOrWhiteSpace(lpMeaningText))
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymCallout", new WcSymCallout(lpMeaningTitle, lpMeaningText!))) { AfterId = lpMeaningAfter });
+                }
+            }
+            @if (lpSections.Count > 0)
+            {
+                @await Html.PartialAsync("Wc/Symbol/_WcSymSections", new WcSymSections
+                {
+                    Sections = lpSections.Cast<IContentSection>().ToList(),
+                    Assets = lpVisuals,
+                    H1 = h1,
+                    FactsAsListItems = true,
+                    Configure = (s, i) => s.Extra = lpVersions.GetValueOrDefault(s.Section.Id),
+                    Slots = wcSlots,
+                    EndAssets = (lpVisuals ?? new List<VisualAsset>()).Where(v => v != null && string.IsNullOrWhiteSpace(v.Section) && !string.Equals(v.Layout, "full-width", StringComparison.OrdinalIgnoreCase))
+                    .Concat((lpVisuals ?? new List<VisualAsset>()).Where(v => v != null && !string.IsNullOrWhiteSpace(v.Src) && string.IsNullOrWhiteSpace(v.Section) && string.Equals(v.Layout, "full-width", StringComparison.OrdinalIgnoreCase)).Take(1)).ToList()
+                })
+            }
+            else if (!string.IsNullOrWhiteSpace(lpMeaningText))
+            {
+                @await Html.PartialAsync("Wc/Symbol/_WcSymCallout", new WcSymCallout(lpMeaningTitle, lpMeaningText))
+            }
+            else
+            {
+                <p class="wc-sym-empty">No sections rendered yet for this license plate page.</p>
+            }
 
-            @await Html.PartialAsync("_FpTextTail", Model)
-        </div>
-
-        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-            <div class="sidebar-content">
-                @await Html.PartialAsync("_FpTextRail", Model)
+            @await Html.PartialAsync("Wc/Symbol/_WcSymTail", wcTail)
             </div>
-        </aside>
-    </article>
+        </article>
+        @await Html.PartialAsync("Wc/Symbol/_WcSymRail", wcTail)
+    </div>
 </div>
 
 @await Html.PartialAsync("_StructuredData", Model)

@@ -1,35 +1,34 @@
 @model USASymbol.Models.ViewModels.StateMatchPageViewModel
-
-@section Styles {
-    <link rel="stylesheet" href="~/css/state-match.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/state-match-v2.css" asp-append-version="true" />
+@{
+    ViewData["Wc"] = true;
+    // A link to someone's results (?w= priorities, ?f= must-haves, ?home=, ?state=, ?focus=) is a copy of this
+    // page with other numbers: keep those out of the index. The bare /state-match stays indexable.
+    var q = Context.Request.Query;
+    if (q.ContainsKey("w") || q.ContainsKey("f") || q.ContainsKey("home") || q.ContainsKey("state") || q.ContainsKey("focus"))
+    {
+        ViewData["Robots"] = "noindex, follow";
+    }
 }
 
-<div class="smx">
-    <header class="smx-head">
-        <div class="smx-shell smx-head-inner">
-            <div class="smx-head-text">
-                <nav class="smx-breadcrumb" aria-label="Breadcrumb">
-                    <a href="/">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">State Match</span>
-                </nav>
-                <h1>Find the state that fits your life</h1>
-                <p class="smx-lede">Pick what matters to you. Every state is scored on the same sourced data, and the list updates as you go.</p>
-            </div>
-            <a class="smx-head-link" href="#method">How scoring works</a>
-        </div>
-    </header>
+@section Styles {
+    <link rel="stylesheet" href="~/css/wc-match.css" asp-append-version="true" />
+}
 
-    <article class="page-shell-2col page-shell-2col--xl">
-        <div class="article-content min-w-0">
-            @await Html.PartialAsync("_Tool", Model)
+<div class="wsm wcm">
+    <div class="wc-container wc-crumbs-bar">
+        @await Html.PartialAsync("Wc/_WcBreadcrumbs", new List<WcCrumb> { new("Home", "/"), new("Tools", "/tools"), new("State Match") })
+    </div>
+    <section class="wc-container wcm-head">
+        <div class="wcm-head__text">
+            <h1>Find the state that fits your life</h1>
+            <p class="wc-lead">Pick what matters to you. Every state is scored on the same sourced data, and the list updates as you go.</p>
         </div>
+        <a class="wcm-head__link" href="#method">How scoring works</a>
+    </section>
 
-        <aside class="article-sidebar hidden xl:block" aria-label="Explore more">
-            <div class="sidebar-content">
-                @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-            </div>
-        </aside>
-    </article>
+    <div class="wc-container">
+        @await Html.PartialAsync("_Tool", Model)
+    </div>
 </div>
 
 @section Scripts {

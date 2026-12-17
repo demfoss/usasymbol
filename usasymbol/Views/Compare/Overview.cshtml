@@ -13,14 +13,12 @@
         .OrderBy(g => g.Key.GroupOrder)
         .ToList();
 
-    // ── flag-derived accent colors (Content/states/{state}/color.yaml, falls back to neutral pair) ──
-    var colorContentA = await ColorSvc.GetColorContentAsync(Model.StateA.Slug, "flag");
-    var colorContentB = await ColorSvc.GetColorContentAsync(Model.StateB.Slug, "flag");
-    var accent = CompareAccentColor.Resolve(
-        colorContentA?.ColorData.Select(c => c.Hex).ToList(),
-        colorContentB?.ColorData.Select(c => c.Hex).ToList());
+    // White Cube: first state = cobalt, second = ink (mockup CompareResult). Meaning never relies on colour alone
+    // (names label every column, the leader gets a check mark).
+    var accent = (HexA: "#1F3BB3", HexB: "#111111");
     ViewData["AccentA"] = accent.HexA;
     ViewData["AccentB"] = accent.HexB;
+    ViewData["Wc"] = true;
 
     // ── overall score (single source of truth, also drives the decision module's "Overall" verdict) ──
     var overviewScore = ComparisonScoreCalculator.Calculate(Model);
@@ -72,16 +70,6 @@
         .Select(s => Model.MetricResults.FirstOrDefault(r => r.Metric.Slug == s))
         .Where(r => r != null).Cast<MetricComparisonResult>().ToList();
 
-    var groupIconMap = new Dictionary<string, string> {
-        ["demographics"] = "fa-solid fa-people-group", ["economy"] = "fa-solid fa-dollar-sign",
-        ["income"] = "fa-solid fa-dollar-sign", ["jobs"] = "fa-solid fa-briefcase",
-        ["quality-of-life"] = "fa-solid fa-heart-pulse", ["housing"] = "fa-solid fa-house",
-        ["taxes"] = "fa-solid fa-file-invoice-dollar", ["politics"] = "fa-solid fa-landmark-dome",
-        ["laws"] = "fa-solid fa-scale-balanced", ["geography"] = "fa-solid fa-map",
-        ["climate"] = "fa-solid fa-cloud-sun", ["safety"] = "fa-solid fa-shield-halved",
-        ["health"] = "fa-solid fa-stethoscope", ["labor"] = "fa-solid fa-briefcase",
-    };
-
     var cmpTabs = new List<MetricComparisonTab>();
     if (generalResults.Any())
     {
@@ -94,11 +82,13 @@
         });
     }
 
+    // White Cube: the groups people decide a move on come first (mockup: Housing, Taxes, Climate, Jobs…).
     var tabOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
-        ["tab-general"] = 0, ["tab-demographics"] = 1, ["tab-income"] = 2, ["tab-jobs"] = 3,
-        ["tab-quality-of-life"] = 4, ["tab-climate"] = 5, ["tab-housing"] = 6, ["tab-taxes"] = 7,
-        ["tab-politics"] = 8, ["tab-laws"] = 9, ["tab-geography"] = 10, ["tab-health"] = 11, ["tab-safety"] = 12,
+        ["tab-general"] = 0, ["tab-housing"] = 1, ["tab-taxes"] = 2, ["tab-economy"] = 3, ["tab-income"] = 3,
+        ["tab-jobs"] = 4, ["tab-quality-of-life"] = 5, ["tab-climate"] = 6, ["tab-safety"] = 7, ["tab-health"] = 8,
+        ["tab-education"] = 9, ["tab-retirement"] = 10, ["tab-demographics"] = 11, ["tab-geography"] = 12,
+        ["tab-politics"] = 13, ["tab-laws"] = 14, ["tab-infrastructure"] = 15, ["tab-disasters"] = 16, ["tab-culture"] = 17,
     };
 
     foreach (var grp in metricGroups)
@@ -106,7 +96,7 @@
         var rows = grp.ToList();
         var grpA = rows.Count(r => ComparisonScoreCalculator.IsScorable(r.Metric.Slug) && r.WinnerSlug == Model.StateA.Slug);
         var grpB = rows.Count(r => ComparisonScoreCalculator.IsScorable(r.Metric.Slug) && r.WinnerSlug == Model.StateB.Slug);
-        var ico = groupIconMap.TryGetValue(grp.Key.GroupSlug, out var gi) ? gi : "fa-solid fa-chart-bar";
+        var ico = USASymbol.Helpers.CompareGroupIcons.For(grp.Key.GroupSlug);
         cmpTabs.Add(new MetricComparisonTab
         {
             Id = $"tab-{grp.Key.GroupSlug}", Label = grp.Key.GroupName, Icon = ico, Results = rows,
@@ -305,158 +295,195 @@
             .Where(x => x != null && x.Slug != Model.StateA.Slug && x.Slug != Model.StateB.Slug)
             .Cast<USASymbol.Models.State>()
             .DistinctBy(x => x.Slug)
-            .Take(5)
+            .Take(8)
             .ToList();
     }
     var moreRows = new[] { Model.StateA, Model.StateB }.Select(s => (State: s, Partners: MorePartners(s))).Where(r => r.Partners.Any()).ToList();
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/compare-redesign.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/compare-overview.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/wc-compare.css" asp-append-version="true">
+}
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string Pct(double v) => v.ToString("0.0", inv) + "%";
+    MetricComparisonResult? R(string slug) => Model.MetricResults.FirstOrDefault(r => r.Metric.Slug == slug);
+    var glance = new List<(string Label, string? A, string? B)>();
+    void G(string label, string slug) { var r = R(slug); if (r != null && (r.DisplayValueA != null || r.DisplayValueB != null)) glance.Add((label, r.DisplayValueA, r.DisplayValueB)); }
+    G("Capital", "capital");
+    G("Statehood", "statehood");
+    if (!string.IsNullOrWhiteSpace(Model.StateA.Region) || !string.IsNullOrWhiteSpace(Model.StateB.Region)) glance.Add(("Region", Model.StateA.Region, Model.StateB.Region));
+    G("Population", "population");
+    G("Total area", "land-area");
+    G("Political lean", "political-lean");
+    var scoreLabel = $"Of {overviewScore.Total} scored metrics, {titleA} leads on {overviewScore.WinsA} and {titleB} on {overviewScore.WinsB}";
 }
 
-<nav class="cmp2-crumbs">
-    <div class="cmp2-shell" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <a href="/">Home</a><span>/</span>
-        <a href="/compare-states">Compare States</a><span>/</span>
-        <span class="cmp2-crumb-current">@titleA vs @titleB</span>
-    </div>
-</nav>
+<div class="wcc">
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new List<WcCrumb> { new("Home", "/"), new("Compare states", "/compare-states"), new($"{titleA} vs {titleB}") })
+</div>
 
-<div class="cmp2-page">
+@* ── 1. Head: H1, one-line verdict, score card with the picker ── *@
+<section class="wc-container wcc-hero wcc-hero--pair">
+    <h1 id="cmp2-h1">@titleA vs @titleB</h1>
+    @if (heroSummary != null)
+    {
+        <p class="wc-lead">@heroSummary</p>
+    }
 
-    @* ── 1. Scoreboard hero ─────────────────────────────────────────── *@
-    <section class="cmp2-hero">
-        <div class="cmp2-shell cmp2-hero-shell">
-            <h1 class="cmp2-hero-title" id="cmp2-h1">@titleA vs @titleB</h1>
-            @if (heroSummary != null)
-            {
-                <p class="cmp2-hero-verdict">@heroSummary</p>
-            }
-
-            @* One score bar instead of two big score cards (2026-12 redesign, docs/design/compare-pair-redesign-mockup-2026-12.png). *@
-            <div class="cmp2-score" id="cmp2-score" style="--a:@accent.HexA;--b:@accent.HexB">
-                <div class="cmp2-score-head">
-                    <div class="cmp2-score-side" data-side="a">
-                        <img src="@Images.Card(Model.StateA.FlagImageUrl)" alt="@Model.StateA.Name flag" onerror="this.style.display='none'" />
-                        <span><strong>@Model.StateA.Name</strong><small>Leads on @overviewScore.WinsA @(overviewScore.WinsA == 1 ? "metric" : "metrics")</small></span>
-                    </div>
-                    <span class="cmp2-score-vs">vs</span>
-                    <div class="cmp2-score-side" data-side="b">
-                        <img src="@Images.Card(Model.StateB.FlagImageUrl)" alt="@Model.StateB.Name flag" onerror="this.style.display='none'" />
-                        <span><strong>@Model.StateB.Name</strong><small>Leads on @overviewScore.WinsB @(overviewScore.WinsB == 1 ? "metric" : "metrics")</small></span>
-                    </div>
-                </div>
-                <div class="cmp2-score-bar" role="img" aria-label="@Model.StateA.Name leads on @overviewScore.WinsA and @Model.StateB.Name on @overviewScore.WinsB of @overviewScore.Total scored metrics">
-                    <span class="is-a" style="width:@(aSharePct.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span>
-                    <span class="is-b"></span>
-                </div>
-                <div class="cmp2-score-foot">
-                    <span data-side="a">@overviewScore.WinsA of @overviewScore.Total scored metrics</span>
-                    <span data-side="b">@overviewScore.WinsB of @overviewScore.Total scored metrics</span>
-                </div>
+    <div class="wcc-score" id="cmp2-score">
+        <div class="wcc-score__head">
+            <span class="wcc-score__side" data-side="a">
+                <img class="wcc-flag" src="@Images.Card(Model.StateA.FlagImageUrl)" alt="@Model.StateA.Name flag" onerror="this.style.visibility='hidden'" />
+                <span class="wcc-score__who"><strong>@Model.StateA.Name</strong><span>@(overviewScore.Total == 0 ? "Not scored" : $"Leads on {overviewScore.WinsA} {(overviewScore.WinsA == 1 ? "metric" : "metrics")}")</span></span>
+            </span>
+            <span class="wcc-score__vs">vs</span>
+            <span class="wcc-score__side wcc-score__side--b" data-side="b">
+                <span class="wcc-score__who"><strong>@Model.StateB.Name</strong><span>@(overviewScore.Total == 0 ? "Not scored" : $"Leads on {overviewScore.WinsB} {(overviewScore.WinsB == 1 ? "metric" : "metrics")}")</span></span>
+                <img class="wcc-flag" src="@Images.Card(Model.StateB.FlagImageUrl)" alt="@Model.StateB.Name flag" onerror="this.style.visibility='hidden'" />
+            </span>
+        </div>
+        @if (overviewScore.Total > 0)
+        {
+            <div class="wcc-score__bar" role="img" aria-label="@scoreLabel">
+                <span class="is-a" style="width:@Pct(aSharePct)"></span><span class="is-b"></span>
             </div>
-
-            <form class="cmp2-picker" id="cmp2-picker">
-                <select id="cmp2-sel-a" aria-label="First state">
+        }
+        <form class="wcc-form wcc-form--sm" id="cmp2-picker">
+            <label class="wcc-field">First state
+                <select id="cmp2-sel-a" class="wcc-select">
                     @foreach (var st in allStates)
                     {
                         <option value="@st.Slug" selected="@(st.Slug == Model.StateA.Slug)">@st.Name</option>
                     }
                 </select>
-                <button type="button" id="cmp2-swap" class="cmp2-picker-swap" aria-label="Swap display order" title="Swap display order"><i class="fa-solid fa-right-left" aria-hidden="true"></i></button>
-                <select id="cmp2-sel-b" aria-label="Second state">
+            </label>
+            <button type="button" id="cmp2-swap" class="wcc-swap" aria-label="Swap display order" title="Swap display order"><span aria-hidden="true">&#8644;</span></button>
+            <label class="wcc-field">Second state
+                <select id="cmp2-sel-b" class="wcc-select">
                     @foreach (var st in allStates)
                     {
                         <option value="@st.Slug" selected="@(st.Slug == Model.StateB.Slug)">@st.Name</option>
                     }
                 </select>
-                <button type="submit" class="cmp2-picker-go">Compare</button>
-            </form>
-        </div>
-    </section>
+            </label>
+            <button type="submit" class="wc-btn wc-btn--primary wcc-go">Compare</button>
+        </form>
+    </div>
+    <p class="wcc-source">Data: U.S. Census Bureau (2020 Census, ACS), BEA, BLS, NOAA, state tax agencies and other named sources &middot; Dataset reviewed July 23, 2026</p>
+</section>
 
+<script>
+(function () {
+    var selA = document.getElementById('cmp2-sel-a'), selB = document.getElementById('cmp2-sel-b');
+    document.getElementById('cmp2-picker').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (selA.value === selB.value) { return; }
+        window.location.href = '/compare/' + [selA.value, selB.value].sort().join('-vs-');
+    });
+    // Swap only changes the order the two sides and the title are shown in; the URL stays canonical.
+    var score = document.getElementById('cmp2-score'), h1 = document.getElementById('cmp2-h1');
+    var nameA = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(titleA)), nameB = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(titleB));
+    document.getElementById('cmp2-swap').addEventListener('click', function () {
+        var swapped = score.classList.toggle('is-swapped');
+        h1.textContent = swapped ? nameB + ' vs ' + nameA : nameA + ' vs ' + nameB;
+        var t = selA.value; selA.value = selB.value; selB.value = t;
+    });
+})();
+</script>
+
+<div class="wc-container wc-layout wcc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+
+    @* ── 2. Biggest differences ── *@
     @if (bigDiffs.Count > 0)
     {
-        <section class="cmp2-block cmp2-bigdiff" id="biggest-differences">
-            <div class="cmp2-shell">
-                <h2 class="cmp2-title">@bigDiffs.Count biggest differences</h2>
-                <div class="cmp2-bigdiff-list">
-                    @foreach (var d in bigDiffs)
-                    {
-                        var note = double.IsPositiveInfinity(d.Ratio)
-                            ? (d.Result.NumericA == 0 ? $"{Model.StateA.Abbreviation} has none" : $"{Model.StateB.Abbreviation} has none")
-                            : $"{(d.AIsHigher ? Model.StateA.Abbreviation : Model.StateB.Abbreviation)} is {d.Ratio.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}\u00d7 higher";
-                        <a class="cmp2-bigdiff-row" href="/compare/@Model.PairSlug/@d.Result.Metric.Slug">
-                            <span class="cmp2-bigdiff-name">@d.Result.Metric.Name</span>
-                            <span class="cmp2-bigdiff-vals"><b style="--v:@accent.HexA">@d.Result.DisplayValueA</b><i>vs</i><b style="--v:@accent.HexB">@d.Result.DisplayValueB</b></span>
-                            <span class="cmp2-bigdiff-note">@note</span>
-                        </a>
-                    }
-                </div>
+        <section class="wcc-sec" id="biggest-differences" aria-labelledby="h-big">
+            <h2 class="wcc-h2" id="h-big">Biggest differences</h2>
+            <div class="wcc-scroll" role="region" tabindex="0" aria-label="Biggest differences table">
+                <table class="wcc-table wcc-table--diff">
+                    <caption class="wc-sr">@titleA and @titleB compared on the @bigDiffs.Count measures with the widest gaps</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Measure</th>
+                            <th scope="col"><span class="wcc-key"><span class="wcc-key__sw wcc-key__sw--a" aria-hidden="true"></span>@titleA</span></th>
+                            <th scope="col"><span class="wcc-key"><span class="wcc-key__sw wcc-key__sw--b" aria-hidden="true"></span>@titleB</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in bigDiffs)
+                        {
+                            var r = d.Result;
+                            var mx = Math.Max(r.NumericA!.Value, r.NumericB!.Value);
+                            var wA = mx > 0 ? r.NumericA.Value / mx * 100 : 0;
+                            var wB = mx > 0 ? r.NumericB.Value / mx * 100 : 0;
+                            // Check mark only where "better" means something (never for population, size, politics).
+                            var scorable = USASymbol.Helpers.CompareLeadMark.Show(r.Metric);
+                            var winA = scorable && r.WinnerSlug == Model.StateA.Slug;
+                            var winB = scorable && r.WinnerSlug == Model.StateB.Slug;
+                            var note = double.IsPositiveInfinity(d.Ratio)
+                                ? (r.NumericA == 0 ? $"{Model.StateA.Abbreviation} has none" : $"{Model.StateB.Abbreviation} has none")
+                                : $"{(d.AIsHigher ? Model.StateA.Abbreviation : Model.StateB.Abbreviation)} is {d.Ratio.ToString("0.0", inv)}\u00d7 higher";
+                            <tr>
+                                <th scope="row">
+                                    <a href="/compare/@Model.PairSlug/@r.Metric.Slug">@r.Metric.Name</a>
+                                    <span class="wcc-sub">@(scorable ? (r.Metric.HigherIsBetter ? "Higher is better" : "Lower is better") + " · " : "")@note</span>
+                                </th>
+                                <td class="wcc-barcell">
+                                    <span class="wcc-val@(winA ? " is-lead" : "")">@(winA ? "\u2713\u00a0" : "")@r.DisplayValueA@if (winA) {<span class="wc-sr"> (leader)</span>}</span>
+                                    <span class="wcc-bar" aria-hidden="true"><span class="wcc-bar__fill wcc-bar__fill--a" style="width:@Pct(wA)"></span></span>
+                                </td>
+                                <td class="wcc-barcell">
+                                    <span class="wcc-val@(winB ? " is-lead" : "")">@(winB ? "\u2713\u00a0" : "")@r.DisplayValueB@if (winB) {<span class="wc-sr"> (leader)</span>}</span>
+                                    <span class="wcc-bar" aria-hidden="true"><span class="wcc-bar__fill wcc-bar__fill--b" style="width:@Pct(wB)"></span></span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </section>
     }
 
-    <script>
-    (function () {
-        var selA = document.getElementById('cmp2-sel-a'), selB = document.getElementById('cmp2-sel-b');
-        document.getElementById('cmp2-picker').addEventListener('submit', function (e) {
-            e.preventDefault();
-            if (selA.value === selB.value) { return; }
-            window.location.href = '/compare/' + [selA.value, selB.value].sort().join('-vs-');
-        });
+    @* ── 3. At a glance ── *@
+    @if (glance.Count > 0)
+    {
+        <section class="wcc-sec" aria-labelledby="h-glance">
+            <h2 class="wcc-h2" id="h-glance">At a glance</h2>
+            <div class="wcc-scroll">
+                <table class="wcc-table">
+                    <caption class="wc-sr">Basic facts about @titleA and @titleB</caption>
+                    <thead><tr><th scope="col"><span class="wc-sr">Fact</span></th><th scope="col">@titleA</th><th scope="col">@titleB</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in glance)
+                        {
+                            <tr><th scope="row">@g.Label</th><td>@(g.A ?? "—")</td><td>@(g.B ?? "—")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 
-        // Swap only changes the order the two sides and the title are shown in; the URL stays canonical.
-        var score = document.getElementById('cmp2-score'), h1 = document.getElementById('cmp2-h1');
-        var nameA = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(titleA)), nameB = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(titleB));
-        document.getElementById('cmp2-swap').addEventListener('click', function () {
-            var swapped = score.classList.toggle('is-swapped');
-            h1.textContent = swapped ? nameB + ' vs ' + nameA : nameA + ' vs ' + nameB;
-            var t = selA.value; selA.value = selB.value; selB.value = t;
-        });
-    })();
-    </script>
-
-
-    <article class="cmp2-page-shell max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8">
-    <div class="min-w-0 article-content">
-
-    @* ── 2. Decision module (priorities + consolidated calculator) ────── *@
+    @* ── 4. Which is better for you? ── *@
     @await Html.PartialAsync("_DecisionModule", Model, new ViewDataDictionary(ViewData) { ["DecisionPart"] = "priorities" })
 
-    @* ── 3. Unified metric comparison ──────────────────────────────────── *@
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+    @* ── 5. Every metric, grouped ── *@
     @await Html.PartialAsync("_MetricComparisonList", metricListModel)
 
     @* Salary calculator, collapsed into one card under the table *@
     @await Html.PartialAsync("_DecisionModule", Model, new ViewDataDictionary(ViewData) { ["DecisionPart"] = "calculator" })
 
-    @* ── 5. FAQ ──────────────────────────────────────────────────────────── *@
-    @if (faqItems.Any())
-    {
-        <section class="cmp2-block">
-            <div class="cmp2-shell">
-                <div class="cmp2-head">
-                    <h2 class="cmp2-title">@titleA vs @titleB FAQ</h2>
-                </div>
-                <div class="cmp2-faq-list">
-                    @{ var faqIdx = 0; }
-                    @foreach (var (q, a) in faqItems)
-                    {
-                        <details class="cmp2-faq-item cmp2-faq-details" open="@(faqIdx == 0)">
-                            <summary class="cmp2-faq-q"><span class="cmp2-faq-q-mark">Q</span>@q</summary>
-                            <p class="cmp2-faq-a">@a</p>
-                        </details>
-                        faqIdx++;
-                    }
-                </div>
-            </div>
-        </section>
-    }
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
 
+    @* ── 6. FAQ (visual; FAQPage JSON-LD below is unchanged) ── *@
     @if (faqItems.Any())
     {
+        @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = $"{titleA} vs {titleB} FAQ", HeadingId = "faq", Markdown = false, Items = faqItems.Select(f => new WcFaqItem(f.Question, f.Answer)).ToList() })
         <script type="application/ld+json">@Html.Raw(faqSchemaJson)</script>
     }
 
@@ -484,72 +511,63 @@
     }
     </script>
 
-    @* ── 7. Methodology, sources, cite/embed ───────────────────────────── *@
-    <section class="cmp2-block">
-        <div class="cmp2-shell">
-            <details class="cmp2-method-card cmp2-method-details">
-                <summary class="cmp2-method-summary">Sources &amp; methodology <span>Dataset reviewed July 23, 2026</span></summary>
-                <p class="cmp2-sub">Figures combine government datasets, named research sources, and clearly labeled derived scores.</p>
-                <div class="cmp2-method-grid">
-                    <div class="cmp2-method-item"><div class="cmp2-method-item-label">Demographics &amp; geography</div><div class="cmp2-method-item-value">2020 Census, American Community Survey, TIGER/Line Files, National Archives</div></div>
-                    <div class="cmp2-method-item"><div class="cmp2-method-item-label">Income, housing &amp; cost of living</div><div class="cmp2-method-item-value">American Community Survey, BLS, BEA Regional Price Parities, and named market studies</div></div>
-                    <div class="cmp2-method-item"><div class="cmp2-method-item-label">Wages &amp; energy</div><div class="cmp2-method-item-value">U.S. Department of Labor, AAA, U.S. EIA</div></div>
-                    <div class="cmp2-method-item"><div class="cmp2-method-item-label">Politics &amp; law</div><div class="cmp2-method-item-value">NCSL, Giffords Law Center, NABCA</div></div>
+    @* ── 7. Sources & methodology, cite/embed ── *@
+    <section class="wcc-sec" aria-label="Sources and methodology">
+        <details class="wcc-method">
+            <summary class="wcc-method__sum"><span>Sources &amp; methodology</span><span class="wcc-method__date">Dataset reviewed July 23, 2026</span></summary>
+            <div class="wcc-method__body">
+                <p>Figures combine government datasets, named research sources, and clearly labeled derived scores.</p>
+                <dl class="wcc-method__grid">
+                    <div><dt>Demographics &amp; geography</dt><dd>2020 Census, American Community Survey, TIGER/Line Files, National Archives</dd></div>
+                    <div><dt>Income, housing &amp; cost of living</dt><dd>American Community Survey, BLS, BEA Regional Price Parities, and named market studies</dd></div>
+                    <div><dt>Wages &amp; energy</dt><dd>U.S. Department of Labor, AAA, U.S. EIA</dd></div>
+                    <div><dt>Politics &amp; law</dt><dd>NCSL, Giffords Law Center, NABCA</dd></div>
+                </dl>
+                <p>Data periods differ by metric. Open any individual comparison metric to see its primary source, data period, review date, and calculation note. Daily-changing fields such as gas prices are stored snapshots unless the page explicitly says a live feed is used.</p>
+                <h3 class="wcc-h3">Sources</h3>
+                <div class="wcc-sources">
+                    @await Html.PartialAsync("_SourceLinksList", overviewSources)
                 </div>
-                <p class="cmp2-sub">Data periods differ by metric. Open any individual comparison metric to see its primary source, data period, review date, and calculation note. Daily-changing fields such as gas prices are stored snapshots unless the page explicitly says a live feed is used.</p>
-                <div style="border-top:1px solid var(--cmp-line);padding-top:16px;">
-                    <h3 class="cmp2-title" style="font-size:18px;margin-bottom:10px;">Sources</h3>
-                    <div class="cmp2-source-list">
-                        @await Html.PartialAsync("_SourceLinksList", overviewSources)
-                    </div>
-                </div>
-                <p class="cmp2-sub" style="margin-top:14px;">See our <a href="/editorial-policy" style="border-bottom:1px solid var(--cmp-gold);">editorial policy</a> for how we review and update these pages.</p>
-
+                <p>See our <a href="/editorial-policy">editorial policy</a> for how we review and update these pages.</p>
                 @{
                     var citeUrl = $"https://usasymbol.com/compare/{Model.PairSlug}";
                     var embedHtml = $"<a href=\"{citeUrl}\">{titleA} vs {titleB}: {overviewScore.WinsA}\u2013{overviewScore.WinsB} on {overviewScore.Total} scored metrics</a> (source: USA Symbol)";
                 }
-                <details class="cmp2-cite">
+                <details class="wcc-cite">
                     <summary>Cite or embed this comparison</summary>
-                    <p class="cmp2-sub" style="margin:10px 0 6px;">Link: <a href="@citeUrl">@citeUrl</a></p>
-                    <label class="cmp2-cite-label" for="cmp2-embed">HTML snippet</label>
-                    <textarea id="cmp2-embed" class="cmp2-cite-box" rows="3" readonly onclick="this.select()">@embedHtml</textarea>
+                    <p>Link: <a href="@citeUrl">@citeUrl</a></p>
+                    <label class="wcc-cite__label" for="cmp2-embed">HTML snippet</label>
+                    <textarea id="cmp2-embed" class="wcc-cite__box" rows="3" readonly onclick="this.select()">@embedHtml</textarea>
                 </details>
-            </details>
-        </div>
-    </section>
-
-    @* ── Related comparisons + moving guides (relevance-ordered) ──────── *@
-    <section class="cmp2-block">
-        <div class="cmp2-shell">
-            @if (moreRows.Any())
-            {
-                <div class="cmp2-head"><h2 class="cmp2-title">More comparisons</h2></div>
-                <div class="cmp2-more">
-                    @foreach (var row in moreRows)
-                    {
-                        <div class="cmp2-more-row">
-                            <span class="cmp2-more-label">@row.State.Name vs</span>
-                            <span class="cmp2-more-chips">
-                                @foreach (var p in row.Partners)
-                                {
-                                    <a href="/compare/@(USASymbol.Services.ComparisonService.CanonicalPairSlug(row.State.Slug, p.Slug))">@p.Name</a>
-                                }
-                            </span>
-                        </div>
-                    }
-                </div>
-            }
-            <div class="cmp2-living-links cmp2-living-links--foot">
-                <span>Moving between them?</span>
-                <a href="/states/@Model.StateA.Slug/living">Living in @Model.StateA.Name</a>
-                <a href="/states/@Model.StateB.Slug/living">Living in @Model.StateB.Name</a>
-                <a href="/states/living">All 50 states</a>
-                <a href="/state-match">Find Your State</a>
             </div>
-        </div>
+        </details>
     </section>
 
-    </div>
-    </article>
+    @* ── 8. More comparisons + moving guides ── *@
+    @foreach (var row in moreRows)
+    {
+        <section class="wcc-sec" aria-labelledby="h-more-@row.State.Slug">
+            <h2 class="wcc-h2" id="h-more-@row.State.Slug">Compare @row.State.Name with…</h2>
+            <ul role="list" class="wcc-more-list">
+                @foreach (var p in row.Partners)
+                {
+                    <li><a href="/compare/@(USASymbol.Services.ComparisonService.CanonicalPairSlug(row.State.Slug, p.Slug))">@row.State.Name vs @p.Name <span aria-hidden="true">→</span></a></li>
+                }
+            </ul>
+        </section>
+    }
+    <nav class="wcc-living" aria-label="Moving guides">
+        <span>Moving between them?</span>
+        <a href="/states/@Model.StateA.Slug/living">Living in @Model.StateA.Name</a>
+        <a href="/states/@Model.StateB.Slug/living">Living in @Model.StateB.Name</a>
+        <a href="/states/living">All 50 states</a>
+        <a href="/state-match">Find Your State</a>
+    </nav>
+
 </div>
+</article>
+<aside class="article-sidebar wc-rail" aria-label="Sidebar"><div class="sidebar-content"></div></aside>
+</div>
+</div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Not sure which state fits?", Text = "Score all 50 states on what matters to you.", LinkText = "Start State Match", Href = "/state-match", HeadingId = "cmp-cta" })

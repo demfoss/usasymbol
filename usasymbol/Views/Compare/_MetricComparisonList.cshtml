@@ -1,128 +1,55 @@
 @model USASymbol.Models.ViewModels.MetricComparisonListViewModel
-@inject IImageUrlService Images
 
-@{ var seenMetrics = new HashSet<string>(); }
-<section class="cmp2-block" id="metric-comparison">
-    <div class="cmp2-shell">
-        <div class="cmp2-head">
-            <h2 class="cmp2-title">Every metric, side by side</h2>
-            <p class="cmp2-sub">Each row opens the full breakdown for that metric — national rank, chart, and sourcing.</p>
-        </div>
+@* White Cube: one folded group per metric category (all rows are in the HTML, closed groups are only folded).
+   The "General" tab of the old tabbed layout is skipped: each of its metrics also lives in its own group. *@
+@{
+    var seenMetrics = new HashSet<string>();
+    var groups = Model.Tabs.Where(t => t.Id != "tab-general").ToList();
+    var openCount = 0;
+}
+<section class="wcc-sec" id="metric-comparison" aria-labelledby="h-every">
+    <h2 class="wcc-h2 wcc-h2--every" id="h-every">Every metric, side by side</h2>
+    <p class="wcc-intro">Each metric opens the full breakdown for that metric: national rank, chart, and sourcing.</p>
 
-        <div class="cmp2-tabbar-wrap" hidden>
-            <div class="cmp2-tabbar" id="mcl-tab-bar">
-                @for (var ti = 0; ti < Model.Tabs.Count; ti++)
-                {
-                    var tab = Model.Tabs[ti];
-                    var isFirst = ti == 0;
-                    var leader = tab.LeaderSlug == Model.StateA.Slug ? Model.StateA
-                               : tab.LeaderSlug == Model.StateB.Slug ? Model.StateB
-                               : null;
-                    <button type="button"
-                            class="mcl-tab-btn cmp2-tab @(isFirst ? "is-active" : "")"
-                            data-tab="@tab.Id">
-                        <i class="@tab.Icon" aria-hidden="true"></i>
-                        <span>@tab.Label</span>
-                        @if (leader != null)
+    @foreach (var tab in groups)
+    {
+        var rows = tab.Results.Where(r => seenMetrics.Add(r.Metric.Slug)).ToList();
+        if (rows.Count == 0) { continue; }
+        var isOpen = openCount++ < 2;
+        <details class="wcc-group" open="@isOpen">
+            <summary class="wcc-group__sum" aria-label="@tab.Label, @rows.Count @(rows.Count == 1 ? "metric" : "metrics")">
+                <span class="wcc-group__name"><i class="@tab.Icon wcc-group__gicon" aria-hidden="true"></i>@tab.Label</span>
+                <span class="wcc-group__count">@rows.Count @(rows.Count == 1 ? "metric" : "metrics") <i class="fa-solid fa-plus wcc-group__icon" aria-hidden="true"></i></span>
+            </summary>
+            <div class="wcc-scroll">
+                <table class="wcc-table wcc-table--metrics">
+                    <caption class="wc-sr">@tab.Label metrics, @Model.StateA.Name and @Model.StateB.Name</caption>
+                    <thead><tr><th scope="col">Metric</th><th scope="col">@Model.StateA.Name</th><th scope="col">@Model.StateB.Name</th></tr></thead>
+                    <tbody>
+                        @foreach (var result in rows)
                         {
-                            <img src="@Images.Thumb(leader.FlagImageUrl)" alt="@leader.Name flag" class="cmp2-tab-flag" onerror="this.style.display='none'" />
+                            var scorable = USASymbol.Helpers.CompareLeadMark.Show(result.Metric);
+                            var winA = scorable && result.WinnerSlug == Model.StateA.Slug;
+                            var winB = scorable && result.WinnerSlug == Model.StateB.Slug;
+                            <tr>
+                                <th scope="row">
+                                    <span class="wcc-mname">@if (!string.IsNullOrWhiteSpace(result.Metric.Icon)) {<i class="@result.Metric.Icon" aria-hidden="true"></i>}<a href="/compare/@Model.PairSlug/@result.Metric.Slug">@result.Metric.Name</a></span>
+                                    @if (USASymbol.Helpers.CompareRankingLinks.HasRanking(result.Metric.Slug))
+                                    {
+                                        <a class="wcc-ranklink" href="@USASymbol.Helpers.CompareRankingLinks.For(result.Metric.Slug, result.Metric.GroupSlug)">Ranking<span class="wc-sr">: 50-state @result.Metric.Name ranking</span>&nbsp;<span aria-hidden="true">→</span></a>
+                                    }
+                                </th>
+                                <td class="@(winA ? "is-lead" : null)">@(winA ? "\u2713\u00a0" : "")@(result.DisplayValueA ?? "—")@if (winA) {<span class="wc-sr"> (leader)</span>}</td>
+                                <td class="@(winB ? "is-lead" : null)">@(winB ? "\u2713\u00a0" : "")@(result.DisplayValueB ?? "—")@if (winB) {<span class="wc-sr"> (leader)</span>}</td>
+                            </tr>
                         }
-                    </button>
-                }
+                    </tbody>
+                </table>
             </div>
-        </div>
-
-        @for (var ti = 0; ti < Model.Tabs.Count; ti++)
-        {
-            var tab = Model.Tabs[ti];
-            var isFirst = ti == 0;
-            var tabResults = tab.Results.Where(r => seenMetrics.Add(r.Metric.Slug)).ToList();
-            if (tabResults.Count == 0) { continue; }
-            <div id="@tab.Id" class="mcl-tab-panel cmp2-panel @(isFirst ? "" : "is-hidden")">
-                <h3 class="cmp2-group-label"><i class="@tab.Icon" aria-hidden="true"></i> @tab.Label</h3>
-                <div class="cmp2-rows">
-                    @foreach (var result in tabResults)
-                    {
-                        var winA = result.WinnerSlug == Model.StateA.Slug;
-                        var winB = result.WinnerSlug == Model.StateB.Slug;
-                        var hasBar = result.NumericA.HasValue && result.NumericB.HasValue;
-                        double barA = 0, barB = 0;
-                        if (hasBar)
-                        {
-                            var mx = Math.Max(result.NumericA!.Value, result.NumericB!.Value);
-                            if (mx > 0)
-                            {
-                                barA = Math.Round(result.NumericA.Value / mx * 100, 1);
-                                barB = Math.Round(result.NumericB!.Value / mx * 100, 1);
-                            }
-                        }
-                        <a class="cmp2-row" href="/compare/@Model.PairSlug/@result.Metric.Slug">
-                            <div class="cmp2-row-head">
-                                <i class="@result.Metric.Icon cmp2-row-icon" aria-hidden="true"></i>
-                                <span class="cmp2-row-name">@result.Metric.Name</span>
-                                <i class="fa-solid fa-chevron-right cmp2-row-chevron" aria-hidden="true"></i>
-                            </div>
-
-                            @if (hasBar)
-                            {
-                                <div class="cmp2-diverge">
-                                    <div class="cmp2-diverge-side cmp2-diverge-a">
-                                        <span class="cmp2-val @(winA ? "is-winner" : "")" style="@(winA ? $"color:{Model.AccentA}" : "")"><em class="cmp2-val-abbr">@Model.StateA.Abbreviation</em>@result.DisplayValueA</span>
-                                        <div class="cmp2-bar-track">
-                                            <div class="cmp2-bar" style="width:@(barA.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%; background:@(winA ? Model.AccentA : "var(--cmp-line-strong)")"></div>
-                                        </div>
-                                    </div>
-                                    <div class="cmp2-diverge-mid"></div>
-                                    <div class="cmp2-shared" aria-hidden="true">
-                                        <span style="flex:@((barA + barB) > 0 ? barA.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "1");background:@Model.AccentA"></span>
-                                        <span style="flex:@((barA + barB) > 0 ? barB.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "1");background:@Model.AccentB"></span>
-                                    </div>
-                                    <div class="cmp2-diverge-side cmp2-diverge-b">
-                                        <div class="cmp2-bar-track">
-                                            <div class="cmp2-bar" style="width:@(barB.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%; background:@(winB ? Model.AccentB : "var(--cmp-line-strong)")"></div>
-                                        </div>
-                                        <span class="cmp2-val @(winB ? "is-winner" : "")" style="@(winB ? $"color:{Model.AccentB}" : "")"><em class="cmp2-val-abbr">@Model.StateB.Abbreviation</em>@result.DisplayValueB</span>
-                                    </div>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="cmp2-flat">
-                                    <span class="cmp2-val @(winA ? "is-winner" : "")" style="@(winA ? $"color:{Model.AccentA}" : "")">@(result.DisplayValueA ?? "—")</span>
-                                    <span class="cmp2-flat-mid">vs</span>
-                                    <span class="cmp2-val @(winB ? "is-winner" : "")" style="@(winB ? $"color:{Model.AccentB}" : "")">@(result.DisplayValueB ?? "—")</span>
-                                </div>
-                            }
-                        </a>
-                    }
-                </div>
-                @if (tab.CategorySlug != null)
-                {
-                    <a class="cmp2-row-more" href="/compare/@tab.CategorySlug">
-                        Browse @tab.Label.ToLowerInvariant() for all 50 states <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </a>
-                }
-            </div>
-        }
-    </div>
+            @if (tab.CategorySlug != null)
+            {
+                <p class="wcc-group__more"><a class="wcc-arrowlink" href="/compare/@tab.CategorySlug">Browse @tab.Label.ToLowerInvariant() for all 50 states <span aria-hidden="true">→</span></a></p>
+            }
+        </details>
+    }
 </section>
-
-<script>
-    (function () {
-        var btns = Array.from(document.querySelectorAll('.mcl-tab-btn'));
-        var panels = Array.from(document.querySelectorAll('.mcl-tab-panel'));
-        var bar = document.getElementById('mcl-tab-bar');
-
-        btns.forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var target = btn.getAttribute('data-tab');
-                btns.forEach(function (b) { b.classList.remove('is-active'); });
-                panels.forEach(function (p) { p.classList.add('is-hidden'); });
-                btn.classList.add('is-active');
-                var panel = document.getElementById(target);
-                if (panel) panel.classList.remove('is-hidden');
-                btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-            });
-        });
-    })();
-</script>

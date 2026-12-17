@@ -23,14 +23,14 @@
 
     function parkRow(p, rank) {
         return (
-            '<div class="tl-result">' +
-                '<div class="tl-result-rank">' + rank + '</div>' +
-                '<div class="tl-result-body">' +
-                    '<div class="tl-result-title"><a href="' + escapeHtml(p.url) + '" style="color:inherit;text-decoration:none;">' + escapeHtml(p.name) + '</a></div>' +
-                    '<div class="tl-result-sub">Near ' + escapeHtml(p.nearestCity || p.stateCode) + '</div>' +
-                    '<div class="tl-result-meta">' +
-                        '<span class="tl-result-chip">' + p.distanceMiles.toLocaleString() + ' mi away</span>' +
-                        (p.googleMapsUrl ? '<a class="tl-result-chip" href="' + escapeHtml(p.googleMapsUrl) + '" target="_blank" rel="noopener"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> View on map</a>' : '') +
+            '<div class="wt-result">' +
+                '<div class="wt-result-rank">' + rank + '</div>' +
+                '<div class="wt-result-body">' +
+                    '<div class="wt-result-title"><a href="' + escapeHtml(p.url) + '">' + escapeHtml(p.name) + '</a></div>' +
+                    '<div class="wt-result-sub">Near ' + escapeHtml(p.nearestCity || p.stateCode) + '</div>' +
+                    '<div class="wt-result-meta">' +
+                        '<span class="wt-result-chip">' + p.distanceMiles.toLocaleString("en-US") + ' mi away</span>' +
+                        (p.googleMapsUrl ? '<a class="wt-result-chip" href="' + escapeHtml(p.googleMapsUrl) + '" target="_blank" rel="noopener"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> View on map</a>' : '') +
                     '</div>' +
                 '</div>' +
             '</div>'
@@ -38,7 +38,7 @@
     }
 
     function render(data) {
-        resultEl.innerHTML = '<div class="tl-result-list">' + data.results.map(function (p, i) { return parkRow(p, i + 1); }).join("") + '</div>';
+        resultEl.innerHTML = '<div class="wt-results">' + data.results.map(function (p, i) { return parkRow(p, i + 1); }).join("") + '</div>';
     }
 
     form.addEventListener("submit", function (e) {

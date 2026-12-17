@@ -1,114 +1,222 @@
 ﻿@model IEnumerable<USASymbol.Models.ViewModels.SymbolCategoryViewModel>
-
+@using USASymbol.Helpers
 @inject IImageUrlService Images
 
 @{
+    // Symbols hub (/symbols), White Cube artboard SymbolsHub. Catalog of the 42 list types in 4 groups,
+    // filter chips (aria-pressed + count) + name search, 4 featured cards, state picker, collections band.
     ViewData["Title"] = "U.S. State Symbol Categories";
     ViewData["Description"] = "All U.S. state symbols in one place, from birds and flowers to flags, mottos, and other official emblems adopted by each state.";
+    ViewData["Wc"] = true;
 
     var all = (Model ?? Enumerable.Empty<USASymbol.Models.ViewModels.SymbolCategoryViewModel>()).ToList();
-    var groups = new (string Key, string Title, string[] Types)[]
-    {
-        ("nature", "Nature & Wildlife Symbols", new[] { "amphibians", "birds", "butterflies", "cats", "dogs", "fish", "flowers", "horses", "insects", "mammals", "marine-mammals", "mushrooms", "reptiles", "trees" }),
-        ("earth", "Earth & Geology Symbols", new[] { "dinosaurs", "fossils", "gemstones", "minerals", "rocks", "soils" }),
-        ("food", "Food & Drink Symbols", new[] { "beverages", "breads", "cookies", "crops", "desserts", "dishes", "fruits", "nuts", "pies", "snacks", "vegetables" }),
-        ("identity", "Identity & Government Symbols", new[] { "coats-of-arms", "colors", "dances", "firearms", "flags", "license-plate-slogans", "mottos", "nicknames", "sports", "songs", "state-seals" })
-    };
-    var grouped = groups.SelectMany(g => g.Types).ToHashSet();
-    var rest = all.Where(c => !grouped.Contains(c.Type)).ToList();
-    var sections = groups
-        .Select(g => (g.Key, g.Title, Items: all.Where(c => g.Types.Contains(c.Type)).OrderBy(c => c.Name).ToList()))
+    var byType = all.GroupBy(c => c.Type, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+    string NameOf(USASymbol.Models.ViewModels.SymbolCategoryViewModel c) => WcSymbolTypes.Find(c.Type)?.Name ?? c.Name;
+    // The DB counts Washington, D.C. as a "state", so 51 = all 50 states plus D.C. (shown as "All 50 states and D.C.").
+    string CountOf(USASymbol.Models.ViewModels.SymbolCategoryViewModel c) => c.StateCount > 50 ? "All 50 states and D.C." : c.StateCount == 1 ? "1 state" : $"{c.StateCount} states";
+
+    var groups = WcSymbolTypes.Groups
+        .Select(g => (Group: g, Items: WcSymbolTypes.All.Where(t => t.Group == g.Key && byType.ContainsKey(t.Slug)).Select(t => byType[t.Slug]).ToList()))
         .Where(g => g.Items.Count > 0)
         .ToList();
-    if (rest.Count > 0) sections.Add(("more", "More State Symbols", rest.OrderBy(c => c.Name).ToList()));
+    var known = new HashSet<string>(WcSymbolTypes.All.Select(t => t.Slug), StringComparer.OrdinalIgnoreCase);
+    var rest = all.Where(c => !known.Contains(c.Type)).OrderBy(c => c.Name).ToList();
+    if (rest.Count > 0) groups.Add((new WcSymbolTypes.Group("more", "More state symbols", "More"), rest));
+
+    var chips = new List<WcChip> { new("All", "all", all.Count, true) };
+    chips.AddRange(groups.Select(g => new WcChip(g.Group.Chip, g.Group.Key, g.Items.Count)));
+
+    var featured = new[] { "birds", "flowers", "flags", "trees" }
+        .Where(byType.ContainsKey)
+        .Select(t => new WcFeaturedCard
+        {
+            Title = NameOf(byType[t]),
+            Href = byType[t].Url,
+            Sub = CountOf(byType[t]),
+            ImageUrl = Images.Crop($"/images/symbol-categories/{t}.webp", 600, 600),
+            ImageAlt = "",
+            Icon = WcSymbolTypes.Icon(t),
+            Lazy = false
+        }).ToList();
+
+    var states = WcGeo.Names.Where(kv => kv.Key != "DC").OrderBy(kv => kv.Value).ToList();
+
+    // Real symbol collections (titles = their H1s).
+    var collections = new[]
+    {
+        ("Best and Worst State Flags Ranked", "/collections/flags/best-and-worst-state-flags", "/images/flags/new-mexico/flag.webp"),
+        ("Which State Birds Are the Rarest?", "/collections/nature/rarest-state-birds", "/images/collections/nature/rarest-state-birds/rarest-state-birds-hero.jpg"),
+        ("U.S. State Flags, Seals, and Coats of Arms", "/collections/flags/state-flags-seals-and-coats-of-arms", "/images/flags/missouri/flag.webp")
+    };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/symbols-directory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-symbol-list.css" asp-append-version="true" />
 }
 
-<div class="sd-page">
-<article class="page-shell-2col page-shell-2col--xl">
-<div class="article-content min-w-0">
-    <header class="sd-head">
-        <div>
-            <nav class="sd-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span aria-current="page">Symbols</span></nav>
-            <h1>State Symbols</h1>
-            <p class="sd-lead">Official birds, flowers, flags, fossils and more. Every category, with how many states have adopted one.</p>
-        </div>
-        <a class="sd-national" href="/national-symbols">
-            <img src="@Images.Crop("/images/amphibians/national-symbols/bald-eagle-1.webp", 176, 112)" alt="" width="88" height="56" loading="lazy" decoding="async" />
-            <span><b>National symbols <span aria-hidden="true">→</span></b><span>U.S. flag, Great Seal, anthem, national bird and more</span></span>
-        </a>
-    </header>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Symbols") })
+</div>
 
+<section class="wc-container wcsh-hero">
+    <h1>State Symbols</h1>
+    <p class="wc-lead">Official birds, flowers, flags, fossils and more. Every category, with how many states have adopted one.</p>
     @if (all.Count > 0)
     {
-        <div class="sd-toolbar">
-            <label class="sd-sr-only" for="sd-filter">Find a category</label>
-            <input id="sd-filter" class="sd-filter" type="search" placeholder="Find a category" autocomplete="off" />
-            <div class="sd-groups" role="group" aria-label="Show group">
-                <button type="button" data-sd-group="" aria-pressed="true">All</button>
-                @foreach (var s in sections)
-                {
-                    <button type="button" data-sd-group="@s.Key" aria-pressed="false">@s.Title.Split(' ')[0]</button>
-                }
+        <div class="wcsh-find">
+            <label class="wc-sr" for="sh-find">Find a symbol type</label>
+            <input id="sh-find" class="wc-input" type="search" placeholder="Find a symbol type" autocomplete="off" />
+            <div id="sh-chips">
+                @await Html.PartialAsync("Wc/_WcChips", new WcChips { Label = "Show group", Chips = chips, Target = "#sh-groups" })
             </div>
-            <label class="sd-sort"><span>Sort</span>
-                <select id="sd-sort">
-                    <option value="az">A–Z</option>
-                    <option value="states">Most states</option>
-                </select>
-            </label>
         </div>
+    }
+    <form class="wcsh-pick" action="/states" method="get" data-sh-pick>
+        <label class="wc-field">Pick a state
+            <select class="wc-select" name="state">
+                <option value="">Choose a state</option>
+                @foreach (var s in states)
+                {
+                    <option value="@WcSymbolTypes.StateSlug(s.Key)">@s.Value</option>
+                }
+                <option value="district-of-columbia">Washington, D.C.</option>
+            </select>
+        </label>
+        <button type="submit" class="wc-btn wc-btn--primary" data-sh-pick-btn>See all symbols <span aria-hidden="true">→</span></button>
+    </form>
+</section>
 
-        var cardIndex = 0;
-        @foreach (var s in sections)
-        {
-            <section class="sd-section" data-sd-section="@s.Key" aria-labelledby="sd-@s.Key">
-                <h2 id="sd-@s.Key">@s.Title <span>@s.Items.Count categories</span></h2>
-                <div class="sd-grid">
-                    @foreach (var c in s.Items)
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wc-flow">
+            @if (featured.Count > 0)
+            {
+                <section class="wc-stack wcsh-most" aria-labelledby="sh-most">
+                    <h2 id="sh-most" class="wc-h2">Most searched</h2>
+                    <ul role="list" class="wc-cards">
+                        @foreach (var f in featured)
+                        {
+                            <li>@await Html.PartialAsync("Wc/_WcFeaturedCard", f)</li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (all.Count > 0)
+            {
+                <div id="sh-groups" class="wc-flow">
+                    @for (var gi = 0; gi < groups.Count; gi++)
                     {
-                        var pct = Math.Clamp(c.StateCount * 100 / 50, 0, 100);
-                        var eager = cardIndex++ < 8;
-                        <a class="sd-card" href="@c.Url" data-sd-name="@c.Name.ToLowerInvariant()" data-sd-states="@c.StateCount">
-                            <span class="sd-photo">
-                                @if (!string.IsNullOrEmpty(c.ImageUrl))
+                        var g = groups[gi];
+                        <section id="@g.Group.Key" class="wcsh-sec" data-wc-tags="@g.Group.Key" aria-labelledby="sh-@g.Group.Key">
+                            <div class="wcsh-sec__head">
+                                <h2 id="sh-@g.Group.Key" class="wc-h2">@g.Group.Title</h2>
+                                <span class="wcsh-sec__count">@g.Items.Count types</span>
+                            </div>
+                            <ul role="list" class="wcsh-grid">
+                                @foreach (var c in g.Items)
                                 {
-                                    <img src="@Images.Crop(c.ImageUrl, 360, 270)" alt="" width="360" height="270" loading="@(eager ? "eager" : "lazy")" decoding="async" />
+                                    <li data-sh-name="@NameOf(c).ToLowerInvariant() @c.Type.Replace('-', ' ')">
+                                        <a class="wcsh-type" href="@c.Url">
+                                            <span class="wcsh-type__icon" aria-hidden="true"><i class="@WcSymbolTypes.Icon(c.Type)"></i></span>
+                                            <span class="wcsh-type__name">@NameOf(c)</span>
+                                            <span class="wcsh-type__count">@CountOf(c)</span>
+                                        </a>
+                                    </li>
                                 }
-                                else
-                                {
-                                    <i class="@c.Icon" aria-hidden="true"></i>
-                                }
-                            </span>
-                            <span class="sd-body">
-                                <span class="sd-name">@c.Name</span>
-                                <span class="sd-bar" aria-label="@c.StateCount of 50 states"><i style="width:@pct%"></i></span>
-                                <span class="sd-count" aria-hidden="true">@c.StateCount/50</span>
-                            </span>
-                        </a>
+                            </ul>
+                        </section>
                     }
                 </div>
+                <p class="wc-count" id="sh-empty" hidden>No symbol type matches that search.</p>
+            }
+            else
+            {
+                <p class="wc-count">No symbol categories available yet.</p>
+            }
+
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+            <section class="wcsh-ways" aria-labelledby="sh-ways">
+                <h2 id="sh-ways" class="wc-sr">More ways to explore</h2>
+                <a href="/states">
+                    <span class="wcsh-ways__title">Symbols by state <span aria-hidden="true">→</span></span>
+                    <span class="wcsh-ways__sub">Every symbol of one state on one page</span>
+                </a>
+                <a href="/national-symbols">
+                    <span class="wcsh-ways__title">National symbols <span aria-hidden="true">→</span></span>
+                    <span class="wcsh-ways__sub">U.S. flag, Great Seal, anthem, national bird and more</span>
+                </a>
             </section>
-        }
-        <p class="sd-empty" data-sd-empty hidden>No category matches that search.</p>
-    }
-    else
-    {
-        <p class="sd-empty">No symbol categories available yet.</p>
-    }
+        </div>
+    </article>
+
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
+        <div class="sidebar-content">
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
+    </aside>
 </div>
 
-<aside class="article-sidebar hidden xl:block" aria-label="Explore more">
-    <div class="sidebar-content">
-        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+<section class="wcsh-band" aria-labelledby="sh-col">
+    <div class="wc-container wcsh-band__inner">
+        <div class="wcsh-band__head">
+            <h2 id="sh-col" class="wc-h2">Collections</h2>
+            <a class="wc-btn wc-btn--on-dark" href="/collections">All collections <span aria-hidden="true">→</span></a>
+        </div>
+        <ul role="list" class="wcsh-band__list">
+            @foreach (var c in collections)
+            {
+                <li>
+                    <a class="wcsh-band__card" href="@c.Item2">
+                        <img class="wcsh-band__img" src="@Images.Crop(c.Item3, 720, 480)" alt="" loading="lazy" decoding="async" width="720" height="480" />
+                        <span class="wcsh-band__title">@c.Item1 <span aria-hidden="true">→</span></span>
+                    </a>
+                </li>
+            }
+        </ul>
     </div>
-</aside>
-</article>
-</div>
+</section>
 
-@section Scripts {
-    <script defer src="~/js/symbols-directory.js" asp-append-version="true"></script>
-}
+<script>
+    (function () {
+        var input = document.getElementById('sh-find');
+        var wrap = document.getElementById('sh-groups');
+        var empty = document.getElementById('sh-empty');
+        var group = 'all';
+        function apply() {
+            if (!wrap) return;
+            var q = input ? input.value.trim().toLowerCase() : '';
+            var any = false;
+            Array.prototype.forEach.call(wrap.querySelectorAll('.wcsh-sec'), function (sec) {
+                var inGroup = group === 'all' || sec.getAttribute('data-wc-tags') === group;
+                var n = 0;
+                Array.prototype.forEach.call(sec.querySelectorAll('li[data-sh-name]'), function (li) {
+                    var ok = inGroup && (!q || li.getAttribute('data-sh-name').indexOf(q) !== -1);
+                    li.hidden = !ok;
+                    if (ok) n++;
+                });
+                sec.hidden = n === 0;
+                if (n) any = true;
+            });
+            if (empty) empty.hidden = any;
+        }
+        if (input) input.addEventListener('input', apply);
+        var chips = document.getElementById('sh-chips');
+        if (chips) chips.addEventListener('wc:chip', function (e) { group = e.detail.value || 'all'; apply(); });
+
+        var form = document.querySelector('[data-sh-pick]');
+        if (form) {
+            var sel = form.querySelector('select'), btn = form.querySelector('[data-sh-pick-btn]');
+            sel.addEventListener('change', function () {
+                var name = sel.options[sel.selectedIndex].text;
+                btn.firstChild.nodeValue = sel.value ? 'See all ' + name + ' symbols ' : 'See all symbols ';
+            });
+            form.addEventListener('submit', function (e) {
+                if (!sel.value) return;
+                e.preventDefault();
+                window.location.href = '/states/' + sel.value;
+            });
+        }
+    })();
+</script>

@@ -1,0 +1,38 @@
+@using USASymbol.Models.ViewModels
+@using USASymbol.Extensions
+@model IReadOnlyList<VersionDisplayItem>
+@inject IImageUrlService Images
+@{
+    // "Versions by era" list, White Cube (license plates, seals). Image slot is omitted when there is no image.
+    var basePath = (ViewData["WcBasePath"] as string ?? "").TrimEnd('/');
+    string? Resolve(string? img) =>
+        string.IsNullOrWhiteSpace(img) ? null
+        : img.StartsWith("/", StringComparison.Ordinal) || img.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? img
+        : $"{basePath}/{img.TrimStart('/')}";
+}
+@if (Model != null && Model.Count > 0)
+{
+    <ol class="wc-sym-versions">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var v = Model[i];
+            var url = Resolve(v.Image);
+            var label = string.Join(" · ", new[] { v.Years, v.Name }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            <li class="wc-sym-version @(i == Model.Count - 1 ? "is-current" : "")">
+                @if (!string.IsNullOrWhiteSpace(url))
+                {
+                    <div class="wc-sym-version__img">
+                        <img src="@Images.Card(url, 480)" alt="@label" loading="lazy" />
+                    </div>
+                }
+                <div class="wc-sym-version__body">
+                    <strong>@label</strong>
+                    @if (!string.IsNullOrWhiteSpace(v.Description))
+                    {
+                        <p>@v.Description.RenderAutoLinks()</p>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+}

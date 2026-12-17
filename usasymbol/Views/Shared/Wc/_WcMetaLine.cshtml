@@ -1,0 +1,43 @@
+@model USASymbol.Models.ViewModels.Wc.WcMetaLine
+@* [Topic] · Updated [date] · Reviewed by [editor] · Cite. Empty parts are skipped. *@
+@{
+}
+<p class="wc-meta">
+    @{ var first = true; }
+    @if (!string.IsNullOrWhiteSpace(Model.Topic))
+    {
+        first = false;
+        if (!string.IsNullOrWhiteSpace(Model.TopicHref))
+        {
+            <a href="@Model.TopicHref">@Model.Topic</a>
+        }
+        else
+        {
+            <span>@Model.Topic</span>
+        }
+    }
+    @if (Model.Updated is DateTime upd)
+    {
+        if (!first) { <span class="wc-meta__sep" aria-hidden="true">·</span> }
+        first = false;
+        <span>Updated <time datetime="@upd.ToString("yyyy-MM-dd")">@upd.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</time></span>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.ReviewedBy))
+    {
+        if (!first) { <span class="wc-meta__sep" aria-hidden="true">·</span> }
+        first = false;
+        if (!string.IsNullOrWhiteSpace(Model.ReviewedByHref))
+        {
+            <span>Reviewed by <a href="@Model.ReviewedByHref">@Model.ReviewedBy</a></span>
+        }
+        else
+        {
+            <span>Reviewed by @Model.ReviewedBy</span>
+        }
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.CiteHref))
+    {
+        if (!first) { <span class="wc-meta__sep" aria-hidden="true">·</span> }
+        <a href="@Model.CiteHref">Cite</a>
+    }
+</p>

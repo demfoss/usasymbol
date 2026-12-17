@@ -1,0 +1,40 @@
+@model USASymbol.Models.ViewModels.Wc.WcCite
+@using System.Globalization
+@* "Cite this page" block (id="cite" by default, target of the meta line "Cite" link). *@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var url = Model.Url ?? "";
+    var bareUrl = System.Text.RegularExpressions.Regex.Replace(url, "^https?://", "");
+    var isOrg = string.IsNullOrWhiteSpace(Model.Author) || Model.Author == "USA Symbol";
+    string apaAuthor = "USA Symbol";
+    string mlaAuthor = "";
+    if (!isOrg)
+    {
+        var p = Model.Author!.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var last = p[^1];
+        var firsts = p.Take(p.Length - 1).ToArray();
+        apaAuthor = last + ", " + string.Join(" ", firsts.Select(x => x[0] + "."));
+        mlaAuthor = last + ", " + string.Join(" ", firsts) + ". ";
+    }
+    var year = Model.Updated?.Year.ToString(inv) ?? "n.d.";
+    var apaDate = Model.Updated is DateTime d1 ? d1.ToString("yyyy, MMMM d", inv) : "n.d.";
+    var mlaDate = Model.Updated is DateTime d2 ? d2.ToString("d MMM. yyyy", inv).Replace("May.", "May") : null;
+    var today = DateTime.UtcNow;
+    var id = Model.Id;
+}
+<section id="@id" class="wc-cite" aria-labelledby="@(id)-h" data-nosnippet>
+    <h2 id="@(id)-h" class="wc-cite__title">Cite this page</h2>
+    <p class="wc-cite__row"><strong>APA:</strong> <span id="@(id)-apa">@apaAuthor. (@apaDate). <em>@Model.Title</em>. @(isOrg ? "" : "USA Symbol. ")Retrieved <span data-wc-today>@today.ToString("MMMM d, yyyy", inv)</span>, from @url</span> <button type="button" class="wc-cite__copy" data-wc-copy="#@(id)-apa"><i class="fa-regular fa-copy" aria-hidden="true"></i><span>Copy</span><span class="wc-sr"> APA citation</span></button></p>
+    <p class="wc-cite__row"><strong>MLA:</strong> <span id="@(id)-mla">@mlaAuthor“@Model.Title.” <em>USA Symbol</em>, @(mlaDate != null ? mlaDate + ", " : "")@(bareUrl). Accessed <span data-wc-today="mla">@today.ToString("d MMM. yyyy", inv)</span>.</span> <button type="button" class="wc-cite__copy" data-wc-copy="#@(id)-mla"><i class="fa-regular fa-copy" aria-hidden="true"></i><span>Copy</span><span class="wc-sr"> MLA citation</span></button></p>
+    @if (!string.IsNullOrWhiteSpace(Model.OriginalData))
+    {
+        <p class="wc-cite__row"><strong>Original data:</strong> @Model.OriginalData@if (!string.IsNullOrWhiteSpace(Model.OriginalDataUrl)) {<text>, </text><a href="@Model.OriginalDataUrl" rel="nofollow noopener" target="_blank">@Model.OriginalDataUrl</a>}.</p>
+    }
+    @if (Model.Updated != null || !string.IsNullOrWhiteSpace(Model.MethodHref))
+    {
+        <p class="wc-cite__foot">
+            @if (Model.Updated is DateTime u) { <text>Updated <time datetime="@u.ToString("yyyy-MM-dd")">@u.ToString("MMMM d, yyyy", inv)</time>. </text> }
+            @if (!string.IsNullOrWhiteSpace(Model.MethodHref)) { <a href="@Model.MethodHref">Sources and method</a> }
+        </p>
+    }
+</section>

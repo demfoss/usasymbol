@@ -1,129 +1,223 @@
 @model USASymbol.Models.ViewModels.StatesListingViewModel
+@using USASymbol.Models.ViewModels.Wc
 @inject IImageUrlService Images
 
 @{
     ViewData["Title"] = "All 50 U.S. States and Their Official Symbols";
     ViewData["Description"] = "Discover all 50 U.S. states and their official symbols, from state birds, flowers, and trees to flags, mottos, and unique state facts.";
+    ViewData["Wc"] = true;
 
     var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
     var dc = Model.States.FirstOrDefault(s => s.Slug == "district-of-columbia");
     var states = Model.States.Where(s => s.Slug != "district-of-columbia").OrderBy(s => s.Name).ToList();
     var regionLabel = string.IsNullOrEmpty(Model.SelectedRegion) ? "" : $" in the {Model.SelectedRegion}";
+    var showDc = dc != null && string.IsNullOrEmpty(Model.SelectedRegion);
+    // Map view: tiles coloured by Census region (legend below the map), hover/focus shows a state card.
+    var regionOrder = Model.Regions.Count > 0 ? Model.Regions : new List<string> { "Northeast", "Midwest", "South", "West" };
+    var regionBin = regionOrder.Select((r, i) => (r, i)).ToDictionary(x => x.r, x => x.i % 4);
+    var byCode = states.ToDictionary(s => s.Abbreviation.ToUpperInvariant());
+    var tiles = USASymbol.Helpers.WcGeo.Names.Keys
+        .Where(code => code != "DC")
+        .ToDictionary(code => code, code =>
+        {
+            var slug = USASymbol.Helpers.WcGeo.Names[code].ToLowerInvariant().Replace(' ', '-');
+            if (!byCode.TryGetValue(code, out var st)) return new WcTile($"/states/{slug}", null, "off");
+            var bin = st.Region != null && regionBin.TryGetValue(st.Region, out var b) ? b : 0;
+            return new WcTile($"/states/{st.Slug}", st.Name, "bin" + bin, st.Region);
+        });
+    var mapJson = System.Text.Json.JsonSerializer.Serialize(states.ToDictionary(
+        s => s.Abbreviation.ToUpperInvariant(),
+        s => new
+        {
+            n = s.Name,
+            c = s.Capital,
+            r = s.Region,
+            p = s.Population?.ToString("N0", us),
+            y = s.StateHoodDate?.Year,
+            u = "/states/" + s.Slug,
+            f = Images.Card($"/images/states/flags/medium/{s.Abbreviation.ToLower()}.webp", 320)
+        }));
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/states-listing.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-hubs.css" asp-append-version="true" />
 }
 
-<div class="sl-page">
-<article class="page-shell-2col page-shell-2col--xl">
-<div class="article-content min-w-0">
-    <header class="sl-head">
-        <nav class="sl-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span aria-current="page">States</span></nav>
-        <h1>All 50 U.S. States</h1>
-        <p class="sl-lead">Capitals, population, statehood dates and official symbols for every state. Filter by region or switch to the table to sort.</p>
-    </header>
-
-    <div class="sl-toolbar">
-        <label class="sl-sr-only" for="sl-filter">Filter by name or capital</label>
-        <input id="sl-filter" class="sl-filter" type="search" placeholder="Filter by name or capital" autocomplete="off" />
-        <nav class="sl-regions" aria-label="Regions">
-            <a href="/states" class="@(string.IsNullOrEmpty(Model.SelectedRegion) ? "is-active" : "")">All</a>
-            @foreach (var region in Model.Regions)
-            {
-                <a href="/states?region=@region" class="@(Model.SelectedRegion == region ? "is-active" : "")">@region</a>
-            }
-        </nav>
-        <span class="sl-count" aria-live="polite"><b data-sl-count>@states.Count</b> state@(states.Count == 1 ? "" : "s")@regionLabel</span>
-        <div class="sl-view" role="group" aria-label="View">
-            <button type="button" data-sl-view="cards" aria-pressed="true">Cards</button>
-            <button type="button" data-sl-view="table" aria-pressed="false">Table</button>
-        </div>
-    </div>
-
-    @if (states.Any())
-    {
-        <div class="sl-grid" data-sl-cards>
-            @foreach (var state in states)
-            {
-                var flagPath = $"/images/states/flags/medium/{state.Abbreviation.ToLower()}.webp";
-                <a class="sl-card" href="/states/@state.Slug" data-sl-item data-name="@state.Name.ToLowerInvariant()" data-capital="@state.Capital.ToLowerInvariant()">
-                    <span class="sl-flag">
-                        <img src="@Images.Card(flagPath, 320)"
-                             srcset="@Images.Card(flagPath, 320) 320w, @Images.Card(flagPath, 480) 480w"
-                             sizes="(max-width: 639px) 50vw, (max-width: 1279px) 25vw, 16vw"
-                             alt="@state.Name flag" width="320" height="180" loading="lazy" decoding="async" />
-                    </span>
-                    <span class="sl-card-body">
-                        <span class="sl-name">@state.Name</span>
-                        <span class="sl-meta">@state.Capital@(string.IsNullOrEmpty(state.Region) ? "" : $" · {state.Region}")</span>
-                        @if (state.Population.HasValue)
-                        {
-                            <span class="sl-meta">Pop. @state.Population.Value.ToString("N0", us)</span>
-                        }
-                    </span>
-                </a>
-            }
-        </div>
-
-        <div class="sl-table-wrap" data-sl-table hidden>
-            <table class="sl-table">
-                <thead>
-                    <tr>
-                        <th scope="col"><button type="button" data-sl-sort="name">State</button></th>
-                        <th scope="col">Abbr.</th>
-                        <th scope="col"><button type="button" data-sl-sort="capital">Capital</button></th>
-                        <th scope="col"><button type="button" data-sl-sort="region">Region</button></th>
-                        <th scope="col" class="sl-num"><button type="button" data-sl-sort="pop">Population</button></th>
-                        <th scope="col" class="sl-num"><button type="button" data-sl-sort="year">Statehood</button></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var state in states)
-                    {
-                        <tr data-sl-item data-name="@state.Name.ToLowerInvariant()" data-capital="@state.Capital.ToLowerInvariant()"
-                            data-region="@state.Region" data-pop="@(state.Population ?? 0)" data-year="@(state.StateHoodDate?.Year ?? 0)">
-                            <th scope="row"><a href="/states/@state.Slug">@state.Name</a></th>
-                            <td><a href="/states/@state.Slug/abbreviation">@state.Abbreviation</a></td>
-                            <td>@state.Capital</td>
-                            <td>@state.Region</td>
-                            <td class="sl-num">@(state.Population?.ToString("N0", us) ?? "—")</td>
-                            <td class="sl-num">@(state.StateHoodDate?.Year.ToString() ?? "—")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <p class="sl-empty" data-sl-empty hidden>No state matches that filter.</p>
-    }
-    else
-    {
-        <p class="sl-empty">No states found for this region.</p>
-    }
-
-    @if (dc != null && string.IsNullOrEmpty(Model.SelectedRegion))
-    {
-        <p class="sl-dc">Plus the nation's capital: <a href="/states/@dc.Slug">Washington, D.C.</a>, a federal district rather than a state.</p>
-    }
-
-    <section class="sl-further" aria-labelledby="sl-further-heading">
-        <h2 id="sl-further-heading">Go further</h2>
-        <div class="sl-further-grid">
-            <a href="/compare-states"><b>Compare two states <span aria-hidden="true">→</span></b><span>Population, costs, taxes and climate side by side.</span></a>
-            <a href="/rankings"><b>State rankings <span aria-hidden="true">→</span></b><span>How every state ranks on cost, income and safety.</span></a>
-            <a href="/symbols"><b>State symbols <span aria-hidden="true">→</span></b><span>Birds, flowers, trees, flags and more.</span></a>
-        </div>
-    </section>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("States") })
 </div>
 
-<aside class="article-sidebar hidden xl:block" aria-label="Explore more">
-    <div class="sidebar-content">
-        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+<section class="wc-container hb-head">
+    <h1>All 50 U.S. States</h1>
+    <p class="wc-lead">Capitals, population, statehood dates and official symbols for every state. Filter by region or switch to the table to sort.</p>
+    <div class="hb-toolbar">
+        <div class="hb-toolbar__filters">
+            <label class="wc-sr" for="sh-filter">Filter by name or capital</label>
+            <input id="sh-filter" class="hb-filter" type="search" placeholder="Filter by name or capital" autocomplete="off" data-sh-filter />
+            <nav class="wc-chips" aria-label="Regions">
+                <a class="wc-chip" href="/states" aria-current="@(string.IsNullOrEmpty(Model.SelectedRegion) ? "page" : null)">All</a>
+                @foreach (var region in Model.Regions)
+                {
+                    <a class="wc-chip" href="/states?region=@region" aria-current="@(Model.SelectedRegion == region ? "page" : null)">@region</a>
+                }
+            </nav>
+        </div>
+        <div class="hb-seg" role="group" aria-label="View">
+            <button type="button" data-sh-view="grid" aria-pressed="true">Grid</button>
+            <button type="button" data-sh-view="table" aria-pressed="false">Table</button>
+            <button type="button" data-sh-view="map" aria-pressed="false">Map</button>
+        </div>
     </div>
-</aside>
-</article>
+    <p class="wc-count" aria-live="polite" data-sh-count data-region="@regionLabel" data-dc="@(showDc ? "1" : "0")">Showing @states.Count state@(states.Count == 1 ? "" : "s")@regionLabel@(showDc ? " and D.C." : "")</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wc-flow">
+            @if (states.Any())
+            {
+                <section aria-label="States">
+                    <ul class="hb-states" role="list" data-sh-panel="grid">
+                        @foreach (var state in states)
+                        {
+                            var flagPath = $"/images/states/flags/medium/{state.Abbreviation.ToLower()}.webp";
+                            <li data-sh-item data-name="@state.Name.ToLowerInvariant()" data-capital="@state.Capital.ToLowerInvariant()">
+                                <a href="/states/@state.Slug" class="hb-state">
+                                    <span class="hb-state__frame">
+                                        <span class="hb-state__flag">
+                                            <img src="@Images.Card(flagPath, 320)"
+                                                 srcset="@Images.Card(flagPath, 320) 320w, @Images.Card(flagPath, 480) 480w"
+                                                 sizes="(max-width: 760px) 45vw, 220px"
+                                                 alt="@state.Name flag" width="320" height="213" loading="lazy" decoding="async" />
+                                        </span>
+                                    </span>
+                                    <span class="hb-state__body">
+                                        <span class="hb-state__name">@state.Name</span>
+                                        <span class="hb-state__meta">@state.Capital@(string.IsNullOrEmpty(state.Region) ? "" : $" · {state.Region}")</span>
+                                        @if (state.Population.HasValue)
+                                        {
+                                            <span class="hb-state__meta">Pop. @state.Population.Value.ToString("N0", us)</span>
+                                        }
+                                    </span>
+                                </a>
+                            </li>
+                        }
+                        @if (showDc)
+                        {
+                            var dcFlag = $"/images/states/flags/medium/{dc!.Abbreviation.ToLower()}.webp";
+                            <li data-sh-item data-sh-dc data-name="washington, d.c. district of columbia" data-capital="">
+                                <a href="/states/@dc.Slug" class="hb-state hb-state--dc">
+                                    <span class="hb-state__frame">
+                                        <span class="hb-state__flag">
+                                            <img src="@Images.Card(dcFlag, 320)" alt="Washington, D.C. flag" width="320" height="213" loading="lazy" decoding="async" />
+                                        </span>
+                                    </span>
+                                    <span class="hb-state__body">
+                                        <span class="hb-state__name">Washington, D.C.</span>
+                                        <span class="hb-state__meta">Federal district</span>
+                                    </span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+
+                    <div class="wc-table-wrap hb-tablewrap" role="region" tabindex="0" aria-label="States table" data-sh-panel="table" hidden>
+                        <table class="wc-table" id="sh-table" data-wc-sort>
+                            <caption class="wc-sr">U.S. states with abbreviation, capital, region, population and year of statehood</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" aria-sort="ascending"><button type="button" class="wc-sort" data-type="text">State<span class="wc-sort__arrow" aria-hidden="true">↑</span></button></th>
+                                    <th scope="col">Abbr.</th>
+                                    <th scope="col" aria-sort="none"><button type="button" class="wc-sort" data-type="text">Capital<span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                                    <th scope="col" aria-sort="none"><button type="button" class="wc-sort" data-type="text">Region<span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                                    <th scope="col" class="wc-num is-right" aria-sort="none"><button type="button" class="wc-sort" data-type="num">Population<span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                                    <th scope="col" class="wc-num is-right" aria-sort="none"><button type="button" class="wc-sort" data-type="num">Statehood<span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var state in states)
+                                {
+                                    <tr data-sh-item data-name="@state.Name.ToLowerInvariant()" data-capital="@state.Capital.ToLowerInvariant()">
+                                        <th scope="row"><a href="/states/@state.Slug">@state.Name</a></th>
+                                        <td><a class="hb-abbr" href="/states/@state.Slug/abbreviation">@state.Abbreviation</a></td>
+                                        <td>@state.Capital</td>
+                                        <td>@state.Region</td>
+                                        <td class="wc-num is-right" data-v="@(state.Population ?? 0)">@(state.Population?.ToString("N0", us) ?? "—")</td>
+                                        <td class="wc-num is-right" data-v="@(state.StateHoodDate?.Year ?? 0)">@(state.StateHoodDate?.Year.ToString() ?? "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <p id="sh-table-live" class="wc-sr" aria-live="polite"></p>
+                    </div>
+
+                    <div class="hb-map" data-sh-panel="map" data-sh-states='@Html.Raw(mapJson)' hidden>
+                        <div class="hb-map__grid">
+                            <div class="hb-map__tiles">
+                                @await Html.PartialAsync("Wc/_WcTileMap", new WcTileMap { Size = WcTileSize.Map, Label = "Map of the 50 states by region", Tiles = tiles })
+                            </div>
+                            <div class="hb-mapcard" data-sh-card aria-live="polite">
+                                <p class="hb-mapcard__hint" data-sh-card-hint>Point at a state, or tab to it, to see its capital, region and population. Select it to open the state page.</p>
+                                <div class="hb-mapcard__body" data-sh-card-body hidden>
+                                    <span class="hb-mapcard__flag"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="320" height="213" data-sh-card-flag /></span>
+                                    <h3 class="hb-mapcard__name" data-sh-card-name></h3>
+                                    <dl class="hb-mapcard__facts">
+                                        <div><dt>Capital</dt><dd data-sh-card-capital></dd></div>
+                                        <div><dt>Region</dt><dd data-sh-card-region></dd></div>
+                                        <div><dt>Population</dt><dd data-sh-card-pop></dd></div>
+                                        <div><dt>Statehood</dt><dd data-sh-card-year></dd></div>
+                                    </dl>
+                                    <a class="wc-btn wc-btn--sm" href="/states" data-sh-card-link>State symbols and facts<span class="wc-arrow" aria-hidden="true">→</span></a>
+                                </div>
+                            </div>
+                        </div>
+                        <ul class="hb-legend" role="list" aria-label="Map colours">
+                            @foreach (var r in regionOrder)
+                            {
+                                var active = string.IsNullOrEmpty(Model.SelectedRegion) || Model.SelectedRegion == r;
+                                <li class="@(active ? null : "is-off")"><span class="hb-legend__sw wc-fill-@regionBin[r]" aria-hidden="true"></span>@r</li>
+                            }
+                        </ul>
+                        @if (!string.IsNullOrEmpty(Model.SelectedRegion))
+                        {
+                            <p class="wc-count">Grey tiles are outside the @Model.SelectedRegion. <a href="/states#map">Show all regions</a></p>
+                        }
+                    </div>
+
+                    <p class="hb-empty" data-sh-empty hidden>No state matches that filter.</p>
+                </section>
+            }
+            else
+            {
+                <p class="hb-empty">No states found for this region.</p>
+            }
+
+            @if (showDc)
+            {
+                <p class="hb-note">Plus the nation's capital: <a href="/states/@dc!.Slug">Washington, D.C.</a>, a federal district rather than a state.</p>
+            }
+
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+            <section class="hb-further" aria-labelledby="sh-further-heading">
+                <h2 id="sh-further-heading">Go further</h2>
+                <div class="hb-further__grid">
+                    <a href="/compare-states"><b>Compare two states <span aria-hidden="true">→</span></b><span>Population, costs, taxes and climate side by side.</span></a>
+                    <a href="/state-match"><b>State Match <span aria-hidden="true">→</span></b><span>Find the state that fits you.</span></a>
+                    <a href="/rankings"><b>State rankings <span aria-hidden="true">→</span></b><span>How every state ranks on cost, income and safety.</span></a>
+                    <a href="/symbols"><b>State symbols <span aria-hidden="true">→</span></b><span>Birds, flowers, trees, flags and more.</span></a>
+                </div>
+            </section>
+        </div>
+    </article>
+
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
+        <div class="sidebar-content">
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
+    </aside>
 </div>
 
 @section Scripts {
-    <script defer src="~/js/states-listing.js" asp-append-version="true"></script>
+    <script defer src="~/js/wc-states-hub.js" asp-append-version="true"></script>
 }

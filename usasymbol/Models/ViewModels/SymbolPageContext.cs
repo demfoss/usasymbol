@@ -47,6 +47,8 @@ namespace USASymbol.Models.ViewModels
 
         public string PeersHeading { get; init; } = "";
         public List<SymbolPeer> Peers { get; init; } = new();
+        /// <summary>Same-type symbols of other states not linked by a map tile (states with 2+ of this type).</summary>
+        public List<SymbolPeer> Extras { get; init; } = new();
 
         public SymbolNeighbor? Previous { get; init; }
         public SymbolNeighbor? Next { get; init; }

@@ -105,7 +105,7 @@ namespace USASymbol.Controllers
 
             var largest = parks.Where(p => p.Stats.AreaAcres > 0).OrderByDescending(p => p.Stats.AreaAcres).FirstOrDefault();
             if (largest != null && count > 1)
-                extras.Add($"{ShortName(largest.Name)} is the largest at {largest.Stats.AreaAcres:N0} acres");
+                extras.Add($"{ShortName(largest.Name)} is the largest at {largest.Stats.AreaAcres.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} acres");
 
             var sentence2 = extras.Count > 0 ? " " + string.Join("; ", extras) + "." : "";
             return sentence1 + sentence2;
@@ -167,6 +167,13 @@ namespace USASymbol.Controllers
                 Park = park,
                 ScoreRank = scoreRank,
                 TotalRanked = ranked.Count,
+                NearbyParks = allParks
+                    .Where(p => p.Slug != slug && (p.Location.Latitude != 0 || p.Location.Longitude != 0))
+                    .OrderBy(p => Math.Pow(p.Location.Latitude - park.Location.Latitude, 2)
+                        + Math.Pow((p.Location.Longitude - park.Location.Longitude) * Math.Cos(park.Location.Latitude * Math.PI / 180), 2))
+                    .Take(4)
+                    .ToList(),
+                StatesWithParks = allParks.SelectMany(p => p.Location.States).ToHashSet(StringComparer.OrdinalIgnoreCase),
             };
 
             ViewData["Title"] = park.SeoTitle ?? park.Name;

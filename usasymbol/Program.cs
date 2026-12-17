@@ -179,6 +179,17 @@ var isImageSyncCommand = args.Any(x =>
 var rebuildBunnyImageManifest = args.Any(x =>
     string.Equals(x, "--rebuild-bunny-image-manifest", StringComparison.OrdinalIgnoreCase));
 
+// Format numbers and dates as en-US on every server (a ru-RU dev machine printed "65 758" and "327,5").
+{
+    System.Globalization.CultureInfo siteCulture;
+    try { siteCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US"); }
+    catch (System.Globalization.CultureNotFoundException) { siteCulture = System.Globalization.CultureInfo.InvariantCulture; }
+    System.Globalization.CultureInfo.DefaultThreadCurrentCulture = siteCulture;
+    System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = siteCulture;
+    System.Globalization.CultureInfo.CurrentCulture = siteCulture;
+    System.Globalization.CultureInfo.CurrentUICulture = siteCulture;
+}
+
 var app = builder.Build();
 
 // Build the state -> rankings index in the background so the first ranking page is not slowed down.

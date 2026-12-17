@@ -1,11 +1,12 @@
 @model USASymbol.Models.ViewModels.NicknameDetailViewModel
 @using System.Globalization
 @using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
 @using USASymbol.Extensions
 @inject IImageUrlService Images
 
 @{
-    // Nickname page (2026-12 redesign, fp-* shell). Hero right = wording card with the nickname.
+    // Nickname page (2026-12 redesign, White Cube). Hero right = wording card with the nickname.
     // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky.
     ViewData["BodyClass"] = "nickname-detail-page";
 
@@ -90,92 +91,106 @@
     var leading = new List<(string Href, string Label)> { ("#overview", "Overview") };
     ViewData["FpLeading"] = leading;
     if (hasMeaning) { ViewData["FpTrailing"] = new List<(string Href, string Label)> { ("#symbolic-meaning", "Origin and meaning") }; }
+
+    // ---- White Cube shell (stage 6): exhibit + label hero, tail and rail partials ----
+    ViewData["Wc"] = true;
+    ViewData["WcSymYear"] = adoptedYear;
+    var wcNoun = WcSym.Noun(designation, "nickname");
+    // Most nickname files have no quick_facts: build the mockup label (Nickname / Official since / Status / Other nicknames) from data.
+    var nickFactsBuilt = false;
+    if (quickFacts.Count == 0 && !string.IsNullOrWhiteSpace(nicknameText))
+    {
+        nickFactsBuilt = true;
+        quickFacts.Add(new QuickFactItem { Label = "Nickname", Value = nicknameText });
+        if (adoptedYear > 0) { quickFacts.Add(new QuickFactItem { Label = Model.NicknameContent?.IsOfficial == true ? "Official since" : "In use since", Value = adoptedYear.ToString(CultureInfo.InvariantCulture) }); }
+        quickFacts.Add(new QuickFactItem { Label = "Status", Value = status });
+        if (otherNicknames.Any()) { quickFacts.Add(new QuickFactItem { Label = "Other nicknames", Value = string.Join(", ", otherNicknames) }); }
+    }
+    var wcHero = new WcSymHero
+    {
+        Page = Model,
+        Crumbs = WcSym.Crumbs(Model, "Nickname"),
+        Tag = WcSym.Tag(Model.IsNationalSymbol ? "USA" : Model.State?.Abbreviation, wcNoun, adoptedYear),
+        Icon = WcSym.Icon(Model.Symbol?.Type ?? Model.SymbolTypeSlug),
+        Exhibit = "text",
+        Text = resolvedNickname,
+        TextLabel = Model.NicknameContent?.IsOfficial == true ? "Official nickname" : "State nickname",
+        TextNote = otherNicknames.Any() && !nickFactsBuilt ? "Also: " + string.Join(", ", otherNicknames) : null,
+        Eyebrow = string.Join(" · ", eyebrow),
+        H1 = h1,
+        Lead = lead,
+        Facts = quickFacts.ToList(),
+        Tabs = WcSymTabs.FromSections(Model, ViewData["FpLeading"], ViewData["FpSkipSections"], ViewData["FpTrailing"])
+    };
+    var wcTail = new WcSymTail { Page = Model, Title = pageHeading, Noun = wcNoun, QuizUrl = ViewData["FpQuizUrl"] as string, QuizLabel = ViewData["FpQuizLabel"] as string, ShowAcross = !Model.IsNationalSymbol };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/symbol-text.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-symbol.css" asp-append-version="true" />
 }
 
-<div class="fp-page">
-    <header class="fp-head">
-        <div class="fp-wrap fp-head-grid">
-            <div class="fp-head-copy">
-                <nav class="fp-crumbs" aria-label="Breadcrumb">
-                    @if (Model.IsNationalSymbol)
-                    {
-                        <a href="/national-symbols">National symbols</a>
-                    }
-                    else
-                    {
-                        <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a><span> / </span><a href="/symbols/nicknames">Nicknames</a>
-                    }
-                </nav>
-                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
-                <h1>@h1</h1>
-                <p class="fp-lead">@lead</p>
+<div class="wc-sym">
+    @await Html.PartialAsync("Wc/Symbol/_WcSymHero", wcHero)
 
-                @if (quickFacts.Any())
-                {
-                    <dl class="fp-facts" aria-label="Key facts">
-                        @foreach (var fact in quickFacts)
-                        {
-                            <div>
-                                <dt>@fact.Label</dt>
-                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
-                            </div>
-                        }
-                    </dl>
-                }
-
-                @await Html.PartialAsync("_FpTextMeta", Model)
-            </div>
-
-            <div class="fp-hero-media">
-                <div class="fpt-wording">
-                    <p class="fp-eyebrow">@(Model.NicknameContent?.IsOfficial == true ? "Official nickname" : "State nickname")</p>
-                    <p class="fpt-wording-text">@resolvedNickname</p>
-                    @if (otherNicknames.Any())
-                    {
-                        <p class="fpt-wording-note">Also: @string.Join(", ", otherNicknames)</p>
-                    }
-                </div>
-            </div>
-        </div>
-
-        @await Html.PartialAsync("_FpTextTabs", Model)
-    </header>
-
-    <article class="fp-wrap fp-layout">
-        <div class="article-content">
+    <div class="wc-container wc-layout wc-sym-layout">
+        <article class="wc-main">
+            <div class="article-content wc-sym-body">
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
             <div id="top"></div>
 
-            <section id="overview" class="fp-brief">
-                <p class="fp-eyebrow">In brief</p>
-                <p>@briefHtml.RenderAutoLinks()</p>
-            </section>
+            @await Html.PartialAsync("Wc/Symbol/_WcSymBrief", new WcSymBrief(briefHtml))
 
-            @await Html.PartialAsync("_NicknameSections", Model)
+            @{
+                var nickVisuals = Model.NicknameContent?.VisualAssets?.ToList() ?? new List<VisualAsset>();
+                var nickAssets = new List<IHtmlContent>();
+                foreach (var a in nickVisuals.Where(a => a != null && !string.IsNullOrWhiteSpace(a.Src) && string.IsNullOrWhiteSpace(a.Section)))
+                {
+                    nickAssets.Add(await Html.PartialAsync("Wc/Symbol/_WcSymFigure", a));
+                }
+                var wcSlots = new List<WcSymSlot>();
+                if (Model.NicknameContent?.BigStat != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymStat", Model.NicknameContent.BigStat)) { AfterId = Model.NicknameContent.BigStatAfterSectionId });
+                }
+                if (Model.NicknameContent?.Timeline?.Any() == true)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymTimeline", Model.NicknameContent.Timeline)) { AfterId = Model.NicknameContent.TimelineAfterSectionId, FallbackIds = new[] { "heart-of-dixie", "other-nicknames" } });
+                }
+                if (Model.NicknameContent?.ExpertQuote != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymQuote", Model.NicknameContent.ExpertQuote)) { AfterId = Model.NicknameContent.ExpertQuoteAfterSectionId });
+                }
+                wcSlots.Add(new WcSymSlot(nickAssets));
+                if (Model.NicknameContent?.ComparisonCards?.Cards?.Any() == true)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymCompare", Model.NicknameContent.ComparisonCards)) { AfterId = Model.NicknameContent.ComparisonCardsAfterSectionId });
+                }
+            }
+            @await Html.PartialAsync("Wc/Symbol/_WcSymSections", new WcSymSections
+            {
+                Sections = (Model.NicknameContent?.Sections ?? new()).Cast<IContentSection>().ToList(),
+                Assets = nickVisuals,
+                FactsAsListItems = true,
+                Configure = (s, i) => s.CardSubs = string.Equals(s.Section.Id, "other-nicknames", StringComparison.OrdinalIgnoreCase) || string.Equals(s.Section.Id, "other_nicknames", StringComparison.OrdinalIgnoreCase),
+                Slots = wcSlots,
+                Empty = "No sections rendered yet for this nickname."
+            })
 
             @if (hasMeaning)
             {
-                <section id="symbolic-meaning" class="fp-section">
+                <section id="symbolic-meaning" class="wc-sym-section">
                     <h2>Origin and meaning</h2>
-                    <div class="fp-prose">
+                    <div class="wc-sym-prose">
                         <p>@Model.Meaning.RenderAutoLinks()</p>
                     </div>
                 </section>
             }
 
-            @await Html.PartialAsync("_FpTextTail", Model)
-        </div>
-
-        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-            <div class="sidebar-content">
-                @await Html.PartialAsync("_FpTextRail", Model)
+            @await Html.PartialAsync("Wc/Symbol/_WcSymTail", wcTail)
             </div>
-        </aside>
-    </article>
+        </article>
+        @await Html.PartialAsync("Wc/Symbol/_WcSymRail", wcTail)
+    </div>
 </div>
 
 @await Html.PartialAsync("_StructuredData", Model)

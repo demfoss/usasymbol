@@ -1,31 +1,15 @@
 @using System.Globalization
 @model USASymbol.Models.ViewModels.AuthorBox
 @inject IImageUrlService Images
-
+@* White Cube reviewer byline (state pages, borders, abbreviations, surnames, parks). Styles: wc-state.css .wc-sp-byline2 *@
 @{
     var updated = (Model?.DateModified ?? DateTime.UtcNow).ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
 }
 
-<aside class="sv2-author" itemscope itemtype="https://schema.org/CreativeWork">
-    <a href="/about/artsiom-dusau" class="sv2-author-avatar" tabindex="-1" aria-hidden="true">
-        <img src="@Images.Full("/images/profile/artsiom-dusau.png")"
-             alt=""
-             width="40" height="40"
-             loading="lazy"
-             onerror="this.style.display='none'">
-    </a>
-
-    <div class="sv2-author-body">
-        <div class="sv2-author-line">
-            <span>Reviewed by</span>
-            <a href="/about/artsiom-dusau" class="sv2-author-name">Artsiom Dusau</a>
-            <span aria-hidden="true">·</span>
-            <span>Updated @updated</span>
-        </div>
-        <div class="sv2-author-links">
-            <span class="sv2-author-role">Founder &amp; Editor, USA Symbol</span>
-            <a href="/about">About our process</a>
-            <a href="#sources">Sources</a>
-        </div>
+<aside class="wc-sp-byline2" aria-label="Editorial review">
+    <img class="wc-sp-byline2__img" src="@Images.Full("/images/profile/artsiom-dusau.png")" alt="" width="48" height="48" loading="lazy" onerror="this.style.display='none'">
+    <div class="wc-sp-byline2__body">
+        <p class="wc-sp-byline2__line">Reviewed by <a href="/about/artsiom-dusau">Artsiom Dusau</a><span aria-hidden="true"> · </span>Updated @updated</p>
+        <p class="wc-sp-byline2__sub">Founder &amp; Editor, USA Symbol<span aria-hidden="true"> · </span><a href="/about">About our process</a><span aria-hidden="true"> · </span><a href="#sources">Sources</a></p>
     </div>
 </aside>

@@ -29,11 +29,12 @@
     return;
 }
 
-<div class="relative overflow-hidden rounded-xl border border-slate-200/80 shadow-sm">
-    <div id="@mapId" class="w-full" style="height: 420px;" aria-label="Map of national parks in this collection"></div>
-    <div id="@($"{mapId}-fallback")" class="hidden px-5 py-4 text-sm text-slate-600">
+@* White Cube collection map. Styles: wc-guides.css .wc-pk-map *@
+<div class="wc-pk-map">
+    <div id="@mapId" class="wc-pk-map__canvas wc-pk-map__canvas--lg" aria-label="Map of national parks in this collection"></div>
+    <p id="@($"{mapId}-fallback")" class="wc-pk-map__fallback" hidden>
         The interactive map is temporarily unavailable.
-    </div>
+    </p>
 </div>
 
 <link rel="stylesheet" href="~/vendor/leaflet/leaflet.css" />
@@ -43,8 +44,8 @@
     var el = document.getElementById('@mapId');
     var fallback = document.getElementById('@($"{mapId}-fallback")');
     if (!el || typeof window.L === 'undefined') {
-        if (el) el.classList.add('hidden');
-        if (fallback) fallback.classList.remove('hidden');
+        if (el) el.hidden = true;
+        if (fallback) fallback.hidden = false;
         return;
     }
 
@@ -60,8 +61,8 @@
     tiles.on('tileerror', function () {
         tileErrors++;
         if (tileErrors >= 2) {
-            el.classList.add('hidden');
-            if (fallback) fallback.classList.remove('hidden');
+            el.hidden = true;
+            if (fallback) fallback.hidden = false;
         }
     });
     tiles.addTo(map);
@@ -71,9 +72,9 @@
     parks.forEach(function (park) {
         var icon = L.divIcon({
             html: '<div style="'
-                + 'background:#166534;color:#fff;border-radius:50%;'
+                + 'background:#1F3BB3;color:#fff;border-radius:50%;'
                 + 'width:28px;height:28px;display:flex;align-items:center;justify-content:center;'
-                + 'font-size:11px;font-weight:700;border:2px solid #fff;'
+                + 'font-size:13px;font-weight:700;border:2px solid #fff;'
                 + 'box-shadow:0 1px 4px rgba(0,0,0,.4);font-family:sans-serif;">'
                 + park.rank
                 + '</div>',
@@ -84,9 +85,9 @@
 
         var popup = '<div style="min-width:160px">'
             + '<strong style="font-size:13px">' + park.name + '</strong>'
-            + '<div style="font-size:11px;color:#64748b;margin-top:2px">' + park.state + '</div>'
+            + '<div style="font-size:13px;color:#5B6472;margin-top:2px">' + park.state + '</div>'
             + '<a href="/national-parks/' + park.slug + '" '
-            + 'style="display:inline-block;margin-top:6px;font-size:12px;color:#166534;font-weight:600">'
+            + 'style="display:inline-block;margin-top:6px;font-size:13px;color:#1F3BB3;font-weight:600;text-decoration:none">'
             + 'View Park &rarr;</a></div>';
 
         L.marker([park.lat, park.lng], { icon: icon })

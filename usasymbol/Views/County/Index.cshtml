@@ -2,8 +2,10 @@
 @inject IImageUrlService Images
 @using System.Text.Json
 @using System.Globalization
+@using USASymbol.Models.ViewModels.Wc
 @{
     var state = Model.State;
+    ViewData["Wc"] = true;
     var countyJsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     var weightVector = Context.Request.Query["w"].ToString();
     var weightSuffix = string.IsNullOrWhiteSpace(weightVector)
@@ -28,88 +30,71 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/county.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
 }
 
-<nav class="cty-breadcrumb" aria-label="Breadcrumb">
-    <div class="cty-container">
-        <a href="/">Home</a><span>/</span><a href="/states/living">Living guides</a><span>/</span>
-        <a href="/states/@state.Slug/living">@state.Name</a><span>/</span><strong>Counties</strong>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Living guides", "/states/living"), new WcCrumb(state.Name, $"/states/{state.Slug}/living"), new WcCrumb("Counties") })
+</div>
+
+<section class="wc-container wc-sp-hero" aria-labelledby="cty-h1">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Topic = "County directory · Official data joined by FIPS", CiteHref = null })
+    <div class="wc-sp-titlerow">
+        <img class="wc-sp-titleflag" src="@Images.Thumb(state.FlagImageUrl)" alt="@state.Name flag" width="72" height="48" />
+        <h1 id="cty-h1">@state.Name counties</h1>
     </div>
-</nav>
+    <p class="wc-lead">Compare all @Model.Counties.Count counties and county equivalents in @state.Name by income, housing, employment, education, health, and population.</p>
+    <dl class="wc-stats" style="margin:0">
+        <div class="wc-stat"><dt class="wc-stat__label">County equivalents</dt><dd class="wc-stat__value wc-stat__value--accent">@Model.Counties.Count</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label">Largest</dt><dd class="wc-sp-statv">@Model.LargestCounty?.Name</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label">Metrics joined</dt><dd class="wc-sp-statv">13 county fields</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label">Published profiles</dt><dd class="wc-stat__value">@Model.PublishedCount</dd></div>
+    </dl>
+    <div class="wc-sp-actions">
+        <a class="wc-btn wc-btn--primary" href="/states/@state.Slug/living">Living in @state.Name</a>
+        <a class="wc-btn" href="/county-match?state=@state.Slug">Match counties</a>
+        <a class="wc-btn" href="/county-rankings?state=@state.Slug">County rankings</a>
+    </div>
+</section>
 
-<div class="cty-page">
-    <section class="cty-hero">
-        <div class="cty-container cty-hero-grid">
-            <div>
-                <p class="cty-kicker">County directory · Official data joined by FIPS</p>
-                <h1>@state.Name counties</h1>
-                <p class="cty-deck">Compare all @Model.Counties.Count counties and county equivalents in @state.Name by income, housing, employment, education, health, and population.</p>
-                <div class="cty-actions">
-                    <a class="cty-button cty-button-primary" href="/states/@state.Slug/living">Living in @state.Name</a>
-                    <a class="cty-button cty-button-secondary" href="/county-match?state=@state.Slug">Match counties</a>
-                    <a class="cty-button cty-button-secondary" href="/county-rankings?state=@state.Slug">County rankings</a>
-                </div>
-            </div>
-            <aside class="cty-flag-card">
-                <img src="@Images.Hero(state.FlagImageUrl)" alt="@state.Name flag" width="240" height="150" />
-                <dl>
-                    <div><dt>County equivalents</dt><dd>@Model.Counties.Count</dd></div>
-                    <div><dt>Largest</dt><dd>@Model.LargestCounty?.Name</dd></div>
-                    <div><dt>Metrics joined</dt><dd>13 county fields</dd></div>
-                    <div><dt>Published profiles</dt><dd>@Model.PublishedCount</dd></div>
-                </dl>
-            </aside>
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+    <section class="wc-sp-sec" aria-labelledby="cty-map-h">
+        <p class="wc-eyebrow" style="margin:0">Interactive county map</p>
+        <h2 id="cty-map-h">See where the numbers change</h2>
+        <p class="wc-sp-sec__intro">Choose a county metric. Color is normalized within @state.Name, and gray means the source has no county value.</p>
+        <div class="wc-sp-maptool">
+            <label class="wc-field wc-field--inline">Color counties by
+                <select id="county-map-metric" class="wc-select">
+                    <option value="MedianHouseholdIncome">Household income</option>
+                    <option value="MedianHomeValue">Median home value</option>
+                    <option value="MedianGrossRent">Median gross rent</option>
+                    <option value="UnemploymentRate">Unemployment rate</option>
+                    <option value="CollegeEducatedRate">Bachelor’s degree or higher</option>
+                    <option value="LifeExpectancy">Life expectancy</option>
+                    <option value="Population">Population</option>
+                </select>
+            </label>
+            <div class="wc-sp-ramp" aria-hidden="true"><span>Lower</span><i></i><span>Higher</span></div>
+        </div>
+        <div class="wc-sp-cmap">
+            <div id="county-metric-map" class="wc-sp-cmap__canvas" aria-label="@state.Name county metric map"></div>
+            <div id="county-map-tip" class="wc-sp-cmap__tip" hidden></div>
         </div>
     </section>
 
-    <article class="cty-container page-shell-2col">
-    <div class="article-content min-w-0">
-    <section class="cty-map-section">
-        <div class="cty-container">
-            <div class="cty-section-head">
-                <div>
-                    <p class="cty-eyebrow">Interactive county map</p>
-                    <h2>See where the numbers change</h2>
-                </div>
-                <p>Choose a county metric. Color is normalized within @state.Name, and gray means the source has no county value.</p>
-            </div>
-            <div class="cty-map-shell">
-                <div class="cty-map-toolbar">
-                    <label><span>Color counties by</span><select id="county-map-metric">
-                        <option value="MedianHouseholdIncome">Household income</option>
-                        <option value="MedianHomeValue">Median home value</option>
-                        <option value="MedianGrossRent">Median gross rent</option>
-                        <option value="UnemploymentRate">Unemployment rate</option>
-                        <option value="CollegeEducatedRate">Bachelor’s degree or higher</option>
-                        <option value="LifeExpectancy">Life expectancy</option>
-                        <option value="Population">Population</option>
-                    </select></label>
-                    <div class="cty-map-legend"><span>Lower</span><i></i><span>Higher</span></div>
-                </div>
-                <div id="county-metric-map" class="cty-map-canvas" aria-label="@state.Name county metric map"></div>
-                <div id="county-map-tip" class="cty-map-tip" hidden></div>
-            </div>
-        </div>
-    </section>
+    <section class="wc-sp-sec" aria-labelledby="cty-dir-h">
+        <p class="wc-eyebrow" style="margin:0">Browse the state</p>
+        <h2 id="cty-dir-h">All @state.Name counties</h2>
+        <p class="wc-sp-sec__intro">Every row uses county-level ACS, LAUS, and County Health Rankings data. Standalone profiles still open only above the publication gate.</p>
 
-    <section class="cty-directory">
-        <div class="cty-container">
-            <div class="cty-section-head">
-                <div>
-                    <p class="cty-eyebrow">Browse the state</p>
-                    <h2>All @state.Name counties</h2>
-                </div>
-                <p>Every row uses county-level ACS, LAUS, and County Health Rankings data. Standalone profiles still open only above the publication gate.</p>
-            </div>
-
-            <div class="cty-controls">
-                <label>
-                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <span class="sr-only">Search counties</span>
-                    <input id="county-search" type="search" placeholder="Search a county or FIPS…" autocomplete="off" />
-                </label>
-                <select id="county-sort" aria-label="Sort counties">
+        <div class="wc-sp-toolbar">
+            <label class="wc-field">Search counties
+                <input id="county-search" class="wc-input" type="search" placeholder="Search a county or FIPS…" autocomplete="off" />
+            </label>
+            <label class="wc-field">Sort
+                <select id="county-sort" class="wc-select" aria-label="Sort counties">
                     <option value="population">Largest population</option>
                     <option value="income">Highest household income</option>
                     <option value="homevalue">Lowest home value</option>
@@ -120,19 +105,19 @@
                     <option value="name">County name</option>
                     <option value="rank">State rank</option>
                 </select>
-            </div>
+            </label>
+        </div>
 
-            <div class="cty-result-line">
-                <strong id="county-result-count">@Model.Counties.Count counties</strong>
-                <span>Publication gate: population ≥ 100,000 or largest in state</span>
-            </div>
+        <p class="wc-sp-resultline"><strong id="county-result-count">@Model.Counties.Count counties</strong> <span>Publication gate: population ≥ 100,000 or largest in state</span></p>
 
-            <div class="cty-table-wrap">
-                <table class="cty-table">
+        <div class="wc-table-block">
+            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@state.Name counties table">
+                <table class="wc-table" style="min-width:860px">
+                    <caption class="wc-sr">@state.Name counties by population, income, home value, unemployment, education and life expectancy</caption>
                     <thead>
                         <tr>
-                            <th>Rank</th><th>County</th><th>Population</th><th>Income</th>
-                            <th>Home value</th><th>Unemployment</th><th>Degree+</th><th>Life exp.</th><th>Profile</th>
+                            <th scope="col">Rank</th><th scope="col">County</th><th scope="col" class="is-right">Population</th><th scope="col" class="is-right">Income</th>
+                            <th scope="col" class="is-right">Home value</th><th scope="col" class="is-right">Unemployment</th><th scope="col" class="is-right">Degree+</th><th scope="col" class="is-right">Life exp.</th><th scope="col">Profile</th>
                         </tr>
                     </thead>
                     <tbody id="county-table-body">
@@ -148,31 +133,31 @@
                                 data-education="@(county.CollegeEducatedRate?.ToString(CultureInfo.InvariantCulture) ?? "")"
                                 data-health="@(county.LifeExpectancy?.ToString(CultureInfo.InvariantCulture) ?? "")"
                                 data-rank="@county.StatePopulationRank">
-                                <td class="cty-num">#@county.StatePopulationRank</td>
-                                <td>
+                                <td class="wc-rank wc-num">#@county.StatePopulationRank</td>
+                                <th scope="row">
                                     @if (county.Published)
                                     {
                                         <a href="/states/@state.Slug/counties/@county.Slug@weightSuffix">@county.Name</a>
                                     }
                                     else
                                     {
-                                        <strong>@county.Name</strong>
+                                        @county.Name
                                     }
-                                </td>
-                                <td class="cty-num">@county.Population.ToString("N0")</td>
-                                <td class="cty-num">@(county.MedianHouseholdIncome.HasValue ? county.MedianHouseholdIncome.Value.ToString("$#,0") : "—")</td>
-                                <td class="cty-num">@(county.MedianHomeValue.HasValue ? county.MedianHomeValue.Value.ToString("$#,0") : "—")</td>
-                                <td class="cty-num">@(county.UnemploymentRate.HasValue ? $"{county.UnemploymentRate.Value:0.#}%" : "—")</td>
-                                <td class="cty-num">@(county.CollegeEducatedRate.HasValue ? $"{county.CollegeEducatedRate.Value:0.#}%" : "—")</td>
-                                <td class="cty-num">@(county.LifeExpectancy.HasValue ? $"{county.LifeExpectancy.Value:0.#} yrs" : "—")</td>
+                                </th>
+                                <td class="wc-num is-right">@county.Population.ToString("N0")</td>
+                                <td class="wc-num is-right">@(county.MedianHouseholdIncome.HasValue ? county.MedianHouseholdIncome.Value.ToString("$#,0") : "—")</td>
+                                <td class="wc-num is-right">@(county.MedianHomeValue.HasValue ? county.MedianHomeValue.Value.ToString("$#,0") : "—")</td>
+                                <td class="wc-num is-right">@(county.UnemploymentRate.HasValue ? $"{county.UnemploymentRate.Value:0.#}%" : "—")</td>
+                                <td class="wc-num is-right">@(county.CollegeEducatedRate.HasValue ? $"{county.CollegeEducatedRate.Value:0.#}%" : "—")</td>
+                                <td class="wc-num is-right">@(county.LifeExpectancy.HasValue ? $"{county.LifeExpectancy.Value:0.#} yrs" : "—")</td>
                                 <td>
                                     @if (county.Published)
                                     {
-                                        <a class="cty-profile-link" href="/states/@state.Slug/counties/@county.Slug@weightSuffix">Open <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                                        <a class="wc-sp-vs" href="/states/@state.Slug/counties/@county.Slug@weightSuffix">Open <span aria-hidden="true">→</span></a>
                                     }
                                     else
                                     {
-                                        <span class="cty-data-only">Data row</span>
+                                        <span class="wc-sp-tag">Data row</span>
                                     }
                                 </td>
                             </tr>
@@ -180,43 +165,51 @@
                     </tbody>
                 </table>
             </div>
+        </div>
 
-            <div class="cty-empty" id="county-empty" hidden>
-                <h2>No counties found</h2>
-                <p>Try another county name or five-digit FIPS code.</p>
-            </div>
+        <div class="wc-panel" id="county-empty" hidden>
+            <h3 style="margin:0 0 6px">No counties found</h3>
+            <p class="wc-muted" style="margin:0">Try another county name or five-digit FIPS code.</p>
         </div>
     </section>
 
-    <section class="cty-method">
-        <div class="cty-container cty-method-grid">
-            <div>
-                <p class="cty-eyebrow">County data policy</p>
-                <h2>Depth without index bloat</h2>
-                <p>Every county stays available in this directory, but a standalone profile is published only when population is at least 100,000 or the county is the largest in its state. This keeps smaller counties comparable without producing thousands of thin pages.</p>
-                <p>Five-digit FIPS—not the county name—is the join key. ACS supplies income, housing, population, and education; BLS LAUS supplies annual employment; County Health Rankings supplies health outcomes and access.</p>
-            </div>
-            <aside>
-                <i class="fa-solid fa-database" aria-hidden="true"></i>
-                <h3>Official source periods</h3>
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+    <section class="wc-sp-sec" aria-labelledby="cty-policy-h">
+        <p class="wc-eyebrow" style="margin:0">County data policy</p>
+        <h2 id="cty-policy-h">Depth without index bloat</h2>
+        <div class="wc-prose wc-sp-prose">
+            <p>Every county stays available in this directory, but a standalone profile is published only when population is at least 100,000 or the county is the largest in its state. This keeps smaller counties comparable without producing thousands of thin pages.</p>
+            <p>Five-digit FIPS—not the county name—is the join key. ACS supplies income, housing, population, and education; BLS LAUS supplies annual employment; County Health Rankings supplies health outcomes and access.</p>
+        </div>
+        <div class="wc-sp-sources">
+            <h3 style="margin:0"><i class="fa-solid fa-database" aria-hidden="true" style="color:var(--wc-cobalt);margin-right:8px"></i>Official source periods</h3>
+            <ul>
                 @foreach (var source in Model.Sources)
                 {
-                    <a class="cty-source-link" href="@source.Url" rel="noopener noreferrer">@source.Name</a>
-                    <p>@source.Period</p>
+                    <li><a href="@source.Url" rel="noopener noreferrer">@source.Name</a> <small>@source.Period</small></li>
                 }
-                <p>Generated @Model.GeneratedOn. Missing fields remain blank; statewide values are never copied into a county.</p>
-            </aside>
+            </ul>
+            <p>Generated @Model.GeneratedOn. Missing fields remain blank; statewide values are never copied into a county.</p>
         </div>
     </section>
-    </div>
 
-    <aside class="article-sidebar hidden lg:block cty-map-section" aria-label="Explore more">
-        <div class="sidebar-content">
+    <div class="wc-sp-mobile-related">
+        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+    </div>
+</div>
+</article>
+
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
+    <div class="sidebar-content">
+        <div class="wc-sp-rail">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
-    </aside>
-    </article>
+    </div>
+</aside>
 </div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = $"Which {state.Name} county fits you?", Text = "Weight income, housing, jobs and health to rank counties.", LinkText = "Match counties", Href = $"/county-match?state={state.Slug}", HeadingId = "cty-cta" })
 
 <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(structuredData))</script>
 <script id="county-map-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(Model.Counties, countyJsonOptions))</script>
@@ -265,11 +258,11 @@
             const key = selector.value;
             const values = rows.map(row => row[key.charAt(0).toLowerCase() + key.slice(1)]).filter(Number.isFinite);
             const extent = d3.extent(values);
-            const color = d3.scaleSequential(d3.interpolateYlGnBu).domain(extent[0] === extent[1] ? [extent[0]-1,extent[1]+1] : extent);
+            const color = d3.scaleSequential(d3.interpolateRgbBasis(['#DCE3FA','#A9B8F0','#6F86DE','#1F3BB3','#14267A'])).domain(extent[0] === extent[1] ? [extent[0]-1,extent[1]+1] : extent);
             paths.attr('fill', feature => {
                 const row = byFips[String(feature.id).padStart(5,'0')];
                 const value = row?.[key.charAt(0).toLowerCase() + key.slice(1)];
-                return Number.isFinite(value) ? color(value) : '#d9dee2';
+                return Number.isFinite(value) ? color(value) : '#F1F2F4';
             });
         }
         paths.on('mouseenter', function(event, feature) {
@@ -280,7 +273,7 @@
             const label = labels[key];
             tip.innerHTML = `<strong>${row.name}</strong><span>${label[0]}: ${Number.isFinite(value) ? label[1](value) : 'not available'}</span>`;
             tip.hidden = false;
-            d3.select(this).attr('stroke','#132c48').attr('stroke-width',2);
+            d3.select(this).attr('stroke','#111111').attr('stroke-width',2);
         }).on('mousemove', event => {
             const box = host.getBoundingClientRect();
             tip.style.left = `${event.clientX - box.left + 12}px`;
@@ -295,7 +288,7 @@
         selector.addEventListener('change', redraw);
         redraw();
     }
-    init().catch(() => { host.innerHTML = '<p class="cty-map-error">Map data could not be loaded. The sortable table below remains available.</p>'; });
+    init().catch(() => { host.innerHTML = '<p class="wc-muted">Map data could not be loaded. The sortable table below remains available.</p>'; });
 })();
 
 (() => {

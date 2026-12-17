@@ -1,0 +1,20 @@
+@model string
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WcEnv
+@*
+    In-content ad slot marker. Model: "content" (default) or "wide".
+    Journey (Mediavine) places in-content ads itself, so in production this renders NOTHING
+    (an empty reserved box would show as a blank gap when no ad lands there).
+    Only with ?test=placeholders / ?wcslots=1, it renders a labelled placeholder
+    with the reserved height so layouts can be checked. Max 3 per page; extra calls render nothing.
+*@
+@{
+    var q = Context.Request.Query;
+    var show = (q.TryGetValue("test", out var t) && t.ToString() == "placeholders")
+        || q.ContainsKey("wcslots");
+    var n = (Context.Items["wc-slot-count"] as int? ?? 0) + 1;
+    Context.Items["wc-slot-count"] = n;
+}
+@if (show && n <= 3)
+{
+    <div class="wc-slot wc-slot--placeholder" data-wc-slot="@(Model ?? "content")-@n" role="presentation">Advertisement</div>
+}

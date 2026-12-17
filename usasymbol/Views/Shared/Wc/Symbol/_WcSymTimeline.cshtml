@@ -1,0 +1,28 @@
+@using USASymbol.Models.Content
+@using USASymbol.Extensions
+@model IReadOnlyList<TimelineEvent>
+@*
+    Timeline (mockup): black rule on the left, filled cobalt dot for the year the symbol became official
+    (ViewData["WcSymYear"]), hollow dots for the rest.
+*@
+@{
+    var key = ViewData["WcSymYear"] is int y && y > 0 ? y.ToString() : null;
+    var items = (Model ?? Array.Empty<TimelineEvent>()).Where(e => !string.IsNullOrWhiteSpace(e?.Description)).ToList();
+}
+@if (items.Count > 0)
+{
+    <section class="wc-sym-timeline" id="timeline" aria-labelledby="h-timeline">
+        <h2 id="h-timeline">Timeline</h2>
+        <ol role="list">
+            @foreach (var evt in items)
+            {
+                var isKey = key != null && (evt.Year ?? "").Contains(key);
+                <li class="@(isKey ? "is-key" : null)">
+                    <span class="wc-sym-timeline__dot" aria-hidden="true"></span>
+                    <span class="wc-sym-timeline__y" data-nosnippet>@(string.IsNullOrWhiteSpace(evt.Year) ? "Date" : evt.Year)</span>
+                    <span class="wc-sym-timeline__t">@evt.Description.RenderAutoLinks()</span>
+                </li>
+            }
+        </ol>
+    </section>
+}

@@ -1,0 +1,380 @@
+@using System.Text.RegularExpressions
+@using USASymbol.Extensions
+@using USASymbol.Models.Content
+@using USASymbol.Models.ViewModels
+@using USASymbol.Helpers
+@model (PageSection Section, IReadOnlyList<VisualAsset> Assets, string Category)
+@inject IImageUrlService Images
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@*
+    One content section of a collection page in the White Cube style (replaces Pages/_Sections +
+    Components/Cards/_LawCardsSection for collections only; those shared partials stay untouched for other templates).
+    Renders every field the old partials rendered: paragraphs, section images, section table, cards built from
+    subsections and highlights (image, status, leading **Label:** value lines, text, link), compare-cards, facts.
+*@
+@functions {
+    sealed class Card
+    {
+        public string Title = "";
+        public string Status = "";
+        public string State = "";
+        public string Body = "";
+        public string Image = "";
+        public string ImageAlt = "";
+        public LinkData? Link;
+    }
+
+    static string SlugifyKey(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "" : Regex.Replace(value.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+
+    static List<(string Label, string Value)> LeadingMeta(string? markdown, out string remaining)
+    {
+        var items = new List<(string, string)>();
+        if (string.IsNullOrWhiteSpace(markdown)) { remaining = ""; return items; }
+        var lines = markdown.Replace("\r\n", "\n").Trim().Split('\n').ToList();
+        var index = 0;
+        while (index < lines.Count)
+        {
+            var line = lines[index].Trim();
+            if (line.Length == 0) { index++; continue; }
+            var m = Regex.Match(line, @"^\*\*(?<label>[^*\n]+?)\*\*(?:\s*(?<value>.+))?$");
+            if (!m.Success) { break; }
+            var label = m.Groups["label"].Value.Trim();
+            var value = m.Groups["value"].Value.Trim();
+            if (label.EndsWith(":", StringComparison.Ordinal)) { label = label[..^1].Trim(); }
+            else if (value.Length == 0)
+            {
+                var ci = label.IndexOf(':');
+                if (ci > 0 && ci < label.Length - 1) { value = label[(ci + 1)..].Trim(); label = label[..ci].Trim(); }
+            }
+            if (label.Length == 0 || value.Length == 0) { break; }
+            items.Add((label, value));
+            index++;
+        }
+        remaining = string.Join("\n", lines.Skip(index)).Trim();
+        return items;
+    }
+
+    static List<string> Paragraphs(string? markdown) =>
+        string.IsNullOrWhiteSpace(markdown) ? new List<string>()
+            : Regex.Split(markdown.Replace("\r\n", "\n").Trim(), @"\n\s*\n").Select(b => b.Trim()).Where(b => b.Length > 0).ToList();
+
+    // Shared status-cell contract (AGENT-BRIEF.md): swatch + icon + label, meaning not by colour alone.
+    static (string Key, string Icon, string Label)? StatusOf(string? raw)
+    {
+        var s = (raw ?? "").Trim();
+        if (s.Length == 0) return null;
+        var l = s.ToLowerInvariant();
+        if (l.Contains("repealed")) return ("2", "fa-clock-rotate-left", s);
+        if (l.Contains("struck")) return ("hatch-2", "fa-gavel", s);
+        if (l == "verified") return ("4", "fa-circle-check", "Verified");
+        if (l is "not verified" or "unverified") return ("hatch", "fa-circle-question", "Not verified");
+        if (l == "myth") return ("none", "fa-ban", "Myth");
+        return null;
+    }
+
+    static string SectionNum(string? raw, string header)
+    {
+        var v = (raw ?? "").Trim();
+        if (Regex.IsMatch(header ?? "", "year|founded|adopted|since|date|established|built", RegexOptions.IgnoreCase)) return v;
+        if (v.Length >= 4 && !v.Contains(',') && !v.Contains('.') && v[0] != '0'
+            && long.TryParse(v, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            && (Math.Abs(n) >= 10000 || !Regex.IsMatch(v, @"^(1[5-9]|20)\d\d$")))
+        {
+            return n.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+        }
+        return v;
+    }
+
+    static bool IsFlagLike(string src)
+    {
+        var s = src.ToLowerInvariant();
+        return s.Contains("/flags/") || s.Contains("/seal") || s.Contains("coat-of-arms") || s.Contains("/letters/") || s.EndsWith(".svg") || s.Contains("flag");
+    }
+
+    static readonly Dictionary<string, string> StateSlugByName = USASymbol.Helpers.WcGeo.Names
+        .Where(kv => kv.Key != "DC")
+        .ToDictionary(kv => kv.Value, kv => SlugifyKey(kv.Value), StringComparer.OrdinalIgnoreCase);
+}
+@{
+    var s = Model.Section;
+    var assets = Model.Assets ?? Array.Empty<VisualAsset>();
+    var style = (s.Style ?? "").Trim().ToLowerInvariant();
+    var headingId = (string.IsNullOrWhiteSpace(s.Id) ? "sec-" + SlugifyKey(s.Title) : s.Id) + "-h";
+    var hasTable = s.Table?.Rows?.Any() == true;
+    var sectionAssets = assets.Where(v => !string.IsNullOrWhiteSpace(v.Section) && string.Equals(v.Section, s.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+    var hasStatusSubs = s.Subsections?.Any(x => !string.IsNullOrWhiteSpace(x.Status)) == true;
+    var isCards = style == "law-cards" || s.Highlights?.Any() == true || hasStatusSubs;
+
+    // Cards: highlights first, then subsections (same order as the old _LawCardsSection).
+    var cards = new List<Card>();
+    if (s.Highlights?.Any() == true && (s.Subsections?.Any() != true || isCards))
+    {
+        cards.AddRange(s.Highlights.Select(h => new Card { Title = h.Name, Status = h.Status, State = h.State, Body = h.Description, Image = h.Image, ImageAlt = h.Name }));
+    }
+    if (isCards && style != "compare-cards" && s.Subsections?.Any() == true)
+    {
+        foreach (var sub in s.Subsections)
+        {
+            var keys = new[] { !string.IsNullOrWhiteSpace(sub.Id) ? $"{s.Id}::{sub.Id}" : "", $"{s.Id}::{SlugifyKey(sub.Subtitle)}" }
+                .Where(k => k.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var img = assets.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Section) && keys.Contains(v.Section));
+            cards.Add(new Card
+            {
+                Title = sub.Subtitle, Status = sub.Status, Body = sub.Text,
+                Image = !string.IsNullOrWhiteSpace(img?.Src) ? img!.Src : (sub.Image ?? ""),
+                ImageAlt = img?.Alt ?? sub.Subtitle, Link = sub.Link
+            });
+        }
+    }
+    var isFlags = string.Equals(Model.Category, "flags", StringComparison.OrdinalIgnoreCase);
+    string? FlagLink(string title)
+    {
+        if (!isFlags) return null;
+        var name = Regex.Replace(title ?? "", @"^\s*\d+\.\s*", "").Trim();
+        if (!StateSlugByName.TryGetValue(name, out var slug)) return null;
+        return System.IO.File.Exists(System.IO.Path.Combine(Env.ContentRootPath, "Content", "states", slug, "flag.yaml"))
+            ? $"/states/{slug}/flag/{slug}-state-flag" : null;
+    }
+}
+
+<section id="@(string.IsNullOrWhiteSpace(s.Id) ? null : s.Id)" class="wcc-sec" aria-labelledby="@headingId">
+    <h2 id="@headingId">@s.Title</h2>
+
+    @if (sectionAssets.Any() && style != "compare-cards" && !hasTable)
+    {
+        foreach (var a in sectionAssets.Where(a => !string.IsNullOrWhiteSpace(a.Src)))
+        {
+            var full = (a.Layout ?? "").StartsWith("full-width", StringComparison.OrdinalIgnoreCase);
+            <figure class="wcc-figure @(full ? "" : "wcc-figure--small") @(IsFlagLike(a.Src) ? "wcc-figure--contain" : "")">
+                <img src="@(full ? Images.Hero(a.Src, 1200) : Images.Card(a.Src))" alt="@a.Alt" loading="lazy" decoding="async" />
+                @if (!string.IsNullOrWhiteSpace(a.Caption)) { <figcaption>@a.Caption</figcaption> }
+            </figure>
+        }
+    }
+
+    @if (s.Paragraphs?.Any() == true)
+    {
+        <div class="wc-prose">
+            @foreach (var p in s.Paragraphs)
+            {
+                <p>@p.RenderAutoLinks()</p>
+            }
+        </div>
+    }
+
+    @if (style == "document-reader" && !string.IsNullOrWhiteSpace(s.DocumentText))
+    {
+        @await Html.PartialAsync("Components/Widgets/_PrimaryDocument", s)
+    }
+
+    @if (hasTable)
+    {
+        var t = s.Table!;
+        var tid = "wcc-st-" + SlugifyKey(s.Id);
+        // Columns whose every non-empty cell is a plain number: tabular figures + thousands separators (not for years).
+        var numCols = new HashSet<int>();
+        var maxCells = t.Rows.Count == 0 ? 0 : t.Rows.Max(x => x.Cells.Count);
+        for (var c = 0; c < maxCells; c++)
+        {
+            if (c == 0 && t.FirstColumnIsHeader) { continue; }
+            var vals = t.Rows.Select(x => c < x.Cells.Count ? (x.Cells[c] ?? "").Trim() : "").Where(v => v.Length > 0).ToList();
+            if (vals.Count > 0 && vals.All(v => Regex.IsMatch(v, @"^-?\d[\d,]*(\.\d+)?$"))) { numCols.Add(c); }
+        }
+        <div class="wc-table-block">
+            @if (!string.IsNullOrWhiteSpace(t.Caption) && !string.Equals(t.Caption.Trim(), (s.Title ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                <p class="wcc-tablecap" aria-hidden="true">@t.Caption</p>
+            }
+            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@(t.Caption ?? s.Title), scrollable table">
+                <table id="@tid" class="wc-table wc-table--roomy" style="min-width:480px">
+                    <caption class="wc-sr">@(t.Caption ?? s.Title)</caption>
+                    @if (t.Headers.Any())
+                    {
+                        <thead><tr>
+                            @if (t.ShowRowNumbers) { <th scope="col">#</th> }
+                            @foreach (var hd in t.Headers) { <th scope="col">@hd</th> }
+                        </tr></thead>
+                    }
+                    <tbody>
+                        @for (var r = 0; r < t.Rows.Count; r++)
+                        {
+                            <tr>
+                                @if (t.ShowRowNumbers) { <td class="wc-rank">@(r + 1)</td> }
+                                @for (var c = 0; c < t.Rows[r].Cells.Count; c++)
+                                {
+                                    if (c == 0 && t.FirstColumnIsHeader) { <th scope="row">@t.Rows[r].Cells[c].RenderAutoLinks()</th> }
+                                    else if (numCols.Contains(c)) { <td class="wc-num">@SectionNum(t.Rows[r].Cells[c], c < t.Headers.Count ? t.Headers[c] : "")</td> }
+                                    else { <td>@t.Rows[r].Cells[c].RenderAutoLinks()</td> }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(t.Note)) { <p class="wc-table-note">@t.Note</p> }
+        </div>
+        foreach (var a in sectionAssets.Where(a => style != "compare-cards" && !string.IsNullOrWhiteSpace(a.Src)))
+        {
+            <figure class="wcc-figure @(IsFlagLike(a.Src) ? "wcc-figure--contain" : "")">
+                <img src="@Images.Card(a.Src)" alt="@a.Alt" loading="lazy" decoding="async" />
+                @if (!string.IsNullOrWhiteSpace(a.Caption)) { <figcaption>@a.Caption</figcaption> }
+            </figure>
+        }
+    }
+
+    @if (style == "compare-cards" && s.Subsections?.Any() == true)
+    {
+        var left = sectionAssets.FirstOrDefault();
+        var right = sectionAssets.Skip(1).FirstOrDefault();
+        if (left != null && right != null)
+        {
+            <div class="wcc-vs">
+                <figure>
+                    <span class="wcc-vs__frame"><img src="@Images.Card(left.Src)" alt="@left.Alt" loading="lazy" decoding="async" /></span>
+                    @if (!string.IsNullOrWhiteSpace(left.Caption)) { <figcaption>@left.Caption</figcaption> }
+                </figure>
+                <span class="wcc-vs__mark" aria-hidden="true">vs</span>
+                <figure>
+                    <span class="wcc-vs__frame"><img src="@Images.Card(right.Src)" alt="@right.Alt" loading="lazy" decoding="async" /></span>
+                    @if (!string.IsNullOrWhiteSpace(right.Caption)) { <figcaption>@right.Caption</figcaption> }
+                </figure>
+            </div>
+        }
+        <ul role="list" class="wcc-items wcc-items--text">
+            @foreach (var sub in s.Subsections)
+            {
+                <li class="wcc-item">
+                    <div class="wcc-item__body">
+                        <h3>@sub.Subtitle</h3>
+                        @foreach (var p in Paragraphs(sub.Text)) { <p class="wcc-item__text">@p.RenderAutoLinks()</p> }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    else if (cards.Any())
+    {
+        <ul role="list" class="wcc-items">
+            @foreach (var card in cards)
+            {
+                var meta = LeadingMeta(card.Body, out var rest);
+                var paras = Paragraphs(rest);
+                var hasImg = !string.IsNullOrWhiteSpace(card.Image);
+                var flagLike = hasImg && IsFlagLike(card.Image);
+                // One status on the whole page ("Verified" everywhere) tells the reader nothing: no badge then.
+                var singleStatus = ViewData["WccStatusCount"] is int statusCount && statusCount <= 1 && StatusOf(card.Status) != null;
+                var st = singleStatus ? null : StatusOf(card.Status);
+                var tag = st == null && !singleStatus && !string.IsNullOrWhiteSpace(card.Status) ? card.Status : null;
+                var link = card.Link != null && !string.IsNullOrWhiteSpace(card.Link.Url) ? card.Link : null;
+                var flagHref = link == null ? FlagLink(card.Title) : null;
+                var stateLine = !string.IsNullOrWhiteSpace(card.State) && !string.Equals(card.State, card.Title, StringComparison.OrdinalIgnoreCase) ? card.State : null;
+                <li id="@($"{s.Id}-{SlugifyKey(card.Title)}")" class="wcc-item @(hasImg ? (flagLike ? "wcc-item--flag" : "wcc-item--photo") : "")">
+                    @if (hasImg)
+                    {
+                        <div class="wcc-item__media">
+                            <span class="wcc-item__frame"><img src="@Images.Card(card.Image)" alt="@card.ImageAlt" loading="lazy" decoding="async" onerror="var li=this.closest('.wcc-item');if(li){li.classList.remove('wcc-item--flag','wcc-item--photo');}this.closest('.wcc-item__media').remove();" /></span>
+                        </div>
+                    }
+                    <div class="wcc-item__body">
+                        @if (st != null || tag != null || stateLine != null)
+                        {
+                            <p class="wcc-item__top">
+                                @if (st != null)
+                                {
+                                    <span class="wc-status wc-status--@st.Value.Key"><span class="wc-status__swatch" aria-hidden="true"></span><i class="fa-solid @st.Value.Icon wc-status__icon" aria-hidden="true"></i><span class="wc-status__label">@st.Value.Label</span></span>
+                                }
+                                @if (stateLine != null) { <span class="wcc-item__eyebrow">@stateLine</span> }
+                                @if (tag != null) { <span class="wcc-item__eyebrow">@tag</span> }
+                            </p>
+                        }
+                        <h3>@card.Title</h3>
+                        @if (meta.Any(m => m.Value.Length > 70))
+                        {
+                            // Long "**Law:** …" / "**Meaning:** …" lines are the card's body text, not a tag line.
+                            foreach (var m in meta)
+                            {
+                                <p class="wcc-item__text"><strong class="wcc-item__dt">@m.Label:</strong> @m.Value.RenderAutoLinks()</p>
+                            }
+                        }
+                        else if (meta.Any())
+                        {
+                            <p class="wcc-item__meta">
+                                @for (var m = 0; m < meta.Count; m++)
+                                {
+                                    if (m > 0) { <span class="wcc-item__sep" aria-hidden="true"> · </span> }
+                                    if (meta[m].Label.Equals("Score", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <strong class="wcc-item__score"><span class="wc-sr">Score: </span>@meta[m].Value</strong>
+                                    }
+                                    else
+                                    {
+                                        <span><span class="wcc-item__label">@meta[m].Label:</span> @meta[m].Value.RenderAutoLinks()</span>
+                                    }
+                                }
+                            </p>
+                        }
+                        @foreach (var p in paras)
+                        {
+                            <p class="wcc-item__text">@p.RenderAutoLinks()</p>
+                        }
+                        @if (link != null)
+                        {
+                            <a class="wcc-item__link" href="@link.Url"
+                               target="@(link.Url.IsExternalUrl() ? "_blank" : null)"
+                               rel="@(link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)">@(string.IsNullOrWhiteSpace(link.Label) ? "Learn more" : link.Label) →</a>
+                        }
+                        else if (flagHref != null)
+                        {
+                            var nm = Regex.Replace(card.Title, @"^\s*\d+\.\s*", "").Trim();
+                            <a class="wcc-item__link" href="@flagHref">See the @nm flag →</a>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    else if (s.Subsections?.Any() == true && style != "gradient")
+    {
+        <div class="wcc-subs">
+            @foreach (var sub in s.Subsections)
+            {
+                <div class="wcc-sub">
+                    <h3>@sub.Subtitle</h3>
+                    @if (!string.IsNullOrEmpty(sub.Text))
+                    {
+                        <div class="wc-prose">@foreach (var p in Paragraphs(sub.Text)) { <p>@p.RenderAutoLinks()</p> }</div>
+                    }
+                    @if (sub.Link != null && !string.IsNullOrWhiteSpace(sub.Link.Url))
+                    {
+                        <a class="wcc-item__link" href="@sub.Link.Url"
+                           target="@(sub.Link.Url.IsExternalUrl() ? "_blank" : null)"
+                           rel="@(sub.Link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)">@(string.IsNullOrWhiteSpace(sub.Link.Label) ? "Learn more" : sub.Link.Label) →</a>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (s.Facts?.Any() == true)
+    {
+        if (style == "gradient")
+        {
+            <ol role="list" class="wcc-facts wcc-facts--num">
+                @for (var f = 0; f < s.Facts.Count; f++)
+                {
+                    <li><span class="wcc-facts__n" aria-hidden="true">@((f + 1).ToString("00"))</span><span>@s.Facts[f].RenderMarkdown()</span></li>
+                }
+            </ol>
+        }
+        else
+        {
+            <ul role="list" class="wcc-facts">
+                @foreach (var fact in s.Facts)
+                {
+                    <li><i class="fa-solid fa-check wcc-facts__i" aria-hidden="true"></i><span>@fact.RenderMarkdown()</span></li>
+                }
+            </ul>
+        }
+    }
+</section>

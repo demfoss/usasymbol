@@ -74,7 +74,11 @@ namespace USASymbol.Models.Content
         public string? Img { get; set; }
         public List<string> Paragraphs { get; set; } = new();
         public List<string> Facts { get; set; } = new();
-        public List<IContentSubsection>? Subsections { get; set; }
+        // Concrete type: YamlDotNet cannot deserialize an interface list (national-symbols/flag.yaml failed to load).
+        public List<FlagSubsection>? Subsections { get; set; }
+
+        List<IContentSubsection>? IContentSection.Subsections =>
+            Subsections?.Cast<IContentSubsection>().ToList();
 
 
         public List<FlagVersion> Versions { get; set; } = new();

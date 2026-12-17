@@ -1,0 +1,187 @@
+@using USASymbol.Models.ViewModels.Wc
+@using USASymbol.Helpers
+@{
+    ViewData["Title"] = "White Cube components (dev)";
+    ViewData["Robots"] = "noindex, nofollow";
+    ViewData["NoCanonical"] = true;
+    ViewData["Wc"] = true;
+
+    // Demo data: birth rate by state (mockup values)
+    var br = new (string C, double V)[] {
+        ("UT",13.3),("TX",12.4),("ND",12.3),("NE",12.1),("SD",12.1),("AK",12.0),("ID",11.9),("OK",11.8),("KS",11.6),("TN",11.6),
+        ("IN",11.5),("KY",11.5),("AR",11.4),("IA",11.3),("GA",11.2),("LA",11.2),("MS",11.2),("AL",11.1),("NC",11.1),("CO",10.9),
+        ("MO",10.9),("MN",10.8),("SC",10.8),("OH",10.7),("NJ",10.6),("WA",10.5),("AZ",10.4),("MD",10.4),("VA",10.4),("WY",10.3),
+        ("HI",10.2),("NY",10.2),("CA",10.1),("MI",9.9),("MT",9.9),("NV",9.9),("WI",9.9),("DE",9.8),("IL",9.8),("FL",9.7),
+        ("PA",9.7),("WV",9.6),("MA",9.5),("NM",9.5),("CT",9.4),("OR",9.0),("RI",9.0),("NH",8.4),("ME",8.3),("VT",7.7) };
+    int Bin(double v) => v <= 9.4 ? 0 : v <= 9.9 ? 1 : v <= 10.7 ? 2 : v <= 11.4 ? 3 : 4;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string Slug(string code) => WcGeo.Names[code].ToLowerInvariant().Replace(" ", "-");
+
+    var rows = br.Select((x, i) => new WcTableRow
+    {
+        Top = i < 3,
+        Picked = x.C == "OH",
+        Cells = new[] {
+            new WcTableCell((br.Count(b => b.V > x.V) + 1).ToString(inv), sortValue: (br.Count(b => b.V > x.V) + 1).ToString(inv)),
+            new WcTableCell(WcGeo.Names[x.C], "/states/" + Slug(x.C)),
+            new WcTableCell(x.V.ToString("0.0", inv), sortValue: x.V.ToString(inv), barPercent: x.V / 13.3 * 100)
+        }
+    }).ToList();
+
+    var table = new WcTable
+    {
+        Id = "demo-table",
+        Caption = "Birth rate by state, 2025 (births per 1,000 residents)",
+        Filter = true,
+        Roomy = true,
+        Columns = new[] {
+            new WcTableColumn { Label = "Rank", Type = WcColType.Number, Width = "72px" },
+            new WcTableColumn { Label = "State" },
+            new WcTableColumn { Label = "Births per 1,000", Type = WcColType.Number, Bar = true, Width = "46%", Sorted = "descending" }
+        },
+        Rows = rows,
+        Note = "Tied states share a rank. Source: demo data."
+    };
+
+    var map = new WcGeoMap
+    {
+        Id = "demo-map",
+        Title = "Birth rate by state map",
+        Subtitle = "Births per 1,000 residents, 2025. Pick a group to highlight it.",
+        Bins = new[] { new WcMapBin("Lowest", "9.4 or less"), new WcMapBin("Low", "9.5–9.9"), new WcMapBin("Middle", "10.0–10.7"), new WcMapBin("High", "10.8–11.4"), new WcMapBin("Highest", "11.5 or more") },
+        Values = br.ToDictionary(x => x.C, x => new WcMapValue(Bin(x.V), x.V.ToString("0.0", inv))),
+        AriaLabel = "Map of birth rates by state. Highest in Utah and the Plains, lowest in New England.",
+        Caption = "Washington, D.C. is not ranked. Free to use with credit to USA Symbol.",
+        TableHref = "#demo-table",
+        PngHref = "#", SvgHref = "#", EmbedHref = "#"
+    };
+}
+
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Rankings", "/rankings"), new WcCrumb("Demographics", "/rankings/demographics"), new WcCrumb("Birth rate by state") })
+</div>
+
+<section class="wc-container" style="padding-top:28px;padding-bottom:48px;display:flex;flex-direction:column;gap:20px">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Topic = "Demographics", TopicHref = "/rankings/demographics", Updated = new DateTime(2026, 12, 16) })
+    <h1>White Cube components</h1>
+    <p class="wc-lead">Every shared component from stage 1, rendered with demo data. Development only, not indexed. Docs: docs/design/whitecube-2026-12/COMPONENTS.md.</p>
+    <div class="wc-stats">
+        <div class="wc-stat"><span class="wc-stat__label">Highest</span><span class="wc-stat__value wc-stat__value--accent">13.3</span><span class="wc-stat__sub">Utah</span></div>
+        <div class="wc-stat"><span class="wc-stat__label">Typical state</span><span class="wc-stat__value">10.6</span><span class="wc-stat__sub">Half of states: 9.8–11.4</span></div>
+        <div class="wc-stat"><span class="wc-stat__label">Lowest</span><span class="wc-stat__value">7.7</span><span class="wc-stat__sub">Vermont</span></div>
+    </div>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wc-flow">
+
+            <section class="wc-gallery-sec" aria-labelledby="g-btn">
+                <span class="wc-gallery-tag">.wc-btn · .wc-input · .wc-select · .wc-search</span>
+                <h2 id="g-btn">Buttons and fields</h2>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+                    <a class="wc-btn wc-btn--primary" href="#">Primary 48</a>
+                    <a class="wc-btn" href="#">Outline 48</a>
+                    <button type="button" class="wc-btn wc-btn--sm">Small 40</button>
+                    <a class="wc-btn wc-btn--primary wc-btn--hero" href="#">Hero 56</a>
+                    <a class="wc-btn" href="#"><i class="fa-solid fa-download" aria-hidden="true"></i> Download CSV</a>
+                    <a class="wc-link" href="#">Text link →</a>
+                </div>
+                <form class="wc-search" role="search" onsubmit="return false">
+                    <label class="wc-sr" for="g-q">Search states, symbols and rankings</label>
+                    <input id="g-q" type="search" class="wc-input wc-input--hero" placeholder="Try “Texas state bird” or “birth rate by state”" />
+                    <button type="submit" class="wc-btn wc-btn--primary wc-btn--hero">Search</button>
+                </form>
+                <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+                    <label class="wc-field">Filter states<input type="search" class="wc-input" placeholder="Type a state name" /></label>
+                    <label class="wc-field">First state<select class="wc-select"><option>Texas</option><option>Florida</option></select></label>
+                    <label class="wc-field wc-field--inline">State<select class="wc-select" style="min-width:200px"><option>Ohio</option></select></label>
+                </div>
+            </section>
+
+            <section class="wc-gallery-sec" aria-labelledby="g-chips">
+                <span class="wc-gallery-tag">Wc/_WcChips (WcChips) · .wc-chip · aria-pressed + count</span>
+                <h2 id="g-chips">Chip filter</h2>
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+                    @await Html.PartialAsync("Wc/_WcChips", new WcChips {
+                        Label = "Filter symbol types", Target = "#g-chip-list", CountTarget = "#g-chip-n",
+                        Chips = new[] { new WcChip("All", "all", 6, true), new WcChip("Nature", "nature", 3), new WcChip("Government & history", "gov", 3) } })
+                    <p class="wc-count" aria-live="polite">Showing <span id="g-chip-n">6</span> symbol types</p>
+                </div>
+                <ul id="g-chip-list" role="list" class="wc-tiles wc-tiles--icon">
+                    <li data-wc-tags="nature"><a class="wc-tile wc-tile--icon" href="#"><span class="wc-tile__icon" aria-hidden="true"><i class="fa-solid fa-dove"></i></span><span class="wc-tile__body"><span>State birds</span><span class="wc-tile__sub">50 states + D.C.</span></span><span class="wc-tile__arrow" aria-hidden="true">→</span></a></li>
+                    <li data-wc-tags="nature"><a class="wc-tile wc-tile--icon" href="#"><span class="wc-tile__icon" aria-hidden="true"><i class="fa-solid fa-spa"></i></span><span class="wc-tile__body"><span>State flowers</span><span class="wc-tile__sub">50 states + D.C.</span></span><span class="wc-tile__arrow" aria-hidden="true">→</span></a></li>
+                    <li data-wc-tags="nature"><a class="wc-tile wc-tile--icon" href="#"><span class="wc-tile__icon" aria-hidden="true"><i class="fa-solid fa-tree"></i></span><span class="wc-tile__body"><span>State trees</span><span class="wc-tile__sub">50 states + D.C.</span></span><span class="wc-tile__arrow" aria-hidden="true">→</span></a></li>
+                    <li data-wc-tags="gov"><a class="wc-tile wc-tile--icon" href="#"><span class="wc-tile__icon" aria-hidden="true"><i class="fa-solid fa-stamp"></i></span><span class="wc-tile__body"><span>State seals</span><span class="wc-tile__sub">50 states + D.C.</span></span><span class="wc-tile__arrow" aria-hidden="true">→</span></a></li>
+                    <li data-wc-tags="gov"><a class="wc-tile wc-tile--icon" href="#"><span class="wc-tile__icon" aria-hidden="true"><i class="fa-solid fa-quote-left"></i></span><span class="wc-tile__body"><span>State mottos</span><span class="wc-tile__sub">50 states + D.C.</span></span><span class="wc-tile__arrow" aria-hidden="true">→</span></a></li>
+                    <li data-wc-tags="gov"><a class="wc-tile wc-tile--icon" href="#"><span class="wc-tile__icon" aria-hidden="true"><i class="fa-solid fa-flag"></i></span><span class="wc-tile__body"><span>State flags</span><span class="wc-tile__sub">50 states + D.C.</span></span><span class="wc-tile__arrow" aria-hidden="true">→</span></a></li>
+                </ul>
+            </section>
+
+            <section class="wc-gallery-sec" aria-labelledby="g-tiles">
+                <span class="wc-gallery-tag">Wc/_WcLinkTiles (WcLinkTiles): 72 with icon / 48 text</span>
+                <h2 id="g-tiles">More demographics rankings</h2>
+                @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles { Items = new[] {
+                    new WcLinkTile("Death rate by state", "#"), new WcLinkTile("Teen birth rate by state", "#"), new WcLinkTile("Median age by state", "#"),
+                    new WcLinkTile("Average household size by state", "#"), new WcLinkTile("States by population", "#"), new WcLinkTile("All demographics rankings", "#", Accent: true) } })
+                @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles { Items = new[] {
+                    new WcLinkTile("State songs", "#", "48 states", "fa-solid fa-music"), new WcLinkTile("State insects", "#", "48 states", "fa-solid fa-bug") } })
+            </section>
+
+            <section class="wc-gallery-sec" aria-labelledby="g-table-h">
+                <span class="wc-gallery-tag">Wc/_WcTable (WcTable) · sortable, caption, aria-sort, bar cells, filter</span>
+                <h2 id="g-table-h">Full ranking</h2>
+                @await Html.PartialAsync("Wc/_WcTable", table)
+            </section>
+
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+            <div class="wc-gallery-sec">
+                <span class="wc-gallery-tag">Wc/_WcGeoMap (WcGeoMap) · legend aria-pressed · small-states key</span>
+                @await Html.PartialAsync("Wc/_WcGeoMap", map)
+            </div>
+
+            <section class="wc-gallery-sec" aria-labelledby="g-tm">
+                <span class="wc-gallery-tag">Wc/_WcTileMap (WcTileMap) · Entry 72 / Map 44 / Mini 24 · navigation only</span>
+                <h2 id="g-tm">Tile map</h2>
+                @await Html.PartialAsync("Wc/_WcTileMap", new WcTileMap { Size = WcTileSize.Map, Label = "Pick a state", IncludeDc = true,
+                    Tiles = WcGeo.Names.Keys.ToDictionary(c => c, c => new WcTile("/states/" + Slug(c), null, c is "TX" or "CA" or "FL" ? "on" : "line")) })
+                @await Html.PartialAsync("Wc/_WcTileMap", new WcTileMap { Size = WcTileSize.Mini, Label = "Where it is official",
+                    Tiles = br.ToDictionary(x => x.C, x => new WcTile(null, null, "bin" + Bin(x.V), x.V.ToString("0.0", inv))) })
+            </section>
+
+            <section class="wc-gallery-sec" aria-labelledby="g-cards">
+                <span class="wc-gallery-tag">Wc/_WcFeaturedCard (WcFeaturedCard) · .wc-card--featured (96 cut-out, max 4 per page)</span>
+                <h2 id="g-cards">Browse by symbol</h2>
+                <ul role="list" class="wc-cards">
+                    <li>@await Html.PartialAsync("Wc/_WcFeaturedCard", new WcFeaturedCard { Title = "State birds", Sub = "50 states + D.C.", Href = "/symbols/birds", Icon = "fa-solid fa-dove" })</li>
+                    <li>@await Html.PartialAsync("Wc/_WcFeaturedCard", new WcFeaturedCard { Title = "State flowers", Sub = "50 states + D.C.", Href = "/symbols/flowers", Icon = "fa-solid fa-spa" })</li>
+                    <li>@await Html.PartialAsync("Wc/_WcFeaturedCard", new WcFeaturedCard { Title = "State flags", Sub = "50 states + D.C.", Href = "/symbols/flags", Icon = "fa-solid fa-flag" })</li>
+                </ul>
+            </section>
+
+            <section class="wc-panel" aria-labelledby="g-panel">
+                <h2 id="g-panel" class="wc-h3" style="font-weight:800;font-size:24px">Where does your state rank? (.wc-panel)</h2>
+                <p>Panel: 1px #111 border, radius 6, padding 28.</p>
+            </section>
+
+            @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Items = new[] {
+                new WcFaqItem("Which state has the highest birth rate?", "Utah, at 13.3 births per 1,000 residents in 2025."),
+                new WcFaqItem("Which state has the lowest birth rate?", "Vermont, at 7.7. See [all demographics rankings](/rankings/demographics)."),
+                new WcFaqItem("What is the birth rate in Texas?", "12.4 births per 1,000 residents, second in the country.") } })
+
+            @await Html.PartialAsync("Wc/_WcCite", new WcCite { Title = "Birth rate by state", Url = "https://usasymbol.com/rankings/demographics/birth-rate-by-state", Updated = new DateTime(2026, 12, 16), OriginalData = "CDC, National Vital Statistics System, 2025" })
+
+            <section class="wc-gallery-sec" aria-labelledby="g-old">
+                <span class="wc-gallery-tag">Existing partials restyled in place: _Faq, _CiteButton (popover)</span>
+                <h2 id="g-old">Cite popover</h2>
+                <div class="wc-meta"><span>Demographics</span><span class="wc-meta__sep" aria-hidden="true">·</span>@await Html.PartialAsync("_CiteButton", (object)new object())</div>
+            </section>
+        </div>
+    </article>
+    <aside class="article-sidebar wc-rail" aria-label="Sidebar">
+        <div class="sidebar-content"></div>
+    </aside>
+</div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Not sure which states to compare?", Text = "Find the state that fits you with State Match.", LinkText = "Start State Match", Href = "/state-match", HeadingId = "g-cta" })

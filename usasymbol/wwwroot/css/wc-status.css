@@ -1,0 +1,119 @@
+/* =====================================================================
+   White Cube status cell (shared contract, 2026-12)
+   Law / yes-no / category rankings: swatch (fill or hatch) + FA icon + label.
+   Markup: Views/Shared/Wc/_WcStatusCell.cshtml. Palette logic: Helpers/WcStatusPalette.cs.
+   Variants: --1..--5 map scale, --hatch, --hatch-2, --dots, --none.
+   Same swatch in table cells, legend, filter chips, small-states key; map fills use
+   the SVG patterns with the same colours (Views/Rankings/_WcRankMap.cshtml).
+   ===================================================================== */
+.wc-status {
+    --wc-sw-bg: #FFFFFF;
+    --wc-sw-img: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--wc-font);
+    color: var(--wc-ink);
+    line-height: 1.3;
+    vertical-align: middle;
+}
+.wc-status__swatch {
+    box-sizing: border-box;
+    flex: none;
+    width: 20px;
+    height: 14px;
+    border: 1px solid var(--wc-control);
+    border-radius: 0;
+    background-color: var(--wc-sw-bg);
+    background-image: var(--wc-sw-img);
+}
+.wc-status__icon {
+    flex: none;
+    width: 14px;
+    font-size: 13px;
+    text-align: center;
+    color: var(--wc-ink);
+}
+.wc-status__label { min-width: 0; }
+
+.wc-status--1 { --wc-sw-bg: var(--wc-map-1); }
+.wc-status--2 { --wc-sw-bg: var(--wc-map-2); }
+.wc-status--3 { --wc-sw-bg: var(--wc-map-3); }
+.wc-status--4 { --wc-sw-bg: var(--wc-map-4); }
+.wc-status--5 { --wc-sw-bg: var(--wc-map-5); }
+.wc-status--hatch {
+    --wc-sw-bg: var(--wc-map-2);
+    --wc-sw-img: repeating-linear-gradient(45deg, var(--wc-map-2) 0 4px, var(--wc-ink) 4px 5px);
+}
+.wc-status--hatch-2 {
+    --wc-sw-bg: var(--wc-map-1);
+    --wc-sw-img: repeating-linear-gradient(45deg, transparent 0 3px, var(--wc-cobalt) 3px 4px),
+                 repeating-linear-gradient(-45deg, transparent 0 3px, var(--wc-cobalt) 3px 4px);
+}
+.wc-status--dots {
+    --wc-sw-bg: var(--wc-map-1);
+    --wc-sw-img: radial-gradient(circle at 2px 2px, var(--wc-ink) 1px, transparent 1.4px);
+}
+.wc-status--dots .wc-status__swatch { background-size: 4px 4px; }
+.wc-status--none { --wc-sw-bg: #FFFFFF; }
+
+/* Swatch-only use (legend keys, chips): <span class="wc-status wc-status--3"><span class="wc-status__swatch"></span></span> */
+.wc-status--lg .wc-status__swatch { width: 24px; height: 18px; }
+
+/* Small-state tiles and legend buttons reuse the variant colours as a full background */
+.wc-status-fill { background-color: var(--wc-sw-bg); background-image: var(--wc-sw-img); color: var(--wc-ink); }
+.wc-status-fill.wc-status--4, .wc-status-fill.wc-status--5 { color: #FFFFFF; }
+.wc-status-fill.wc-status--dots { background-size: 4px 4px; }
+
+
+/* ---------- Map palettes (owner 2026-12-17) ----------
+   Rankings choose their map colours in YAML (map.color_scheme); Helpers/WcMapPalette.cs maps them to a key
+   and the page body gets wc-pal--{key}. The class re-points --wc-map-1..5, so map fills, legend, small-states
+   key, status swatches and chips all follow. Steps 1–3 take ink labels, 4–5 white (≥ 4.5:1).
+   Diverging ramps (redgreen, diverging) have a dark first step: white label there too. */
+.wc-pal--green  { --wc-map-1: #D9F0D3; --wc-map-2: #A6DBA0; --wc-map-3: #5AAE61; --wc-map-4: #1B7837; --wc-map-5: #0B3D1C; }
+.wc-pal--teal   { --wc-map-1: #D3EFEC; --wc-map-2: #99D8CF; --wc-map-3: #4FB3A9; --wc-map-4: #0F766E; --wc-map-5: #0B4A45; }
+.wc-pal--purple { --wc-map-1: #ECE3F7; --wc-map-2: #CDB8EE; --wc-map-3: #A083DA; --wc-map-4: #5B3AA6; --wc-map-5: #3A2273; }
+.wc-pal--red    { --wc-map-1: #FCDCDC; --wc-map-2: #F4A6A6; --wc-map-3: #E1605C; --wc-map-4: #A61B1B; --wc-map-5: #6E0F0F; }
+.wc-pal--orange { --wc-map-1: #FDE2CC; --wc-map-2: #F9B88A; --wc-map-3: #EE8546; --wc-map-4: #B4470F; --wc-map-5: #7A2D06; }
+.wc-pal--amber  { --wc-map-1: #FCEFC7; --wc-map-2: #F7D37E; --wc-map-3: #E3A733; --wc-map-4: #92600A; --wc-map-5: #5C3B05; }
+.wc-pal--redgreen  { --wc-map-1: #B42318; --wc-map-2: #F2A49A; --wc-map-3: #EEEDE4; --wc-map-4: #93CC97; --wc-map-5: #1B7837; }
+.wc-pal--diverging { --wc-map-1: #B35806; --wc-map-2: #F1A340; --wc-map-3: #EDEDF2; --wc-map-4: #998EC3; --wc-map-5: #542788; }
+/* Diverging: step 4 is a light tone again (ink label), step 1 dark (white label). */
+.wc-pal--redgreen .wc-fill-0, .wc-pal--diverging .wc-fill-0 { color: #FFFFFF; box-shadow: none; }
+.wc-pal--redgreen .wc-fill-3, .wc-pal--diverging .wc-fill-3 { color: var(--wc-ink); }
+.wc-pal--redgreen .wc-status-fill.wc-status--1, .wc-pal--diverging .wc-status-fill.wc-status--1 { color: #FFFFFF; }
+.wc-pal--redgreen .wc-status-fill.wc-status--4, .wc-pal--diverging .wc-status-fill.wc-status--4 { color: var(--wc-ink); }
+
+/* Semantic colours from YAML map.color_map (variant "c-{token}", Helpers/WcMapPalette.Tokens) */
+.wc-status--c-green { --wc-sw-bg: #74C476; }
+.wc-status--c-green-dark { --wc-sw-bg: #1B7837; }
+.wc-status--c-green-light { --wc-sw-bg: #C7E9C0; }
+.wc-status--c-red { --wc-sw-bg: #E05A56; }
+.wc-status--c-red-dark { --wc-sw-bg: #A61B1B; }
+.wc-status--c-red-light { --wc-sw-bg: #F8C9C7; }
+.wc-status--c-orange { --wc-sw-bg: #F59E4C; }
+.wc-status--c-orange-dark { --wc-sw-bg: #B4470F; }
+.wc-status--c-orange-light { --wc-sw-bg: #FDD9B5; }
+.wc-status--c-amber { --wc-sw-bg: #F2C14E; }
+.wc-status--c-yellow { --wc-sw-bg: #F7DC6F; }
+.wc-status--c-blue { --wc-sw-bg: #6F86DE; }
+.wc-status--c-blue-dark { --wc-sw-bg: #1F3BB3; }
+.wc-status--c-blue-light { --wc-sw-bg: #DCE3FA; }
+.wc-status--c-purple { --wc-sw-bg: #A083DA; }
+.wc-status--c-purple-dark { --wc-sw-bg: #5B3AA6; }
+.wc-status--c-teal { --wc-sw-bg: #4FB3A9; }
+.wc-status--c-teal-dark { --wc-sw-bg: #0F766E; }
+.wc-status--c-gray, .wc-status--c-grey, .wc-status--c-slate { --wc-sw-bg: #A0A4AD; }
+.wc-status--c-gray-light, .wc-status--c-grey-light { --wc-sw-bg: #E3E5EA; }
+.wc-status--c-gray-dark { --wc-sw-bg: #5A5F6B; }
+.wc-status-fill.wc-status--c-green-dark, .wc-status-fill.wc-status--c-red-dark, .wc-status-fill.wc-status--c-orange-dark,
+.wc-status-fill.wc-status--c-blue-dark, .wc-status-fill.wc-status--c-purple-dark, .wc-status-fill.wc-status--c-teal-dark,
+.wc-status-fill.wc-status--c-gray-dark { color: #FFFFFF; }
+
+@media (forced-colors: active) {
+    .wc-status__swatch { forced-color-adjust: none; }
+}
+@media print {
+    .wc-status__swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

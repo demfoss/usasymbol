@@ -1,0 +1,74 @@
+@model PageDetailViewModel
+@*
+    Embed panel (same data contract as _RankingEmbedControl; behaviour in js/rankings/ranking-engagement.js,
+    which binds the first [data-embed-toggle] on the page). The map header has the "Embed" toggle;
+    pages without a map get the toggle here.
+*@
+@{
+    var content = Model.Content;
+    var hasMap = content?.Map != null && (content.Table?.Rows.Count > 0 || !string.IsNullOrWhiteSpace(content.Map.Image));
+    var hasTable = content?.Table?.Rows.Count > 0;
+    if (content == null || (!hasMap && !hasTable)) { return; }
+    var pageUrl = $"https://usasymbol.com{(string.IsNullOrWhiteSpace(content.Url) ? $"/rankings/{content.Category}/{content.Slug}" : content.Url)}";
+    var pageTitle = System.Net.WebUtility.HtmlEncode(content.Page?.H1 ?? content.Map?.Title ?? "Ranking");
+    var baseEmbed = $"https://usasymbol.com/embed/rankings/{content.Category}/{content.Slug}";
+    var historyDate = ViewData["RankingHistoryDate"] as string;
+    var historyQuery = string.IsNullOrEmpty(historyDate) ? "" : "?date=" + historyDate;
+    pageUrl += historyQuery;
+    // The link sits OUTSIDE the iframe so search engines count it as a normal backlink.
+    var sourceHtml = $"<p>Source: <a href=\"{pageUrl}\">{pageTitle} — USA Symbol</a></p>";
+    var tableHeight = hasTable ? Math.Clamp(170 + content.Table!.Rows.Count * 38, 320, 760) : 0;
+    var mapTitle = System.Net.WebUtility.HtmlEncode(content.Map?.Title ?? pageTitle);
+    var firstFormat = hasMap ? "map" : "table";
+    var hasImage = hasMap && ViewData["MapSharePngPath"] is string;
+    var imageUrl = hasImage ? "https://usasymbol.com" + (string)ViewData["MapSharePngPath"]! : "";
+    var thing = hasMap ? "map" : "table";
+}
+@if (!hasMap)
+{
+    <div class="rk-embed-bar">
+        <button type="button" class="wc-btn" data-embed-toggle aria-expanded="false" aria-controls="ranking-embed-panel"><span aria-hidden="true">&lt;/&gt;</span> Embed this @thing</button>
+        <span class="rk-embed-bar__hint">Free to use on your website or class page</span>
+    </div>
+}
+<div class="ranking-embed-control rk-embed" id="ranking-embed-panel" hidden
+     data-url-map="@(hasMap ? baseEmbed + "/map" + historyQuery : "")" data-url-table="@(hasTable ? baseEmbed + "/table" + historyQuery : "")"
+     data-title-map="@mapTitle" data-title-table="@pageTitle table"
+     data-height-map="760" data-height-table="@tableHeight"
+     data-url-image="@imageUrl" data-title-image="@mapTitle"
+     data-source-html="@sourceHtml" data-format="@firstFormat">
+    <h3 class="wc-h3 rk-embed__title">Embed this @thing</h3>
+    <p class="rk-embed__lead">Free to use on your website or class page. The code includes a text link to this page, please keep it.</p>
+    @if ((hasMap ? 1 : 0) + (hasTable ? 1 : 0) + (hasImage ? 1 : 0) > 1)
+    {
+        <div class="wc-chips rk-embed__tabs" role="tablist" aria-label="Embed format">
+            @if (hasMap) { <button type="button" class="wc-chip" role="tab" aria-selected="true" data-embed-format="map">Interactive map</button> }
+            @if (hasImage) { <button type="button" class="wc-chip" role="tab" aria-selected="@(!hasMap ? "true" : "false")" data-embed-format="image">Image</button> }
+            @if (hasTable) { <button type="button" class="wc-chip" role="tab" aria-selected="@(!hasMap && !hasImage ? "true" : "false")" data-embed-format="table">Full table</button> }
+        </div>
+    }
+    <div class="rk-embed__grid">
+        <div class="rk-embed__preview">
+            <p class="rk-embed__label">Live preview</p>
+            <div class="rk-embed__frame" data-embed-preview-frame></div>
+        </div>
+        <div class="rk-embed__settings">
+            <label class="wc-field" for="embed-size">Size
+                <select id="embed-size" class="wc-select" data-embed-size>
+                    <option value="responsive">Responsive (full width of your page)</option>
+                    <option value="900">Large, 900 px wide</option>
+                    <option value="700">Medium, 700 px wide</option>
+                    <option value="500">Small, 500 px wide</option>
+                </select>
+            </label>
+            <label class="wc-field" for="embed-code">Code
+                <textarea id="embed-code" class="rk-embed__code" readonly rows="6" data-embed-code></textarea>
+            </label>
+            <div class="rk-embed__row">
+                <button type="button" class="wc-btn wc-btn--primary" data-copy-embed>Copy code</button>
+                <a class="wc-btn" href="@baseEmbed/@firstFormat" target="_blank" rel="noopener" data-embed-open>Open in new tab <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            </div>
+            <p class="rk-embed__status" data-embed-status role="status" aria-live="polite"></p>
+        </div>
+    </div>
+</div>

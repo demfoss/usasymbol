@@ -42,11 +42,11 @@
             : "County not on file";
 
         return (
-            '<div class="tl-result">' +
-                '<img class="tl-result-flag" src="' + escapeHtml(r.flagUrl) + '" alt="' + escapeHtml(r.stateName) + ' flag" loading="lazy" />' +
-                '<div class="tl-result-body">' +
-                    '<div class="tl-result-title">' + countyLabel + '</div>' +
-                    '<div class="tl-result-sub">' + escapeHtml(r.city) + ', ' + escapeHtml(r.stateCode) + (r.zip ? ' ' + escapeHtml(r.zip) : '') + ' &middot; <a href="/states/' + escapeHtml(r.stateSlug) + '">' + escapeHtml(r.stateName) + '</a></div>' +
+            '<div class="wt-result">' +
+                '<img class="wt-result-flag" src="' + escapeHtml(r.flagUrl) + '" alt="' + escapeHtml(r.stateName) + ' flag" loading="lazy" />' +
+                '<div class="wt-result-body">' +
+                    '<div class="wt-result-title">' + countyLabel + '</div>' +
+                    '<div class="wt-result-sub">' + escapeHtml(r.city) + ', ' + escapeHtml(r.stateCode) + (r.zip ? ' ' + escapeHtml(r.zip) : '') + ' &middot; <a href="/states/' + escapeHtml(r.stateSlug) + '">' + escapeHtml(r.stateName) + '</a></div>' +
                 '</div>' +
             '</div>'
         );
@@ -57,14 +57,14 @@
             resultEl.innerHTML = "";
             return;
         }
-        resultEl.innerHTML = '<div class="tl-result-list">' + results.map(resultRow).join("") + '</div>';
+        resultEl.innerHTML = '<div class="wt-results">' + results.map(resultRow).join("") + '</div>';
     }
 
     modeSelect.addEventListener("change", function () {
         var isCity = modeSelect.value === "city";
-        zipField.classList.toggle("hidden", isCity);
-        cityField.classList.toggle("hidden", !isCity);
-        stateField.classList.toggle("hidden", !isCity);
+        zipField.hidden = isCity;
+        cityField.hidden = !isCity;
+        stateField.hidden = !isCity;
     });
 
     form.addEventListener("submit", function (e) {

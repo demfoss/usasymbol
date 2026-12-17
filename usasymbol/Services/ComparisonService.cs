@@ -404,6 +404,8 @@ namespace USASymbol.Services
                     row.Data[m.Slug] = m.Type == MetricType.Numeric
                         ? (object?)m.GetNumericValue?.Invoke(state, stats)
                         : m.GetDisplayValue(state, stats);
+                    // Formatted text for the White Cube category table (same formatting as the pair pages).
+                    row.Data[m.Slug + "__display"] = m.GetDisplayValue(state, stats);
                 }
                 table.Rows.Add(row);
             }

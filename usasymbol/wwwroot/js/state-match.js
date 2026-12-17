@@ -11,43 +11,43 @@
     var metricByKey = new Map(metrics.map(function (metric) { return [metric.key, metric]; }));
     var placeBySlug = new Map(places.map(function (place) { return [place.slug, place]; }));
 
-    var sliderHost = document.getElementById("sm-sliders");
-    var rankingHost = document.getElementById("sm-ranking-list");
-    var showAllButton = document.getElementById("sm-show-all");
-    var searchInput = document.getElementById("sm-search");
-    var resetButton = document.getElementById("sm-reset");
-    var shareButton = document.getElementById("sm-share");
-    var shareStatus = document.getElementById("sm-share-status");
-    var resultSummary = document.getElementById("sm-result-summary");
-    var drawer = document.getElementById("sm-drawer");
-    var drawerContent = document.getElementById("sm-drawer-content");
-    var drawerBackdrop = document.getElementById("sm-drawer-backdrop");
-    var mobileToggle = document.getElementById("sm-mobile-toggle");
-    var controlsBody = document.getElementById("sm-controls-body");
-    var exportCsvButton = document.getElementById("sm-export-csv");
-    var quizLaunchButton = document.getElementById("sm-quiz-launch");
-    var quizEl = document.getElementById("sm-quiz");
-    var quizOptionsHost = document.getElementById("sm-quiz-options");
-    var quizEqualButton = document.getElementById("sm-quiz-equal");
-    var quizCancelButton = document.getElementById("sm-quiz-cancel");
-    var quizStepLabel = document.getElementById("sm-quiz-step");
-    var quizProgressBar = document.getElementById("sm-quiz-progress-bar");
-    var manualControlsEl = document.getElementById("sm-manual-controls");
-    var coupleLink = document.getElementById("sm-couple-link");
-    var topHost = document.getElementById("sm-top");
-    var darkHorseEl = document.getElementById("sm-dark-horse");
-    var shortlistEl = document.getElementById("sm-shortlist");
-    var emptyEl = document.getElementById("sm-empty");
-    var fineToggle = document.getElementById("sm-fine-toggle");
-    var fineLabel = document.getElementById("sm-fine-label");
-    var tabList = document.getElementById("sm-tab-list");
-    var tabMap = document.getElementById("sm-tab-map");
-    var viewList = document.getElementById("sm-view-list");
-    var viewMap = document.getElementById("sm-view-map");
-    var compareLabel = document.getElementById("sm-compare-label");
-    var controlsSummary = document.getElementById("sm-controls-summary");
-    var homeHint = document.getElementById("sm-home-hint");
-    var sensitivityPanel = document.getElementById("sm-sensitivity");
+    var sliderHost = document.getElementById("wsm-sliders");
+    var rankingHost = document.getElementById("wsm-ranking-list");
+    var showAllButton = document.getElementById("wsm-more");
+    var searchInput = document.getElementById("wsm-find");
+    var resetButton = document.getElementById("wsm-reset");
+    var shareButton = document.getElementById("wsm-share");
+    var shareStatus = document.getElementById("wsm-share-status");
+    var resultSummary = document.getElementById("wsm-result-summary");
+    var drawer = document.getElementById("wsm-drawer");
+    var drawerContent = document.getElementById("wsm-drawer-content");
+    var drawerBackdrop = document.getElementById("wsm-drawer-backdrop");
+    var mobileToggle = document.getElementById("wsm-mobile-toggle");
+    var controlsBody = document.getElementById("wsm-controls-body");
+    var exportCsvButton = document.getElementById("wsm-export-csv");
+    var quizLaunchButton = document.getElementById("wsm-quiz-launch");
+    var quizEl = document.getElementById("wsm-quiz");
+    var quizOptionsHost = document.getElementById("wsm-quiz-options");
+    var quizEqualButton = document.getElementById("wsm-quiz-equal");
+    var quizCancelButton = document.getElementById("wsm-quiz-cancel");
+    var quizStepLabel = document.getElementById("wsm-quiz-step");
+    var quizProgressBar = document.getElementById("wsm-quiz-progress-bar");
+    var manualControlsEl = document.getElementById("wsm-manual-controls");
+    var coupleLink = document.getElementById("wsm-couple-link");
+    var topHost = document.getElementById("wsm-top");
+    var darkHorseEl = document.getElementById("wsm-dark-horse");
+    var shortlistEl = document.getElementById("wsm-shortlist");
+    var emptyEl = document.getElementById("wsm-empty");
+    var fineToggle = document.getElementById("wsm-fine-toggle");
+    var fineLabel = document.getElementById("wsm-fine-label");
+    var tabList = document.getElementById("wsm-tab-list");
+    var tabMap = document.getElementById("wsm-tab-map");
+    var viewList = document.getElementById("wsm-view-list");
+    var viewMap = document.getElementById("wsm-view-map");
+    var compareLabel = document.getElementById("wsm-compare-label");
+    var controlsSummary = document.getElementById("wsm-controls-summary");
+    var homeHint = document.getElementById("wsm-home-hint");
+    var sensitivityPanel = document.getElementById("wsm-sensitivity");
     var placeByAbbr = new Map(places.map(function (place) { return [place.abbreviation, place]; }));
 
     var core = window.StateMatchCore;
@@ -129,6 +129,7 @@
         sunny: ["lots of sunshine", "fewer sunny days"]
     };
 
+    var MAP_SCALE = ["#DCE3FA", "#A9B8F0", "#6F86DE", "#1F3BB3", "#14267A"];
     var PRESET_NAMES = { balanced: "Balanced", budget: "Budget", career: "Career", family: "Family", warm: "Warmth" };
     var LEVELS = [
         { label: "Skip", value: 0 },
@@ -421,30 +422,30 @@
         var visibleGroups = groups.filter(function (group) { return group.metrics.length && !group.optional; });
         var optionalGroups = groups.filter(function (group) { return group.metrics.length && group.optional; });
 
-        function groupHtml(group) {
-            return '<div class="smx-level-group" role="group" aria-label="' + escapeHtml(group.name) + '">' +
-                '<p class="smx-level-title">' + escapeHtml(group.name) + '</p>' +
-                group.metrics.map(levelHtml).join("") + '</div>';
+        // One accordion per group (White Cube): the first group starts open, the rest are folded but stay in the DOM.
+        function groupHtml(group, index) {
+            return '<details class="wsm-level-group"' + (index === 0 ? ' open' : '') + '>' +
+                '<summary class="wsm-level-title">' + escapeHtml(group.name) +
+                '<i class="fa-solid fa-plus wsm-level-plus" aria-hidden="true"></i></summary>' +
+                '<div class="wsm-level-body" role="group" aria-label="' + escapeHtml(group.name) + '">' +
+                group.metrics.map(levelHtml).join("") + '</div></details>';
         }
 
         function levelHtml(metric) {
             var safeKey = escapeHtml(metric.key);
-            return '<div class="smx-level">' +
-                '<div class="smx-level-head"><span class="smx-level-name" id="sm-level-name-' + safeKey + '">' + escapeHtml(metric.name) + '</span>' +
-                '<span class="smx-level-hint">' + escapeHtml(metric.hint) + '</span></div>' +
-                '<div class="smx-seg" role="radiogroup" aria-labelledby="sm-level-name-' + safeKey + '" data-key="' + safeKey + '">' +
+            return '<div class="wsm-level">' +
+                '<div class="wsm-level-head"><span class="wsm-level-name" id="wsm-level-name-' + safeKey + '">' + escapeHtml(metric.name) + '</span>' +
+                '<span class="wsm-level-hint">' + escapeHtml(metric.hint) + '</span></div>' +
+                '<div class="wsm-seg" role="radiogroup" aria-labelledby="wsm-level-name-' + safeKey + '" data-key="' + safeKey + '">' +
                 LEVELS.map(function (level, index) {
-                    return '<button type="button" role="radio" class="smx-seg-btn" aria-checked="false" data-index="' + index + '">' + level.label + '</button>';
+                    return '<button type="button" role="radio" class="wsm-seg-btn" aria-checked="false" data-index="' + index + '">' + level.label + '</button>';
                 }).join("") + '</div></div>';
         }
 
-        sliderHost.innerHTML = visibleGroups.map(groupHtml).join("") +
-            (optionalGroups.length
-                ? '<details class="smx-more"><summary>More priorities</summary>' + optionalGroups.map(groupHtml).join("") + '</details>'
-                : '');
+        sliderHost.innerHTML = visibleGroups.concat(optionalGroups).map(groupHtml).join("");
 
         sliderHost.addEventListener("click", function (event) {
-            var button = event.target.closest(".smx-seg-btn");
+            var button = event.target.closest(".wsm-seg-btn");
             if (!button) {
                 return;
             }
@@ -465,7 +466,7 @@
     }
 
     function bindControls() {
-        controlsBody.querySelectorAll(".sm-preset").forEach(function (button) {
+        controlsBody.querySelectorAll(".wsm-preset").forEach(function (button) {
             button.addEventListener("click", function () {
                 var name = button.dataset.preset;
                 if (!presets[name]) {
@@ -499,7 +500,7 @@
 
         if (sensitivityPanel) {
             sensitivityPanel.addEventListener("click", function (event) {
-                if (!event.target.closest(".sm-try") || !sensitivitySuggestion) {
+                if (!event.target.closest(".wsm-try") || !sensitivitySuggestion) {
                     return;
                 }
                 trackMoves();
@@ -524,12 +525,12 @@
             }
         });
 
-        var sheetBackdrop = document.getElementById("sm-sheet-backdrop");
+        var sheetBackdrop = document.getElementById("wsm-sheet-backdrop");
         function setSheet(open) {
             controlsBody.classList.toggle("is-open", open);
             sheetBackdrop.classList.toggle("is-open", open);
             mobileToggle.setAttribute("aria-expanded", String(open));
-            document.body.classList.toggle("sm-drawer-lock", open);
+            document.body.classList.toggle("wsm-drawer-lock", open);
             if (open) {
                 track("sm_sheet_open");
             } else {
@@ -538,8 +539,8 @@
         }
         mobileToggle.addEventListener("click", function () { setSheet(!controlsBody.classList.contains("is-open")); });
         sheetBackdrop.addEventListener("click", function () { setSheet(false); });
-        document.getElementById("sm-sheet-close").addEventListener("click", function () { setSheet(false); });
-        document.getElementById("sm-sheet-done").addEventListener("click", function () { setSheet(false); });
+        document.getElementById("wsm-sheet-close").addEventListener("click", function () { setSheet(false); });
+        document.getElementById("wsm-sheet-done").addEventListener("click", function () { setSheet(false); });
         document.addEventListener("keydown", function (event) {
             if (event.key === "Escape" && controlsBody.classList.contains("is-open")) {
                 setSheet(false);
@@ -582,7 +583,7 @@
             var clear = event.target.closest("[data-clear-filter]");
             if (clear) {
                 filters[clear.dataset.clearFilter] = false;
-                document.querySelectorAll('.sm-filter-toggle input[data-filter="' + clear.dataset.clearFilter + '"]').forEach(function (input) { input.checked = false; });
+                document.querySelectorAll('.wsm-filter-toggle input[data-filter="' + clear.dataset.clearFilter + '"]').forEach(function (input) { input.checked = false; });
                 renderAll();
                 scheduleUrlUpdate();
             }
@@ -590,7 +591,7 @@
     }
 
     function bindFilters() {
-        document.querySelectorAll(".sm-filter-toggle input").forEach(function (input) {
+        document.querySelectorAll(".wsm-filter-toggle input").forEach(function (input) {
             var key = input.dataset.filter;
             input.checked = Boolean(filters[key]);
             input.addEventListener("change", function () {
@@ -636,13 +637,13 @@
         quizProgressBar.style.width = Math.round((quizStep / QUIZ_QUESTIONS.length) * 100) + "%";
 
         quizOptionsHost.innerHTML = [optionA, optionB].map(function (option) {
-            return '<button type="button" class="sm-quiz-option" data-key="' + escapeHtml(option.key) + '">' +
+            return '<button type="button" class="wsm-quiz-option" data-key="' + escapeHtml(option.key) + '">' +
                 '<i class="' + escapeHtml(option.icon) + '" aria-hidden="true"></i>' +
                 '<span><strong>' + escapeHtml(option.name) + '</strong><small>' + escapeHtml(option.hint) + '</small></span>' +
                 '</button>';
-        }).join('<span class="sm-quiz-vs">or</span>');
+        }).join('<span class="wsm-quiz-vs">or</span>');
 
-        quizOptionsHost.querySelectorAll(".sm-quiz-option").forEach(function (button) {
+        quizOptionsHost.querySelectorAll(".wsm-quiz-option").forEach(function (button) {
             button.addEventListener("click", function () {
                 var winner = button.dataset.key;
                 var loser = winner === question.a ? question.b : question.a;
@@ -687,9 +688,9 @@
     }
 
     function syncSliderValues() {
-        sliderHost.querySelectorAll(".smx-seg").forEach(function (group) {
+        sliderHost.querySelectorAll(".wsm-seg").forEach(function (group) {
             var active = levelIndex(weights[group.dataset.key] || 0);
-            group.querySelectorAll(".smx-seg-btn").forEach(function (button) {
+            group.querySelectorAll(".wsm-seg-btn").forEach(function (button) {
                 button.setAttribute("aria-checked", String(Number(button.dataset.index) === active));
             });
         });
@@ -706,7 +707,7 @@
 
     function setActivePreset(name) {
         activePresetName = name;
-        controlsBody.querySelectorAll(".sm-preset").forEach(function (button) {
+        controlsBody.querySelectorAll(".wsm-preset").forEach(function (button) {
             var on = button.dataset.preset === name;
             button.classList.toggle("is-active", on);
             button.setAttribute("aria-pressed", String(on));
@@ -738,7 +739,7 @@
         if (diff === 0) {
             return "";
         }
-        return '<span class="smx-move ' + (diff > 0 ? "is-up" : "is-down") + '">' + (diff > 0 ? "↑" : "↓") + Math.abs(diff) + '</span>';
+        return '<span class="wsm-move ' + (diff > 0 ? "is-up" : "is-down") + '">' + (diff > 0 ? "↑" : "↓") + Math.abs(diff) + '</span>';
     }
 
     function lowerFirst(text) {
@@ -794,7 +795,7 @@
 
     function saveButton(slug, name) {
         var on = saved.indexOf(slug) !== -1;
-        return '<button type="button" class="smx-save" data-save="' + escapeHtml(slug) + '" aria-pressed="' + on +
+        return '<button type="button" class="wsm-save" data-save="' + escapeHtml(slug) + '" aria-pressed="' + on +
             '" aria-label="' + (on ? "Remove " : "Save ") + escapeHtml(name) + (on ? " from" : " to") + ' shortlist">' +
             BOOKMARK.replace("FILL", on ? "currentColor" : "none") + '</button>';
     }
@@ -816,7 +817,7 @@
         var anchor = source && source.isConnected ? source : null;
         var before = anchor ? anchor.getBoundingClientRect().top : 0;
         document.querySelectorAll("[data-save]").forEach(function (button) {
-            if (!button.classList.contains("smx-save")) {
+            if (!button.classList.contains("wsm-save")) {
                 return;
             }
             var on = saved.indexOf(button.dataset.save) !== -1;
@@ -907,18 +908,20 @@
             var isOpen = openTop === place.slug;
             var chips = list.pros.slice(0, 2).map(function (item) { return factChip(item, true); })
                 .concat(list.cons.slice(0, 1).map(function (item) { return factChip(item, false); })).join("");
-            return '<article class="smx-top-card' + (index === 0 ? " is-first" : "") + '" data-slug="' + escapeHtml(place.slug) + '">' +
-                '<p class="smx-top-rank">' + (index === 0 ? "Best match" : "#" + (index + 1)) + ' ' + moveHtml(place.slug) + '</p>' +
-                '<div class="smx-top-main"><div><h3>' + escapeHtml(place.name) + '</h3>' +
-                '<p class="smx-top-region">' + escapeHtml(place.region || "United States") + '</p></div>' +
-                '<div class="smx-top-side"><span class="smx-top-score">' + row.score + '</span>' + saveButton(place.slug, place.name) + '</div></div>' +
-                '<p class="smx-top-summary">' + escapeHtml(summaryText(row, list)) + '</p>' +
-                (homeLine ? '<p class="smx-home-line">' + escapeHtml(homeLine) + '</p>' : '') +
-                (isOpen ? '<div class="smx-top-chips">' + chips + '</div>' : '') +
-                '<div class="smx-top-actions">' +
-                '<button type="button" class="smx-btn smx-btn-ghost" data-toggle-top="' + escapeHtml(place.slug) + '" aria-expanded="' + isOpen + '">' + (isOpen ? "Hide details" : "See details") + '</button>' +
-                (isOpen ? '<button type="button" class="smx-btn smx-btn-ghost" data-open="' + escapeHtml(place.slug) + '">Full breakdown</button>' +
-                    '<a class="smx-link" href="/states/' + encodeURIComponent(place.slug) + '/living">' + escapeHtml(place.name) + ' living guide</a>' : '') +
+            return '<article class="wsm-top-card' + (index === 0 ? " is-first" : "") + '" data-slug="' + escapeHtml(place.slug) + '">' +
+                '<p class="wsm-top-rank">' + (index === 0 ? "Best match" : "#" + (index + 1)) + ' ' + moveHtml(place.slug) + '</p>' +
+                '<div class="wsm-top-main"><div><h3>' + escapeHtml(place.name) + '</h3>' +
+                '<p class="wsm-top-region">' + escapeHtml(place.region || "United States") + '</p></div>' +
+                '<div class="wsm-top-side"><span class="wsm-top-score">' + row.score + '<small>/100</small></span></div></div>' +
+                '<p class="wsm-top-summary">' + escapeHtml(summaryText(row, list)) + '</p>' +
+                (homeLine ? '<p class="wsm-home-line">' + escapeHtml(homeLine) + '</p>' : '') +
+                (isOpen ? '<div class="wsm-top-chips">' + chips + '</div>' : '') +
+                (index === 0 ? '<span class="wsm-top-badge" aria-hidden="true"><i class="fa-solid fa-trophy"></i></span>' : '') +
+                '<div class="wsm-top-actions">' +
+                '<button type="button" class="wsm-btn wsm-btn-ghost" data-toggle-top="' + escapeHtml(place.slug) + '" aria-expanded="' + isOpen + '">' + (isOpen ? "Hide details" : "See details") + '</button>' +
+                saveButton(place.slug, place.name) +
+                (isOpen ? '<button type="button" class="wsm-btn wsm-btn-ghost" data-open="' + escapeHtml(place.slug) + '">Full breakdown</button>' +
+                    '<a class="wsm-link" href="/states/' + encodeURIComponent(place.slug) + '/living">' + escapeHtml(place.name) + ' living guide</a>' : '') +
                 '</div></article>';
         }).join("");
 
@@ -957,10 +960,10 @@
             return;
         }
         darkHorseEl.hidden = false;
-        darkHorseEl.innerHTML = '<div><p class="smx-dark-label">Unexpected match</p>' +
-            '<p class="smx-dark-text"><strong>' + escapeHtml(best.row.place.name) + '</strong> is only #' + best.row.rank +
+        darkHorseEl.innerHTML = '<div><p class="wsm-dark-label">Unexpected match</p>' +
+            '<p class="wsm-dark-text"><strong>' + escapeHtml(best.row.place.name) + '</strong> is only #' + best.row.rank +
             ' overall, but #' + best.rank.rank + ' of ' + best.rank.of + ' for ' + escapeHtml(metric.name.toLowerCase()) + ', your top priority.</p></div>' +
-            '<button type="button" class="smx-btn smx-btn-ghost" data-open="' + escapeHtml(best.row.place.slug) + '">Take a look</button>';
+            '<button type="button" class="wsm-btn wsm-btn-ghost" data-open="' + escapeHtml(best.row.place.slug) + '">Take a look</button>';
     }
 
     function renderShortlist() {
@@ -972,21 +975,21 @@
         shortlistEl.hidden = false;
         var chips = saved.map(function (slug) {
             var place = placeBySlug.get(slug);
-            return '<span class="smx-chip-saved">' + escapeHtml(place.name) +
-                '<button type="button" class="smx-chip-x" data-save="' + escapeHtml(slug) + '" aria-label="Remove ' + escapeHtml(place.name) + '">×</button></span>';
+            return '<span class="wsm-chip-saved">' + escapeHtml(place.name) +
+                '<button type="button" class="wsm-chip-x" data-save="' + escapeHtml(slug) + '" aria-label="Remove ' + escapeHtml(place.name) + '">×</button></span>';
         }).join("");
         var compare;
         if (saved.length < 2) {
-            compare = '<span class="smx-btn smx-btn-gold is-disabled" aria-disabled="true">Save one more to compare</span>';
+            compare = '<span class="wsm-btn wsm-btn-gold is-disabled" aria-disabled="true">Save one more to compare</span>';
         } else {
             compare = saved.slice(1).map(function (slug, index) {
                 var a = placeBySlug.get(saved[index]);
                 var b = placeBySlug.get(slug);
-                return '<a class="smx-btn smx-btn-gold" href="/compare/' + [a.slug, b.slug].sort().join("-vs-") + '">Compare ' +
+                return '<a class="wsm-btn wsm-btn-gold" href="/compare/' + [a.slug, b.slug].sort().join("-vs-") + '">Compare ' +
                     escapeHtml(a.abbreviation) + ' vs ' + escapeHtml(b.abbreviation) + '</a>';
             }).join("");
         }
-        shortlistEl.innerHTML = '<span class="smx-shortlist-label">Shortlist</span>' + chips + '<span class="smx-shortlist-go">' + compare + '</span>';
+        shortlistEl.innerHTML = '<span class="wsm-shortlist-label">Shortlist</span>' + chips + '<span class="wsm-shortlist-go">' + compare + '</span>';
     }
 
     function renderRanking() {
@@ -1007,9 +1010,9 @@
             emptyEl.hidden = false;
             emptyEl.innerHTML = '<p>' + (eligible.length
                 ? 'Only ' + eligible.length + (eligible.length === 1 ? ' state passes' : ' states pass') + ' your must-haves.'
-                : 'No state passes all your must-haves.') + ' Remove one to see more:</p><div class="smx-empty-actions">' +
+                : 'No state passes all your must-haves.') + ' Remove one to see more:</p><div class="wsm-empty-actions">' +
                 activeFilters.map(function (key) {
-                    return '<button type="button" class="smx-btn smx-btn-ghost" data-clear-filter="' + key + '">Remove “' + escapeHtml(FILTER_LABELS[key]) + '”</button>';
+                    return '<button type="button" class="wsm-btn wsm-btn-ghost" data-clear-filter="' + key + '">Remove “' + escapeHtml(FILTER_LABELS[key]) + '”</button>';
                 }).join("") + '</div>';
         } else {
             emptyEl.hidden = true;
@@ -1017,29 +1020,29 @@
         }
 
         if (!visible.length) {
-            rankingHost.innerHTML = query ? '<li class="smx-row-empty">No state matches that search.</li>' : "";
+            rankingHost.innerHTML = query ? '<li class="wsm-row-empty">No state matches that search.</li>' : "";
         } else {
             rankingHost.innerHTML = visible.map(function (row) {
                 var list = facts.prosAndCons(row.place, weights, baselineFor(row.place));
                 var chips = list.pros.slice(0, 2).map(function (item) { return factChip(item, true); })
                     .concat(list.cons.slice(0, 1).map(function (item) { return factChip(item, false); }))
                     .join("");
-                return '<li class="smx-row" data-slug="' + escapeHtml(row.place.slug) + '">' +
-                    '<button class="smx-row-main" type="button" data-slug="' + escapeHtml(row.place.slug) + '"' +
+                return '<li class="wsm-row" data-slug="' + escapeHtml(row.place.slug) + '">' +
+                    '<button class="wsm-row-main" type="button" data-slug="' + escapeHtml(row.place.slug) + '"' +
                     ' aria-label="Open ' + escapeHtml(row.place.name) + ', rank ' + row.rank + ', ' + row.score + ' percent match">' +
-                    '<span class="smx-row-rank">' + String(row.rank).padStart(2, "0") + '</span>' +
-                    '<span class="smx-row-name"><strong>' + escapeHtml(row.place.name) + (mine === row.place ? ' <em class="sm-home-tag">Your state</em>' : '') + '</strong>' +
+                    '<span class="wsm-row-rank">' + String(row.rank).padStart(2, "0") + '</span>' +
+                    '<span class="wsm-row-name"><strong>' + escapeHtml(row.place.name) + (mine === row.place ? ' <em class="wsm-home-tag">Your state</em>' : '') + '</strong>' +
                     '<small>' + escapeHtml(row.place.region || "United States") + '</small></span>' +
-                    '<span class="smx-row-move">' + moveHtml(row.place.slug) + '</span>' +
-                    '<span class="smx-row-bar"><i style="width:' + row.score + '%"></i></span>' +
-                    '<span class="smx-row-score">' + row.score + '</span></button>' +
+                    '<span class="wsm-row-move">' + moveHtml(row.place.slug) + '</span>' +
+                    '<span class="wsm-row-bar"><i style="width:' + row.score + '%"></i></span>' +
+                    '<span class="wsm-row-score">' + row.score + '</span></button>' +
                     saveButton(row.place.slug, row.place.name) +
-                    (chips ? '<span class="smx-row-chips">' + chips + '</span>' : '') +
+                    (chips ? '<span class="wsm-row-chips">' + chips + '</span>' : '') +
                     '</li>';
             }).join("");
         }
 
-        rankingHost.querySelectorAll(".smx-row-main").forEach(function (button) {
+        rankingHost.querySelectorAll(".wsm-row-main").forEach(function (button) {
             button.addEventListener("click", function () {
                 openDetail(button.dataset.slug, true);
             });
@@ -1060,7 +1063,7 @@
     }
 
     function factChip(item, isPro) {
-        return '<span class="sm-chip ' + (isPro ? "is-pro" : "is-con") + '">' +
+        return '<span class="wsm-tag ' + (isPro ? "is-pro" : "is-con") + '">' +
             // Label on the icon, not hidden text, so copying the list doesn't pick up "Plus:".
             '<i class="fa-solid ' + (isPro ? "fa-check" : "fa-minus") + '" role="img" aria-label="' + (isPro ? "Plus" : "Minus") + '"></i>' +
             escapeHtml(item.chip) + '</span>';
@@ -1071,7 +1074,7 @@
     // the concrete "raise X and Y falls out, Z gets in" scenario, computed for real
     // instead of asserted.
     function renderSensitivity(eligibleRows) {
-        var panel = document.getElementById("sm-sensitivity");
+        var panel = document.getElementById("wsm-sensitivity");
         if (!panel) {
             return;
         }
@@ -1120,10 +1123,10 @@
         panel.hidden = false;
         // One text element + the button, so the flex row doesn't split the sentence into pieces.
         panel.innerHTML = '<i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i>' +
-            '<span class="sm-sensitivity-text"><strong>Close call:</strong> set ' + escapeHtml(best.metric.name) + ' to “' + best.label +
+            '<span class="wsm-sensitivity-text"><strong>Close call:</strong> set ' + escapeHtml(best.metric.name) + ' to “' + best.label +
             '” and <strong>' + escapeHtml(outRank.place.name) + '</strong> (#11) passes ' +
             '<strong>' + escapeHtml(inRank.place.name) + '</strong> (#10) in your top 10.</span>' +
-            '<button type="button" class="sm-try">Try it</button>';
+            '<button type="button" class="wsm-try">Try it</button>';
     }
 
     function scoreWithWeights(place, weightSet) {
@@ -1141,7 +1144,7 @@
     }
 
     function buildTileGrid() {
-        var host = document.getElementById("sm-tilegrid");
+        var host = document.getElementById("wsm-tiles");
         if (!host) {
             return;
         }
@@ -1152,17 +1155,17 @@
                 return "";
             }
             return [
-                '<button type="button" class="sm-tile" data-slug="' + escapeHtml(place.slug) + '"',
+                '<button type="button" class="wsm-tile" data-slug="' + escapeHtml(place.slug) + '"',
                 ' style="grid-column:' + position[0] + ';grid-row:' + position[1] + '"',
                 ' aria-label="Open ' + escapeHtml(place.name) + '">',
-                '<span class="sm-tile-code">' + escapeHtml(place.abbreviation) + '</span>',
-                '<span class="sm-tile-score">—</span>',
+                '<span class="wsm-tile-code">' + escapeHtml(place.abbreviation) + '</span>',
+                '<span class="wsm-tile-score">—</span>',
                 '</button>'
             ].join("");
         }).join("");
 
         tileBySlug = new Map();
-        host.querySelectorAll(".sm-tile").forEach(function (tile) {
+        host.querySelectorAll(".wsm-tile").forEach(function (tile) {
             tileBySlug.set(tile.dataset.slug, tile);
             tile.addEventListener("click", function () {
                 openDetail(tile.dataset.slug, true);
@@ -1207,13 +1210,13 @@
         var live = scored.filter(function (row) { return row.eligible; }).map(function (row) { return row.score; });
         var min = live.length ? Math.min.apply(null, live) : 0;
         var max = live.length ? Math.max.apply(null, live) : 100;
-        document.getElementById("sm-legend-min").textContent = min;
-        document.getElementById("sm-legend-max").textContent = max;
+        document.getElementById("wsm-legend-min").textContent = min;
+        document.getElementById("wsm-legend-max").textContent = max;
         var mine = homePlace();
 
-        document.querySelectorAll(".sm-tile").forEach(function (tile) {
+        document.querySelectorAll(".wsm-tile").forEach(function (tile) {
             var row = bySlug.get(tile.dataset.slug);
-            var scoreEl = tile.querySelector(".sm-tile-score");
+            var scoreEl = tile.querySelector(".wsm-tile-score");
             if (!row) {
                 tile.classList.add("is-nodata");
                 tile.style.background = "";
@@ -1225,10 +1228,10 @@
             var excluded = !row.eligible;
             var active = activeWeights && !excluded;
             var t = max > min ? (row.score - min) / (max - min) : 0.5;
-            tile.style.background = active
-                ? "rgb(" + Math.round(217 + (27 - 217) * t) + "," + Math.round(226 + (47 - 226) * t) + "," + Math.round(235 + (78 - 235) * t) + ")"
-                : "";
-            tile.classList.toggle("is-strong", active && t > 0.5);
+            // Five steps of the site map scale (light = weaker match, dark = better), not a smooth blend.
+            var bin = Math.min(4, Math.floor(t * 5));
+            tile.style.background = active ? MAP_SCALE[bin] : "";
+            tile.classList.toggle("is-strong", active && bin >= 3);
             tile.classList.toggle("is-excluded", excluded);
             tile.classList.toggle("is-top", active && row.rank <= 5);
             tile.classList.toggle("is-home", Boolean(mine) && mine === row.place);
@@ -1244,7 +1247,7 @@
             return;
         }
 
-        var tooltip = document.getElementById("sm-map-tooltip");
+        var tooltip = document.getElementById("wsm-map-tooltip");
         tooltip.innerHTML = '<strong>' + escapeHtml(row.place.name) + '</strong><span>' + row.score + '% match · #' + row.rank + '</span>';
         tooltip.style.left = (event.clientX + 14) + "px";
         tooltip.style.top = (event.clientY + 14) + "px";
@@ -1252,7 +1255,7 @@
     }
 
     function hideMapTooltip() {
-        document.getElementById("sm-map-tooltip").classList.remove("is-visible");
+        document.getElementById("wsm-map-tooltip").classList.remove("is-visible");
     }
 
     function openDetail(slug, updateUrl) {
@@ -1267,7 +1270,7 @@
         drawer.classList.add("is-open");
         drawerBackdrop.classList.add("is-open");
         drawer.setAttribute("aria-hidden", "false");
-        document.body.classList.add("sm-drawer-lock");
+        document.body.classList.add("wsm-drawer-lock");
         updateTileGrid();
 
         if (updateUrl) {
@@ -1275,7 +1278,7 @@
         }
 
         window.setTimeout(function () {
-            var close = document.getElementById("sm-drawer-close");
+            var close = document.getElementById("wsm-drawer-close");
             if (close) {
                 close.focus({ preventScroll: true });
             }
@@ -1291,7 +1294,7 @@
         drawer.classList.remove("is-open");
         drawerBackdrop.classList.remove("is-open");
         drawer.setAttribute("aria-hidden", "true");
-        document.body.classList.remove("sm-drawer-lock");
+        document.body.classList.remove("wsm-drawer-lock");
         updateTileGrid();
         updateUrlState();
 
@@ -1318,28 +1321,28 @@
         });
 
         var whyCards = list.pros.slice(0, 4).map(function (item) {
-            return '<div class="sm-why-card">' +
+            return '<div class="wsm-why-card">' +
                 '<strong>' + escapeHtml(item.big) + '</strong>' +
                 '<span>' + escapeHtml(item.label) + '</span>' +
                 '<small>' + escapeHtml(item.sub) + '</small>' +
                 '</div>';
         }).join("");
         var whySection = whyCards
-            ? '<div class="sm-why-grid">' + whyCards + '</div>'
-            : '<p class="sm-why-empty">Nothing here clearly beats ' + escapeHtml(baseName) + ' on what you weighted. ' +
+            ? '<div class="wsm-why-grid">' + whyCards + '</div>'
+            : '<p class="wsm-why-empty">Nothing here clearly beats ' + escapeHtml(baseName) + ' on what you weighted. ' +
                 escapeHtml(place.name) + ' ranks on balance, not standout strengths.</p>';
 
         var con = list.cons[0];
         var tradeoff = con
-            ? '<div class="sm-tradeoff">' +
+            ? '<div class="wsm-tradeoff">' +
                 '<strong>' + escapeHtml(con.big) + '</strong>' +
                 '<p><b>The trade-off:</b> ' + escapeHtml(con.label) + '. <span>' + escapeHtml(con.sub) + '</span></p>' +
               '</div>'
-            : '<div class="sm-tradeoff is-none"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>' +
+            : '<div class="wsm-tradeoff is-none"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>' +
                 '<p>No clear trade-off against ' + escapeHtml(baseName) + ' on anything you weighted.</p></div>';
 
         var excludedNote = row.eligible ? "" :
-            '<p class="sm-drawer-note"><i class="fa-solid fa-filter" aria-hidden="true"></i> Excluded by one of your must-haves, so it ranks last whatever its score.</p>';
+            '<p class="wsm-drawer-note"><i class="fa-solid fa-filter" aria-hidden="true"></i> Excluded by one of your must-haves, so it ranks last whatever its score.</p>';
 
         var breakdown = metrics
             .filter(function (option) { return (weights[option.key] || 0) > 0 && row.normalized[option.key] != null; })
@@ -1352,28 +1355,28 @@
             .sort(function (a, b) { return b.contribution - a.contribution; });
 
         var breakdownHtml = breakdown.length
-            ? '<div class="sm-breakdown-bar">' +
+            ? '<div class="wsm-breakdown-bar">' +
                 breakdown.map(function (item, index) {
                     return '<i style="width:' + Math.max(item.contribution, 0) + '%" class="' + (index % 2 === 0 ? "is-a" : "is-b") + '" title="' + escapeHtml(item.name) + ': ' + item.contribution + ' pts"></i>';
                 }).join("") +
-                '</div><ul class="sm-breakdown-list">' +
+                '</div><ul class="wsm-breakdown-list">' +
                 breakdown.map(function (item) {
                     return '<li><span>' + escapeHtml(item.name) + '</span><span>+' + item.contribution + '</span></li>';
                 }).join("") + '</ul>'
-            : '<p class="sm-overview">Raise at least one priority to see how the score is built.</p>';
+            : '<p class="wsm-overview">Raise at least one priority to see how the score is built.</p>';
 
         var strips = metrics.map(function (option) {
             var metricValue = getPlaceMetric(place, option.key);
             if (!metricValue) {
-                return '<div class="sm-strip"><div class="sm-strip-head"><span class="sm-strip-name">' + escapeHtml(option.name) + '</span>' +
-                    '<span class="sm-strip-value">Not available</span></div></div>';
+                return '<div class="wsm-strip"><div class="wsm-strip-head"><span class="wsm-strip-name">' + escapeHtml(option.name) + '</span>' +
+                    '<span class="wsm-strip-value">Not available</span></div></div>';
             }
             var range = metricRanges.get(option.key);
-            return '<div class="sm-strip' + (metricValue.direction < 0 ? " is-lower" : "") + '">' +
-                '<div class="sm-strip-head"><span class="sm-strip-name">' + escapeHtml(option.name) + '</span>' +
-                '<span class="sm-strip-value">' + escapeHtml(metricValue.displayValue) + '</span></div>' +
-                '<div class="sm-strip-track"><i class="sm-strip-marker" style="left:' + rawPosition(metricValue) + '%"></i></div>' +
-                '<div class="sm-strip-meta"><span>' + compactNumber(range.min) + ' — ' + compactNumber(range.max) + '</span>' +
+            return '<div class="wsm-strip' + (metricValue.direction < 0 ? " is-lower" : "") + '">' +
+                '<div class="wsm-strip-head"><span class="wsm-strip-name">' + escapeHtml(option.name) + '</span>' +
+                '<span class="wsm-strip-value">' + escapeHtml(metricValue.displayValue) + '</span></div>' +
+                '<div class="wsm-strip-track"><i class="wsm-strip-marker" style="left:' + rawPosition(metricValue) + '%"></i></div>' +
+                '<div class="wsm-strip-meta"><span>' + compactNumber(range.min) + ' — ' + compactNumber(range.max) + '</span>' +
                 '<span>#' + metricRank(metricValue) + ' of ' + placesWithMetric(option.key) + ' · ' + (metricValue.direction > 0 ? "higher" : "lower") + ' is better</span></div>' +
                 '</div>';
         }).join("");
@@ -1392,29 +1395,29 @@
             : '';
 
         drawerContent.innerHTML = [
-            '<div class="sm-drawer-hero">',
-            '<button class="sm-drawer-close" id="sm-drawer-close" type="button" aria-label="Close state details"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>',
-            '<div class="sm-drawer-state">',
-            '<img class="sm-drawer-flag" src="' + escapeHtml(place.flagImageUrl) + '" alt="' + escapeHtml(place.name) + ' flag" width="64" height="42">',
-            '<div class="sm-drawer-title"><h2 id="sm-drawer-title">' + escapeHtml(place.name) + '</h2>',
+            '<div class="wsm-drawer-hero">',
+            '<button class="wsm-drawer-close" id="wsm-drawer-close" type="button" aria-label="Close state details"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>',
+            '<div class="wsm-drawer-state">',
+            '<img class="wsm-drawer-flag" src="' + escapeHtml(place.flagImageUrl) + '" alt="' + escapeHtml(place.name) + ' flag" width="64" height="42">',
+            '<div class="wsm-drawer-title"><h2 id="wsm-drawer-title">' + escapeHtml(place.name) + '</h2>',
             '<p>' + escapeHtml(place.region || "United States") + (place.capital ? ' · Capital ' + escapeHtml(place.capital) : '') +
                 (place.population ? ' · Pop. ' + formatPopulation(place.population) : '') + '</p></div>',
-            '<div class="sm-match-badge"><strong>' + row.score + '</strong><span>#' + row.rank + ' of ' + eligibleCount + '</span></div>',
+            '<div class="wsm-match-badge"><strong>' + row.score + '</strong><span>#' + row.rank + ' of ' + eligibleCount + '</span></div>',
             '</div>',
-            '<label class="sm-drawer-compare"><span>Compared with</span><select data-home-select>' + compareOptions + '</select></label>',
-            mine === place ? '<p class="sm-drawer-note"><i class="fa-solid fa-house" aria-hidden="true"></i> This is your state, so facts compare it with the US average.</p>' : '',
+            '<label class="wsm-drawer-compare"><span>Compared with</span><select data-home-select>' + compareOptions + '</select></label>',
+            mine === place ? '<p class="wsm-drawer-note"><i class="fa-solid fa-house" aria-hidden="true"></i> This is your state, so facts compare it with the US average.</p>' : '',
             '</div>',
             excludedNote,
-            '<section class="sm-drawer-section"><h3>Why you\'d like it</h3>' + whySection + '</section>',
-            '<section class="sm-drawer-section sm-drawer-tight">' + tradeoff + '</section>',
-            '<section class="sm-drawer-section sm-drawer-tight">' + moneyCheckHtml(place, base) + '</section>',
-            '<details class="sm-drawer-more" data-section="score"' + (openSections.score ? " open" : "") + '>',
+            '<section class="wsm-drawer-section"><h3>Why you\'d like it</h3>' + whySection + '</section>',
+            '<section class="wsm-drawer-section wsm-drawer-tight">' + tradeoff + '</section>',
+            '<section class="wsm-drawer-section wsm-drawer-tight">' + moneyCheckHtml(place, base) + '</section>',
+            '<details class="wsm-drawer-more" data-section="score"' + (openSections.score ? " open" : "") + '>',
             '<summary>How this ' + row.score + ' adds up <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>',
-            '<div class="sm-drawer-more-body">' + breakdownHtml + '</div></details>',
-            '<details class="sm-drawer-more" data-section="stands"' + (openSections.stands ? " open" : "") + '>',
+            '<div class="wsm-drawer-more-body">' + breakdownHtml + '</div></details>',
+            '<details class="wsm-drawer-more" data-section="stands"' + (openSections.stands ? " open" : "") + '>',
             '<summary>Where it stands nationwide <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>',
-            '<div class="sm-drawer-more-body">' + strips + '</div></details>',
-            '<div class="sm-drawer-actions">',
+            '<div class="wsm-drawer-more-body">' + strips + '</div></details>',
+            '<div class="wsm-drawer-actions">',
             compareAction,
             '<a href="/states/' + encodeURIComponent(place.slug) + '/living">Living guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>',
             '<a href="/states/' + encodeURIComponent(place.slug) + '">Symbols &amp; facts <i class="fa-solid fa-landmark" aria-hidden="true"></i></a>',
@@ -1422,7 +1425,7 @@
             '</div>'
         ].join("");
 
-        document.getElementById("sm-drawer-close").addEventListener("click", closeDetail);
+        document.getElementById("wsm-drawer-close").addEventListener("click", closeDetail);
         bindMoneyCheck();
         updateMoney();
     }
@@ -1433,21 +1436,21 @@
     // /tools/take-home-pay-by-state through state-match-core.js.
 
     function moneyCheckHtml(place, base) {
-        return '<div class="sm-money">' +
+        return '<div class="wsm-money">' +
             '<h3>Money check</h3>' +
-            '<div class="sm-money-line">' +
-                '<label for="sm-money-salary">On a salary of</label>' +
-                '<span class="sm-money-input"><b aria-hidden="true">$</b><input id="sm-money-salary" type="text" inputmode="numeric" autocomplete="off" value="' + Math.round(money.salary).toLocaleString("en-US") + '"></span>' +
+            '<div class="wsm-money-line">' +
+                '<label for="wsm-money-salary">On a salary of</label>' +
+                '<span class="wsm-money-input"><b aria-hidden="true">$</b><input id="wsm-money-salary" type="text" inputmode="numeric" autocomplete="off" value="' + Math.round(money.salary).toLocaleString("en-US") + '"></span>' +
                 '<span>you\'d keep</span>' +
-                '<output id="sm-money-result" class="sm-money-result" for="sm-money-salary">…</output>' +
+                '<output id="wsm-money-result" class="wsm-money-result" for="wsm-money-salary">…</output>' +
             '</div>' +
-            '<p class="sm-money-sub" id="sm-money-sub">' + (base ? "a year vs " + escapeHtml(base.name) : "a year vs the average state") + '</p>' +
-            '<a class="sm-money-link" id="sm-money-link" href="/tools/take-home-pay-by-state">Full take-home breakdown <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>' +
+            '<p class="wsm-money-sub" id="wsm-money-sub">' + (base ? "a year vs " + escapeHtml(base.name) : "a year vs the average state") + '</p>' +
+            '<a class="wsm-money-link" id="wsm-money-link" href="/tools/take-home-pay-by-state">Full take-home breakdown <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>' +
             '</div>';
     }
 
     function bindMoneyCheck() {
-        var input = document.getElementById("sm-money-salary");
+        var input = document.getElementById("wsm-money-salary");
         if (!input) {
             return;
         }
@@ -1498,9 +1501,9 @@
     }
 
     function updateMoney() {
-        var result = document.getElementById("sm-money-result");
-        var sub = document.getElementById("sm-money-sub");
-        var link = document.getElementById("sm-money-link");
+        var result = document.getElementById("wsm-money-result");
+        var sub = document.getElementById("wsm-money-sub");
+        var link = document.getElementById("wsm-money-link");
         var place = currentSlug ? placeBySlug.get(currentSlug) : null;
         if (!result || !place) {
             return;
@@ -1530,7 +1533,7 @@
 
         if (mine == null || baseValue == null) {
             result.textContent = "—";
-            result.className = "sm-money-result";
+            result.className = "wsm-money-result";
             sub.textContent = "No rent figure on file for this comparison.";
             return;
         }
@@ -1538,7 +1541,7 @@
         var diff = mine - baseValue;
         var rounded = Math.round(Math.abs(diff) / 10) * 10;
         result.textContent = (diff >= 0 ? "+" : "−") + "$" + rounded.toLocaleString("en-US") + "/yr";
-        result.className = "sm-money-result " + (diff >= 0 ? "is-up" : "is-down");
+        result.className = "wsm-money-result " + (diff >= 0 ? "is-up" : "is-down");
         sub.textContent = (diff >= 0 ? "more" : "less") + " than in " + (base ? base.name : "the average state") +
             ", after federal and state tax, typical rent, and sales tax. About $" +
             Math.round(Math.max(0, mine) / 12).toLocaleString("en-US") + " a month left here.";

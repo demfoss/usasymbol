@@ -1,0 +1,370 @@
+@using System.Globalization
+@using Usasymbol.Helpers
+@using USASymbol.Models.Content
+@using USASymbol.Models.ViewModels.Wc
+@using USASymbol.Models.ViewModels.WcRanking
+@model USASymbol.Models.ViewModels.WcRanking.WcRankingPage
+@inject IImageUrlService Images
+@*
+    Full ranking table (Ranking + LawRanking mockups) for every table shape:
+    numeric (rank, state, metric bar, extra columns, "vs U.S.", totals), ordered lists (#, state),
+    status (state, status cell, law, notes as Details), text lists. Sorting + state filter: wc.js
+    (table.wc-table[data-wc-sort]); status chips in the hero filter rows via data-wc-tags.
+*@
+@{
+    var content = Model.Content;
+    var tables = content.Tables.Where(t => t.Rows.Any() && t.Columns.Any()).ToList();
+    var en = CultureInfo.GetCultureInfo("en-US");
+    var inv = CultureInfo.InvariantCulture;
+    var isNumeric = Model.Kind == WcRankKind.Numeric;
+    var isStatus = Model.Statuses != null;
+    var heading = !string.IsNullOrWhiteSpace(content.Table?.Title) ? content.Table!.Title! : isNumeric ? "Full ranking" : "Full table";
+    var sourceName = Model.Model.VisibleSources.FirstOrDefault()?.Name;
+    var historyDate = ViewData["RankingHistoryDate"] as string;
+    var skipKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "state_slug", "postal_code", "custom_url", "symbol_url", "status_url" };
+    var tableIndex = 0;
+}
+<section id="@Model.TableAnchor" class="rk-table-sec@(isNumeric ? "" : " rk-table-sec--links")" aria-labelledby="rk-full-h">
+    <div class="rk-sec-head">
+        <h2 id="rk-full-h" class="wc-h2">@heading</h2>
+        <div class="rk-actions">
+            <a class="wc-btn" href="@Model.CsvHref" download><i class="fa-solid fa-download" aria-hidden="true"></i> @(isStatus && !isNumeric ? "CSV" : "Download CSV")</a>
+            <form asp-controller="Print" asp-action="Download" method="post" class="rk-actions__form">
+                @Html.AntiForgeryToken()
+                @if (!string.IsNullOrEmpty(historyDate))
+                {
+                    <input type="hidden" name="date" value="@historyDate" />
+                }
+                <input type="hidden" name="slug" value="@content.Slug" />
+                <input type="hidden" name="source" value="rankings" />
+                <input type="hidden" name="category" value="@content.Category.Trim().ToLowerInvariant()" />
+                <button type="submit" class="wc-btn" aria-label="Download PDF for @Model.H1"><i class="fa-regular fa-file-pdf" aria-hidden="true"></i> PDF</button>
+            </form>
+            <a class="wc-btn" href="#cite"><i class="fa-solid fa-quote-left" aria-hidden="true"></i> Cite</a>
+        </div>
+    </div>
+
+    @foreach (var table in tables)
+    {
+        var isMain = tableIndex == 0;
+        var tableId = isMain ? "rk-table" : $"rk-table-{tableIndex}";
+        tableIndex++;
+        var hidden = new HashSet<string>(table.HiddenColumns ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+        var cols = table.Columns.Where(c => !hidden.Contains(c.Key) && !skipKeys.Contains(c.Key)).ToList();
+        var ranking = isMain ? Model.Ranking : RankingPresentation.Create(table);
+        var rankLabels = ranking != null ? WcRankingBuilder.RankLabels(ranking) : new Dictionary<TableRow, string>();
+        var metric = ranking?.Insights.MetricColumn;
+        var ordered = isMain && Model.OrderedList;
+        var stateCol = cols.FirstOrDefault(c => c.Key == "state") ?? cols.FirstOrDefault(c => c.Type == "state-link");
+        var rankCol = cols.FirstOrDefault(c => c.Key == "rank" || c.Type == "rank");
+        var statusCol = isMain && isStatus ? cols.FirstOrDefault(c => string.Equals(c.Key, Model.StatusKey, StringComparison.OrdinalIgnoreCase)) : null;
+        var national = isMain && ranking != null ? NationalReferenceResolver.Resolve(table, ranking.Insights) : null;
+        var barMax = ranking?.Ordered.Select(p => Math.Abs(p.Value)).DefaultIfEmpty(0).Max() ?? 0;
+        var showBar = ranking != null && !ordered && metric != null && barMax > 0;
+        var year = ranking != null && metric != null && WcRankingBuilder.IsYearMetric(content, metric, ranking.Ordered.Select(p => p.Value));
+
+        // Column order: [rank] [state] [metric] [rest] for numeric; [state] [rest] otherwise.
+        var order = new List<TableColumn>();
+        if (ranking != null && !ordered) { if (rankCol != null) order.Add(rankCol); }
+        else if (rankCol != null) order.Add(rankCol);
+        if (ordered && metric != null && !order.Contains(metric)) order.Add(metric);
+        if (stateCol != null) order.Add(stateCol);
+        if (ranking != null && metric != null && !order.Contains(metric)) order.Add(metric);
+        order.AddRange(cols.Where(c => !order.Contains(c)));
+        var computedRank = ranking != null && !ordered && rankCol == null;
+        var rowHeaderIndex = order.IndexOf(stateCol ?? order[0]) + (computedRank ? 1 : 0);
+
+        var rows = (ranking?.Rows(table) ?? table.Rows).ToList();
+        if (isStatus && isMain && ranking == null)
+        {
+            rows = table.Rows.OrderBy(r => r.GetString(stateCol?.Key ?? "state"), StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        // Main numeric table drops its extra columns on mobile (wc-hide-m), so it must not keep a min width
+        var wide = (isMain && isNumeric) ? false : order.Count + (computedRank ? 1 : 0) + (national != null ? 1 : 0) >= 5 || (isStatus && order.Count >= 3);
+        var caption = !string.IsNullOrWhiteSpace(table.Caption) ? table.Caption!
+            : !string.IsNullOrWhiteSpace(table.Title) && !isMain ? table.Title!
+            : Model.H1 + (metric != null && !string.Equals(metric.Label, Model.H1, StringComparison.OrdinalIgnoreCase) && !ordered ? $" ({metric.Label.ToLowerInvariant()})" : "");
+        var totals = isMain ? TableTotals.Resolve(table) : null;
+
+        if (!isMain && !string.IsNullOrWhiteSpace(table.Title))
+        {
+            <h3 class="wc-h3 rk-subtable-title">@table.Title</h3>
+        }
+
+        <div class="wc-table-block rk-table-block">
+            @if (isMain && national != null)
+            {
+                <p class="rk-national"><strong>U.S.: @national.Display</strong> <span>@national.Caption</span></p>
+            }
+            @if (table.Rows.Count >= 10)
+            {
+                <label class="wc-field wc-table-filter">Filter states
+                    <input type="search" class="wc-input" placeholder="Type a state name" data-wc-filter="@tableId" autocomplete="off" />
+                </label>
+            }
+            @if (isMain && isStatus)
+            {
+                <p class="wc-count rk-count" aria-live="polite"><span id="rk-shown">@rows.Count</span> @(rows.Count == 1 ? "state" : "states") shown</p>
+            }
+            <p id="@(tableId)-live" class="wc-sr" aria-live="polite"></p>
+            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@caption">
+                <table id="@tableId" class="wc-table rk-table @(wide ? "rk-table--wide" : "") wc-table--roomy" data-wc-sort="@(table.Sortable ? "" : null)">
+                    <caption>@caption</caption>
+                    <thead>
+                        <tr>
+                            @if (computedRank)
+                            {
+                                <th scope="col" class="rk-col-rank" aria-sort="@(table.Sortable ? "none" : null)">@if (table.Sortable) {<button type="button" class="wc-sort" data-type="num">Rank <span class="wc-sort__arrow" aria-hidden="true"></span></button>} else {<text>Rank</text>}</th>
+                            }
+                            @foreach (var col in order)
+                            {
+                                var isMetric = metric != null && col == metric;
+                                var num = col.Type is "number" or "rank" || isMetric || (col == rankCol);
+                                var sorted = isMetric && !ordered ? (ranking!.Ascending ? "ascending" : "descending") : ordered && isMetric ? "ascending" : null;
+                                var cls = (col == rankCol ? "rk-col-rank " : "") + (isMetric && showBar ? "rk-col-metric " : "")
+                                    + (!isMain || (isNumeric && !isMetric && col != stateCol && col != rankCol) ? "wc-hide-m" : "");
+                                if (isMain && isStatus && (col == statusCol || col == stateCol)) { cls = cls.Replace("wc-hide-m", ""); }
+                                if (!isNumeric) { cls = cls.Replace("wc-hide-m", ""); }
+                                var sortable = table.Sortable && col.Sortable;
+                                <th scope="col" class="@(string.IsNullOrWhiteSpace(cls) ? null : cls.Trim())" aria-sort="@(sortable ? (sorted ?? "none") : null)">
+                                    @if (sortable)
+                                    {
+                                        <button type="button" class="wc-sort" data-type="@(num || col == statusCol ? "num" : "text")">@col.Label <span class="wc-sort__arrow" aria-hidden="true">@(sorted == "ascending" ? "↑" : sorted == "descending" ? "↓" : "")</span></button>
+                                    }
+                                    else
+                                    {
+                                        @col.Label
+                                    }
+                                </th>
+                                @if (isMetric && national != null)
+                                {
+                                    <th scope="col" class="wc-hide-m rk-col-vs">vs U.S.</th>
+                                }
+                            }
+                        </tr>
+                    </thead>
+                    <tbody id="@(isMain ? Model.TableAnchor + "-body" : tableId + "-body")">
+                        @foreach (var row in rows)
+                        {
+                            var slug = row.GetString("state_slug");
+                            var stateName = row.GetString(stateCol?.Key ?? "state");
+                            var placement = ranking?.For(row);
+                            var rankLabel = rankLabels.GetValueOrDefault(row);
+                            var isTop = ranking != null && !ordered && placement != null && placement.Rank <= 3 && isMain;
+                            var status = isMain && statusCol != null ? Model.StatusFor(row.GetString(statusCol.Key)) : null;
+                            var customUrl = row.GetString("custom_url");
+                            var stateHref = !string.IsNullOrWhiteSpace(customUrl) ? customUrl
+                                : row.GetString("symbol_url") is { Length: > 0 } su ? su
+                                : KeyTakeawaysBuilder.IsState(slug) ? $"/states/{slug}" : null;
+                            var rowId = isMain && !string.IsNullOrWhiteSpace(slug) ? "row-" + slug : null;
+                            <tr id="@rowId" class="@(isTop ? "is-top" : null)" data-state-slug="@(string.IsNullOrWhiteSpace(slug) ? null : slug)" data-wc-tags="@(isMain && isStatus ? (status?.Value ?? "none-listed") : null)">
+                                @if (computedRank)
+                                {
+                                    <td class="wc-rank" data-v="@(placement?.Rank.ToString(inv) ?? "9999")">@(rankLabel ?? "—")</td>
+                                }
+                                @for (var ci = 0; ci < order.Count; ci++)
+                                {
+                                    var col = order[ci];
+                                    var raw = row.Data.TryGetValue(col.Key, out var rv) ? rv : null;
+                                    var isMetric = metric != null && col == metric;
+                                    var hideM = (!isMain || (isNumeric && !isMetric && col != stateCol && col != rankCol)) && isNumeric;
+                                    var hideCls = hideM ? "wc-hide-m" : null;
+
+                                    if (col == stateCol)
+                                    {
+                                        var text = raw?.ToString() ?? stateName;
+                                        <th scope="row" data-v="@text">@if (!string.IsNullOrWhiteSpace(stateHref)) {<a href="@stateHref">@text</a>} else {@text}</th>
+                                        continue;
+                                    }
+                                    if (col == rankCol)
+                                    {
+                                        var shown = ranking != null && !ordered && rankLabel != null ? rankLabel : FormatValue(raw, col);
+                                        var sv = ranking != null && !ordered && placement != null ? placement.Rank.ToString(inv) : (Num(raw) is double rn ? rn.ToString(inv) : "9999");
+                                        <td class="wc-rank" data-v="@sv">@shown</td>
+                                        continue;
+                                    }
+                                    if (isMetric && ranking != null)
+                                    {
+                                        var point = ranking.Ordered.FirstOrDefault(p => p.Row == row);
+                                        var display = point == null ? FormatValue(raw, col) : year ? point.Value.ToString("0", inv) : FormatValue(raw, col);
+                                        var sv = point?.Value.ToString("R", inv) ?? "";
+                                        if (showBar && point != null)
+                                        {
+                                            var pct = Math.Clamp(Math.Abs(point.Value) / barMax * 100, 1.5, 100).ToString("0.#", inv);
+                                            <td data-v="@sv" class="rk-metric"><div class="wc-barcell"><span class="wc-bar" aria-hidden="true"><span class="wc-bar__fill" style="--w:@(pct)%"></span></span><span class="wc-barcell__v">@display</span></div></td>
+                                        }
+                                        else
+                                        {
+                                            <td data-v="@sv" class="wc-num rk-metric">@display</td>
+                                        }
+                                        @if (national != null)
+                                        {
+                                            var delta = point != null ? national.Delta(point.Value) : null;
+                                            var tone = point != null && table.HigherIsBetter is bool hib && Math.Abs(point.Value - national.Value) >= 0.0005
+                                                ? ((point.Value > national.Value) == hib ? "is-better" : "is-worse") : null;
+                                            <td class="wc-hide-m rk-vs @tone" data-v="@sv">@(delta ?? "—")</td>
+                                        }
+                                        continue;
+                                    }
+                                    if (col == statusCol)
+                                    {
+                                        var label = raw?.ToString()?.Trim() ?? "";
+                                        var statusUrl = row.GetString("status_url");
+                                        var sortIndex = status == null ? 99 : Model.Statuses!.ToList().IndexOf(status);
+                                        <td data-v="@sortIndex" class="rk-status">
+                                            @if (status != null)
+                                            {
+                                                @if (!string.IsNullOrWhiteSpace(statusUrl))
+                                                {
+                                                    <a href="@statusUrl" target="_blank" rel="nofollow noopener noreferrer" class="rk-status__link">@await Html.PartialAsync("Wc/_WcStatusCell", new WcStatusCell(status, Text: label))</a>
+                                                }
+                                                else
+                                                {
+                                                    @await Html.PartialAsync("Wc/_WcStatusCell", new WcStatusCell(status, Text: label))
+                                                }
+                                            }
+                                            else
+                                            {
+                                                @(string.IsNullOrWhiteSpace(label) ? "—" : label)
+                                            }
+                                        </td>
+                                        continue;
+                                    }
+                                    var key = col.Key.ToLowerInvariant();
+                                    switch (col.Type)
+                                    {
+                                        case "image":
+                                            var img = raw?.ToString() ?? "";
+                                            <td class="rk-img @hideCls">@if (!string.IsNullOrEmpty(img)) {<img src="@Images.Thumb(img)" alt="@($"{stateName} {col.Label}".Trim())" loading="lazy" decoding="async" />}</td>
+                                            break;
+                                        case "color-swatches":
+                                            var hexes = (raw?.ToString() ?? "").Split(new[] { " / ", "/" }, StringSplitOptions.RemoveEmptyEntries).Select(h => h.Trim()).Where(h => h.StartsWith("#") && h.Length >= 4).ToList();
+                                            <td class="@hideCls">@if (hexes.Any()) {<span class="rk-swatches">@foreach (var h in hexes) {<span class="rk-swatches__s" style="background-color:@h" title="@h" aria-label="@h"></span>}</span>} else {<text>—</text>}</td>
+                                            break;
+                                        case "link":
+                                            var url = raw?.ToString() ?? "";
+                                            <td class="@hideCls">@if (!string.IsNullOrEmpty(url)) {<a href="@url" target="_blank" rel="nofollow noopener noreferrer" class="rk-ext">Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>} else {<text>—</text>}</td>
+                                            break;
+                                        case "number":
+                                        case "rank":
+                                            <td class="wc-num @hideCls" data-v="@(Num(raw)?.ToString("R", inv) ?? "")">@FormatValue(raw, col)</td>
+                                            break;
+                                        case "date":
+                                            <td class="@hideCls" data-v="@(raw?.ToString() ?? "")">@FormatValue(raw, col)</td>
+                                            break;
+                                        default:
+                                            var text = raw?.ToString() ?? "";
+                                            if (key is "notes" or "note" or "details")
+                                            {
+                                                <td class="rk-notes @hideCls" data-v="@text">
+                                                    @if (string.IsNullOrWhiteSpace(text))
+                                                    {
+                                                        <span class="wc-muted" aria-label="No notes">—</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <details class="rk-note"><summary aria-label="Details for @stateName">Details</summary><p>@text</p></details>
+                                                    }
+                                                </td>
+                                            }
+                                            else
+                                            {
+                                                var muted = key.Contains("law") || key.Contains("statute") || key.Contains("citation") || key.Contains("source");
+                                                var italic = key.Contains("scientific");
+                                                <td class="@(muted ? "rk-muted " : "")@(italic ? "rk-sci " : "")@hideCls" data-v="@text">@(string.IsNullOrWhiteSpace(text) ? "—" : FormatValue(raw, col))</td>
+                                            }
+                                            break;
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                    @if (totals != null)
+                    {
+                        var metricFormat = cols.FirstOrDefault(c => c.Key == totals.MetricKey)?.Format ?? "N0";
+                        <tfoot class="rk-totals">
+                            @foreach (var line in new[] { (Label: totals.OtherLabel, Value: totals.Other, Show: totals.ShowOther, IsTotal: false), (Label: totals.TotalLabel, Value: totals.Total, Show: true, IsTotal: true) })
+                            {
+                                if (!line.Show) { continue; }
+                                <tr class="@(line.IsTotal ? "rk-totals__total" : "rk-totals__other")">
+                                    @if (computedRank) { <td></td> }
+                                    @foreach (var col in order)
+                                    {
+                                        var isMetric = metric != null && col == metric;
+                                        var hideCls = isNumeric && !isMetric && col != stateCol && col != rankCol ? "wc-hide-m" : null;
+                                        if (col == stateCol) { <th scope="row">@line.Label</th> continue; }
+                                        string cell = col.Key == totals.MetricKey ? line.Value.ToString(metricFormat, en)
+                                            : col.Key == "share_of_us" ? (line.Value / totals.Total * 100).ToString("0.0", en) + "%"
+                                            : col == rankCol ? "" : "—";
+                                        <td class="@(isMetric ? "rk-metric wc-num" : hideCls)">@cell</td>
+                                        @if (isMetric && national != null) { <td class="wc-hide-m"></td> }
+                                    }
+                                </tr>
+                            }
+                        </tfoot>
+                    }
+                </table>
+            </div>
+            @{
+                var notes = new List<string>();
+                if (isMain && !string.IsNullOrWhiteSpace(table.Metric?.UnitPlural)) notes.Add($"Unit: {table.Metric!.UnitPlural}.");
+                if (!string.IsNullOrWhiteSpace(table.Note)) notes.Add(table.Note!.Trim());
+                if (isMain && !string.IsNullOrWhiteSpace(sourceName)) notes.Add($"Source: {sourceName.TrimEnd('.')}.");
+            }
+            @if (notes.Count > 0)
+            {
+                <p class="wc-table-note">@string.Join(" ", notes)</p>
+            }
+        </div>
+    }
+
+    @await Html.PartialAsync("~/Views/Rankings/_StateTeasers.cshtml", Model.Model)
+</section>
+
+@functions {
+    static double? Num(object? value)
+    {
+        var s = value?.ToString();
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        s = s.Replace(",", "").Replace("$", "").Replace("%", "").Replace("−", "-").Trim();
+        return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : null;
+    }
+
+    // "Change"/"growth" columns read better as +5.9% and −9.9% (a true minus, same width as the plus).
+    static string SignedChange(TableColumn col, double value, string text)
+    {
+        var name = (col.Key + " " + col.Label).ToLowerInvariant();
+        if (!(name.Contains("change") || name.Contains("growth"))) return text;
+        if (value > 0 && !text.StartsWith("+")) return "+" + text;
+        if (text.StartsWith("-")) return "−" + text.Substring(1);
+        return text;
+    }
+
+    static string FormatValue(object? value, TableColumn col)
+    {
+        if (value == null) return "—";
+        var s = value.ToString() ?? "";
+        if (string.IsNullOrEmpty(s)) return "—";
+        var us = CultureInfo.GetCultureInfo("en-US");
+        switch (col.Type)
+        {
+            case "number":
+            case "rank":
+                if (long.TryParse(s.Replace(",", "").Replace(" ", ""), out var n))
+                    return SignedChange(col, n, n.ToString(col.Format ?? "N0", us));
+                if (double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var dbl))
+                    return SignedChange(col, dbl, dbl.ToString(col.Format ?? "N2", us));
+                return s;
+            case "date":
+                if (DateTime.TryParse(s, us, DateTimeStyles.None, out var d))
+                    return d.ToString(col.Format ?? "MMM d, yyyy", us);
+                return s;
+            default:
+                if (s.Length >= 4 && s.All(char.IsDigit) && s[0] != '0'
+                    && System.Text.RegularExpressions.Regex.IsMatch(col.Label ?? col.Key ?? "", "population|residents|people|area|total|number|count|visitors|acres|miles", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                    && long.TryParse(s, out var big))
+                    return big.ToString("N0", us);
+                return s;
+        }
+    }
+}

@@ -1,9 +1,11 @@
 @model CountyProfileViewModel
 @inject IImageUrlService Images
 @using System.Text.Json
+@using USASymbol.Models.ViewModels.Wc
 @{
     var state = Model.State;
     var county = Model.County;
+    ViewData["Wc"] = true;
     var metrics = county.Metrics.ToDictionary(metric => metric.Key, StringComparer.OrdinalIgnoreCase);
     var income = metrics.GetValueOrDefault("medianHouseholdIncome");
     var unemployment = metrics.GetValueOrDefault("unemploymentRate");
@@ -42,181 +44,171 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/county.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-compare.css" asp-append-version="true" />
 }
 
-<nav class="cty-breadcrumb" aria-label="Breadcrumb">
-    <div class="cty-container">
-        <a href="/">Home</a><span>/</span><a href="/states/@state.Slug/living">@state.Name</a><span>/</span>
-        <a href="/states/@state.Slug/counties">Counties</a><span>/</span><strong>@county.Name</strong>
-    </div>
-</nav>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb(state.Name, $"/states/{state.Slug}/living"), new WcCrumb("Counties", $"/states/{state.Slug}/counties"), new WcCrumb(county.Name) })
+</div>
 
-<div class="cty-page">
-    <section class="cty-profile-hero">
-        <div class="cty-container">
-            <p class="cty-kicker">Published county profile · Official data · FIPS @county.Fips</p>
-            <h1>@county.Name, @state.Name</h1>
-            <p class="cty-deck">County-level income, housing, jobs, education, health, and population with transparent statewide comparisons and source periods.</p>
-            <div class="cty-profile-stats">
-                <div><span>Population</span><strong>@county.Population.ToString("N0")</strong></div>
-                <div><span>Household income</span><strong>@(income?.DisplayValue ?? "Not available")</strong></div>
-                <div><span>Unemployment</span><strong>@(unemployment?.DisplayValue ?? "Not available")</strong></div>
-                <div><span>Life expectancy</span><strong>@(lifeExpectancy?.DisplayValue ?? "Not available")</strong></div>
-            </div>
+<section class="wc-container wc-sp-hero" aria-labelledby="ctd-h1">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Topic = $"County profile · FIPS {county.Fips}", CiteHref = null })
+    <h1 id="ctd-h1">@county.Name, @state.Name</h1>
+    <p class="wc-lead">County-level income, housing, jobs, education, health, and population with transparent statewide comparisons and source periods.</p>
+    <dl class="wc-stats" style="margin:0">
+        <div class="wc-stat"><dt class="wc-stat__label">Population</dt><dd class="wc-stat__value wc-stat__value--accent wc-sp-v32">@county.Population.ToString("N0")</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label">Household income</dt><dd class="wc-stat__value wc-sp-v32">@(income?.DisplayValue ?? "Not available")</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label">Unemployment</dt><dd class="wc-stat__value wc-sp-v32">@(unemployment?.DisplayValue ?? "Not available")</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label">Life expectancy</dt><dd class="wc-stat__value wc-sp-v32">@(lifeExpectancy?.DisplayValue ?? "Not available")</dd></div>
+    </dl>
+</section>
+
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+    <section class="wc-sp-sec" aria-labelledby="ctd-ov-h">
+        <p class="wc-eyebrow" style="margin:0">County overview</p>
+        <h2 id="ctd-ov-h">Living metrics at a glance</h2>
+        <p class="wc-sp-sec__intro" style="font-size:18px">@Model.Summary Its county population is @relationToMedian the state county median. Every figure below stays at county scope.</p>
+    </section>
+
+    <section class="wc-sp-sec" aria-labelledby="ctd-range-h">
+        <p class="wc-eyebrow" style="margin:0">Within @state.Name</p>
+        <h2 id="ctd-range-h">County population range</h2>
+        <p class="wc-sp-sec__intro">The marker places this county between the smallest and largest county populations in the state.</p>
+        <div class="wc-panel wc-sp-rangecard">
+            <p class="wc-sp-rangecard__k">State rank <strong>#@Model.StatePopulationRank of @Model.CountyCount</strong></p>
+            <div class="wc-sp-range" aria-hidden="true"><i style="left:@Model.PopulationRangePosition.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></i></div>
+            <div class="wc-sp-range__labels"><span>Smallest county</span><b>@county.Population.ToString("N0") residents</b><span>@Model.LargestCounty?.Name</span></div>
         </div>
     </section>
 
-    <article class="cty-container page-shell-2col">
-    <div class="cty-profile-content article-content min-w-0">
-        <section class="cty-profile-overview">
-            <div>
-                <p class="cty-eyebrow">County overview</p>
-                <h2>Living metrics at a glance</h2>
-            </div>
-            <p>@Model.Summary Its county population is @relationToMedian the state county median. Every figure below stays at county scope.</p>
-        </section>
+    <section class="wc-sp-sec" aria-labelledby="ctd-move-h">
+        <p class="wc-eyebrow" style="margin:0">Relocation guide</p>
+        <h2 id="ctd-move-h">Moving to @county.Name: what to check</h2>
+        <p class="wc-sp-sec__intro">Data narrows the search; municipality, neighborhood, commute, schools, and current listings complete the decision.</p>
+        <ul role="list" class="wc-sp-cards">
+            <li><div class="wc-sp-card"><div class="wc-sp-card__head"><span class="wc-sp-card__icon" aria-hidden="true"><i class="fa-solid fa-truck-moving"></i></span><h3 class="wc-sp-card__title" style="font-size:18px">Before moving</h3></div><p class="wc-sp-card__text">@Model.MovingOverview</p></div></li>
+            <li><div class="wc-sp-card"><div class="wc-sp-card__head"><span class="wc-sp-card__icon" aria-hidden="true"><i class="fa-solid fa-house"></i></span><h3 class="wc-sp-card__title" style="font-size:18px">Cost and housing</h3></div><p class="wc-sp-card__text">@Model.CostOverview</p></div></li>
+            <li><div class="wc-sp-card"><div class="wc-sp-card__head"><span class="wc-sp-card__icon" aria-hidden="true"><i class="fa-solid fa-user-check"></i></span><h3 class="wc-sp-card__title" style="font-size:18px">Who it may suit</h3></div><p class="wc-sp-card__text">@Model.BestForOverview</p></div></li>
+        </ul>
+        <div class="wc-sp-procon">
+            <div class="wc-sp-procon__col is-pro"><h3><i class="fa-solid fa-plus" aria-hidden="true"></i> Potential advantages</h3><ul>@foreach (var point in Model.Pros) { <li>@point</li> }</ul></div>
+            <div class="wc-sp-procon__col is-con"><h3><i class="fa-solid fa-minus" aria-hidden="true"></i> Trade-offs to check</h3><ul>@foreach (var point in Model.Cons) { <li>@point</li> }</ul></div>
+        </div>
+    </section>
 
-        <section class="cty-profile-section">
-            <div class="cty-section-head">
-                <div>
-                    <p class="cty-eyebrow">Within @state.Name</p>
-                    <h2>County population range</h2>
-                </div>
-                <p>The marker places this county between the smallest and largest county populations in the state.</p>
-            </div>
-            <article class="cty-range-card">
-                <div><span>State rank</span><strong>#@Model.StatePopulationRank of @Model.CountyCount</strong></div>
-                <div class="cty-range"><i style="left:@Model.PopulationRangePosition.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></i></div>
-                <div class="cty-range-labels"><span>Smallest county</span><b>@county.Population.ToString("N0") residents</b><span>@Model.LargestCounty?.Name</span></div>
-            </article>
-        </section>
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
 
-        <section class="cty-profile-section">
-            <div class="cty-section-head">
-                <div>
-                    <p class="cty-eyebrow">Relocation guide</p>
-                    <h2>Moving to @county.Name: what to check</h2>
-                </div>
-                <p>Data narrows the search; municipality, neighborhood, commute, schools, and current listings complete the decision.</p>
-            </div>
-            <div class="cty-editorial-grid">
-                <article><i class="fa-solid fa-truck-moving" aria-hidden="true"></i><h3>Before moving</h3><p>@Model.MovingOverview</p></article>
-                <article><i class="fa-solid fa-house" aria-hidden="true"></i><h3>Cost and housing</h3><p>@Model.CostOverview</p></article>
-                <article><i class="fa-solid fa-user-check" aria-hidden="true"></i><h3>Who it may suit</h3><p>@Model.BestForOverview</p></article>
-            </div>
-            <div class="cty-procon-grid">
-                <article class="cty-pro"><h3><i class="fa-solid fa-circle-check"></i>Potential advantages</h3><ul>@foreach (var point in Model.Pros) { <li>@point</li> }</ul></article>
-                <article class="cty-con"><h3><i class="fa-solid fa-circle-exclamation"></i>Trade-offs to check</h3><ul>@foreach (var point in Model.Cons) { <li>@point</li> }</ul></article>
-            </div>
-        </section>
-
-        <section class="cty-profile-section">
-            <div class="cty-section-head">
-                <div>
-                    <p class="cty-eyebrow">Income, housing, jobs, education &amp; health</p>
-                    <h2>County metrics within @state.Name</h2>
-                </div>
-                <p>Rank and range use only counties in @state.Name with that field available. A lower rank number is stronger when the metric has a clear direction.</p>
-            </div>
-            <div class="cty-metric-grid">
-                @foreach (var comparison in Model.MetricComparisons.Where(item => item.Metric.Key != "population"))
-                {
-                    <article class="cty-metric-card">
-                        <div>
-                            <span>@comparison.Metric.Name</span>
-                            <strong>@comparison.Metric.DisplayValue</strong>
-                        </div>
-                        <div class="cty-metric-range" aria-label="@comparison.Metric.Name position in state range">
-                            <i style="left:@comparison.RangePosition.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></i>
-                        </div>
-                        <p>@comparison.Context</p>
-                        <small>State rank #@comparison.StateRank of @comparison.AvailableCountyCount · @comparison.Metric.SourceName</small>
-                    </article>
-                }
-            </div>
-        </section>
-
-        <section class="cty-profile-section">
-            <div class="cty-section-head">
-                <div>
-                    <p class="cty-eyebrow">Common questions</p>
-                    <h2>@county.Name FAQ</h2>
-                </div>
-            </div>
-            <div class="cty-faq">
-                @foreach (var item in faqItems)
-                {
-                    <details><summary>@item.Question <i class="fa-solid fa-plus" aria-hidden="true"></i></summary><p>@item.Answer</p></details>
-                }
-            </div>
-        </section>
-
-        @if (Model.NearbyPopulationCounties.Any())
+    @{
+        // One icon per county metric (same meaning as on compare pages: income = sack-dollar, housing = house, ...).
+        string CountyIcon(string key) => key switch
         {
-            <section class="cty-profile-section">
-                <div class="cty-section-head">
-                    <div>
-                        <p class="cty-eyebrow">Similar population</p>
-                        <h2>Nearby counties in the state ranking</h2>
+            "medianHouseholdIncome" => "fa-solid fa-sack-dollar",
+            "medianHomeValue" or "homeValue" => "fa-solid fa-house",
+            "medianGrossRent" => "fa-solid fa-key",
+            "unemploymentRate" or "laborForce" => "fa-solid fa-briefcase",
+            "collegeEducatedRate" => "fa-solid fa-graduation-cap",
+            "lifeExpectancy" => "fa-solid fa-heart-pulse",
+            "poorFairHealthRate" or "poorFairHealth" => "fa-solid fa-notes-medical",
+            "uninsuredRate" => "fa-solid fa-shield-heart",
+            "primaryCareRatio" => "fa-solid fa-user-doctor",
+            "mentalHealthProviderRatio" => "fa-solid fa-brain",
+            _ => "fa-solid fa-chart-column"
+        };
+    }
+
+    <section class="wc-sp-sec" aria-labelledby="ctd-met-h">
+        <p class="wc-eyebrow" style="margin:0">Income, housing, jobs, education &amp; health</p>
+        <h2 id="ctd-met-h">County metrics within @state.Name</h2>
+        <p class="wc-sp-sec__intro">Rank and range use only counties in @state.Name with that field available. A lower rank number is stronger when the metric has a clear direction.</p>
+        <ul role="list" class="wc-sp-cards wc-sp-cards--2">
+            @foreach (var comparison in Model.MetricComparisons.Where(item => item.Metric.Key != "population"))
+            {
+                <li>
+                    <div class="wc-sp-card wc-sp-metriccard">
+                        <div class="wc-sp-metriccard__top"><span class="wcc-mname"><i class="@CountyIcon(comparison.Metric.Key)" aria-hidden="true"></i><span>@comparison.Metric.Name</span></span><strong>@comparison.Metric.DisplayValue</strong></div>
+                        <div class="wc-sp-range" role="img" aria-label="@comparison.Metric.Name position in state range"><i style="left:@comparison.RangePosition.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></i></div>
+                        <p class="wc-sp-card__text">@comparison.Context</p>
+                        <p class="wc-sp-metric__d" style="margin:0">State rank #@comparison.StateRank of @comparison.AvailableCountyCount · @comparison.Metric.SourceName</p>
                     </div>
-                </div>
-                <div class="cty-nearby">
-                    @foreach (var item in Model.NearbyPopulationCounties)
-                    {
+                </li>
+            }
+        </ul>
+    </section>
+
+    @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = $"{county.Name} FAQ", HeadingId = "ctd-faq-h", Markdown = false, Items = faqItems.Select(f => new WcFaqItem(f.Question, f.Answer)).ToList() })
+
+    @if (Model.NearbyPopulationCounties.Any())
+    {
+        <section class="wc-sp-sec" aria-labelledby="ctd-near-h">
+            <p class="wc-eyebrow" style="margin:0">Similar population</p>
+            <h2 id="ctd-near-h">Nearby counties in the state ranking</h2>
+            <ol class="wc-sp-toplist wc-sp-toplist--wide">
+                @foreach (var item in Model.NearbyPopulationCounties)
+                {
+                    <li>
                         @if (item.Published)
                         {
-                            <a href="/states/@state.Slug/counties/@item.Slug"><span>#@item.StatePopulationRank</span><strong>@item.Name</strong><small>@item.Population.ToString("N0")</small></a>
+                            <a href="/states/@state.Slug/counties/@item.Slug"><b>#@item.StatePopulationRank</b><span>@item.Name</span><small>@item.Population.ToString("N0")</small></a>
                         }
                         else
                         {
-                            <div><span>#@item.StatePopulationRank</span><strong>@item.Name</strong><small>@item.Population.ToString("N0")</small></div>
+                            <div class="wc-sp-toplist__row"><b>#@item.StatePopulationRank</b><span>@item.Name</span><small>@item.Population.ToString("N0")</small></div>
                         }
-                    }
-                </div>
-            </section>
-        }
-
-        <section class="cty-source-note">
-            <div>
-                <p class="cty-eyebrow">Source and gate</p>
-                <h2>Methodology and source periods</h2>
-                <p>All records join by five-digit FIPS. Profiles publish when ACS county population is at least 100,000 or the county is the state’s largest. Missing source values remain unavailable and are excluded from ranks. Runtime data was generated @Model.GeneratedOn.</p>
-            </div>
-            <div class="cty-source-list">
-                @foreach (var source in Model.Sources)
-                {
-                    <a href="@source.Url" rel="noopener noreferrer">
-                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-                        <span>@source.Name<small>@source.Period</small></span>
-                    </a>
+                    </li>
                 }
-            </div>
+            </ol>
         </section>
+    }
 
-        <section class="cty-next">
-            <div>
-                <p class="cty-eyebrow">Continue exploring</p>
-                <h2>See the state context</h2>
-            </div>
-            <div>
-                <a href="/states/@state.Slug/counties">All @state.Name counties</a>
-                <a href="/states/@state.Slug/living">Living in @state.Name</a>
-                <a href="/county-match?state=@state.Slug">County Match</a>
-                <a href="/county-rankings?state=@state.Slug">County rankings</a>
-                <a href="/state-match?state=@state.Slug">State Match</a>
-                <a href="/rankings">State rankings</a>
-                <a href="/states/@state.Slug">@state.Name symbols &amp; facts</a>
-            </div>
-        </section>
+    <section class="wc-sp-sources" aria-labelledby="ctd-src-h">
+        <p class="wc-eyebrow" style="margin:0">Source and gate</p>
+        <h2 id="ctd-src-h">Methodology and source periods</h2>
+        <p style="font-size:16px;color:var(--wc-body)">All records join by five-digit FIPS. Profiles publish when ACS county population is at least 100,000 or the county is the state’s largest. Missing source values remain unavailable and are excluded from ranks. Runtime data was generated @Model.GeneratedOn.</p>
+        <ul>
+            @foreach (var source in Model.Sources)
+            {
+                <li><a href="@source.Url" rel="noopener noreferrer">@source.Name</a> <small>@source.Period</small></li>
+            }
+        </ul>
+    </section>
+
+    <section class="wc-sp-sec" aria-labelledby="ctd-next-h">
+        <p class="wc-eyebrow" style="margin:0">Continue exploring</p>
+        <h2 id="ctd-next-h">See the state context</h2>
+        @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles
+        {
+            Label = "Continue exploring",
+            Items = new List<WcLinkTile>
+            {
+                new($"All {state.Name} counties", $"/states/{state.Slug}/counties"),
+                new($"Living in {state.Name}", $"/states/{state.Slug}/living"),
+                new("County Match", $"/county-match?state={state.Slug}"),
+                new("County rankings", $"/county-rankings?state={state.Slug}"),
+                new("State Match", $"/state-match?state={state.Slug}"),
+                new("State rankings", "/rankings"),
+                new($"{state.Name} symbols & facts", $"/states/{state.Slug}"),
+            }
+        })
+    </section>
+
+    <div class="wc-sp-mobile-related">
+        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
     </div>
+</div>
+</article>
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
-        <div class="sidebar-content">
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
+    <div class="sidebar-content">
+        <div class="wc-sp-rail">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
-    </aside>
-    </article>
+    </div>
+</aside>
 </div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = $"Compare {state.Name} counties", Text = "Weight income, housing, jobs and health to find your best fit.", LinkText = "Match counties", Href = $"/county-match?state={state.Slug}", HeadingId = "ctd-cta" })
 
 <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(structuredData))</script>

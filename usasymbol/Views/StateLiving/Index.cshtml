@@ -1,6 +1,7 @@
 @model StateLivingViewModel
 @inject IImageUrlService Images
 @using System.Text.Json
+@using USASymbol.Models.ViewModels.Wc
 @{
     // 2026-12 redesign: the answer (cost + main catch) and six key figures come first,
     // then pros/cons, salary calculator, local checks, neighbours. Ad layout contract:
@@ -10,6 +11,8 @@
     var salaries = new[] { 40_000, 60_000, 80_000, 100_000 };
     const int defaultSalary = 60_000;
     var costIndex = Model.CostOfLivingIndex is > 0 ? Model.CostOfLivingIndex : null;
+    ViewData["Wc"] = true;
+    DateTime? reviewed = DateTime.TryParse(Model.DataReviewedOn, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var rv) ? rv : null;
     var structuredData = new Dictionary<string, object?>
     {
         ["@context"] = "https://schema.org",
@@ -47,148 +50,210 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/state-living.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-guides.css" asp-append-version="true" />
 }
 
-<div class="sl-page">
-    <header class="sl-head">
-        <div class="sl-wrap">
-            <nav class="sl-crumbs" aria-label="Breadcrumb">
-                <a href="/states/living">Living guides</a> / <span>@state.Name</span>
-            </nav>
-            <div class="sl-title">
-                <img class="sl-flag" src="@Images.Thumb(Model.FlagImageUrl)" alt="@state.Name flag" width="64" height="43" />
-                <h1>Living in @state.Name</h1>
-            </div>
-            <p class="sl-lead"><strong>@Model.LeadHeadline</strong>@Model.LeadDetail</p>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Living guides", "/states/living"), new WcCrumb(state.Name) })
+</div>
 
-            @if (Model.HeadlineStats.Any())
+<section class="wc-container wc-sp-hero" aria-labelledby="lv-h1">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Updated = reviewed, CiteHref = null })
+    <div class="wc-sp-titlerow">
+        @if (!string.IsNullOrWhiteSpace(Model.FlagImageUrl))
+        {
+            <img class="wc-sp-titleflag" src="@Images.Thumb(Model.FlagImageUrl)" alt="@state.Name flag" width="72" height="48" />
+        }
+        <h1 id="lv-h1">Living in @state.Name</h1>
+    </div>
+    <p class="wc-lead"><strong>@Model.LeadHeadline</strong>@Model.LeadDetail</p>
+
+    @if (Model.HeadlineStats.Any())
+    {
+        <dl class="wc-stats wc-sp-stats6" style="margin:0">
+            @foreach (var tile in Model.HeadlineStats)
             {
-                <dl class="sl-stats">
-                    @foreach (var tile in Model.HeadlineStats)
+                <div class="wc-stat">
+                    <dt class="wc-stat__label"><i class="fa-solid @(tile.Label switch { "Cost of living" => "fa-sack-dollar", "Median home" => "fa-house", "Median rent" => "fa-key", "Household income" => "fa-wallet", "Violent crime" => "fa-shield-halved", "Avg temperature" => "fa-temperature-half", _ => "fa-chart-simple" }) wc-sp-sico" aria-hidden="true"></i> @tile.Label</dt>
+                    <dd class="wc-stat__value">@tile.Value</dd>
+                    @if (!string.IsNullOrWhiteSpace(tile.Note))
                     {
-                        <div class="sl-stat">
-                            <dt>@tile.Label</dt>
-                            <dd>
-                                <strong>@tile.Value</strong>
-                                <small class="@(string.IsNullOrEmpty(tile.Tone) ? null : $"is-{tile.Tone}")">@tile.Note</small>
-                            </dd>
-                        </div>
+                        <dd class="wc-sp-statnote @(string.IsNullOrEmpty(tile.Tone) ? null : $"is-{tile.Tone}")">
+                            @if (tile.Tone == "good") { <i class="fa-solid fa-circle-check" aria-hidden="true"></i> }
+                            else if (tile.Tone == "bad") { <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> }
+                            @tile.Note
+                        </dd>
                     }
-                </dl>
-            }
-
-            <div class="sl-actions">
-                <a class="sl-btn sl-btn-gold" href="/state-match?state=@state.Slug">Is @state.Name right for me? <span aria-hidden="true">→</span></a>
-                <a class="sl-btn" href="/compare-states">Compare with another state</a>
-                @if (!isDistrict)
-                {
-                    <a class="sl-btn" href="/county-match?state=@state.Slug">Find a county</a>
-                }
-                <span class="sl-reviewed">Data reviewed @Model.DataReviewedOn</span>
-            </div>
-        </div>
-        <nav class="sl-tabs" aria-label="On this page">
-            <div class="sl-wrap">
-                @if (Model.Pros.Any() || Model.Cons.Any()) { <a href="#pros-cons">Pros &amp; cons</a> }
-                @if (costIndex is not null) { <a href="#costs">Costs</a> }
-                <a href="#all-data">All data</a>
-                @if (Model.CountyHighlights is not null) { <a href="#counties">Counties</a> }
-                @if (Model.Photos.Any()) { <a href="#outdoors">Outdoors</a> }
-                <a href="#faq">FAQ</a>
-                <a href="#methodology">Methodology</a>
-            </div>
-        </nav>
-    </header>
-
-    <article class="sl-wrap sl-layout">
-        <div class="article-content">
-            @if (Model.Pros.Any() || Model.Cons.Any())
-            {
-            <section id="pros-cons" class="sl-section sl-first">
-                <h2>Pros and cons of living in @state.Name</h2>
-                <div class="sl-procon">
-                    <div class="sl-pros">
-                        <h3>Pros</h3>
-                        <ul>
-                            @foreach (var point in Model.Pros) { <li>@point</li> }
-                        </ul>
-                    </div>
-                    <div class="sl-cons">
-                        <h3>Cons</h3>
-                        <ul>
-                            @foreach (var point in Model.Cons) { <li>@point</li> }
-                        </ul>
-                    </div>
                 </div>
-            </section>
             }
+        </dl>
+    }
 
-            @if (costIndex is double index)
+    <div class="wc-sp-actions">
+        <a class="wc-btn wc-btn--primary" href="/state-match?state=@state.Slug">Is @state.Name right for me? <span aria-hidden="true">→</span></a>
+        <a class="wc-btn" href="/compare-states">Compare with another state</a>
+        @if (!isDistrict)
+        {
+            <a class="wc-btn" href="/county-match?state=@state.Slug">Find a county</a>
+        }
+    </div>
+</section>
+
+<nav class="wc-sp-toc" aria-label="On this page">
+    <ul role="list" class="wc-container">
+        @if (Model.Pros.Any() || Model.Cons.Any()) { <li><a href="#pros-cons">Pros &amp; cons</a></li> }
+        @if (costIndex is not null) { <li><a href="#costs">Costs</a></li> }
+        <li><a href="#all-data">All data</a></li>
+        @if (Model.CountyHighlights is not null) { <li><a href="#counties">Counties</a></li> }
+        @if (Model.Photos.Any()) { <li><a href="#outdoors">Outdoors</a></li> }
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#methodology">Methodology</a></li>
+    </ul>
+</nav>
+
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+    @if (Model.Pros.Any() || Model.Cons.Any())
+    {
+        <section id="pros-cons" class="wc-sp-sec" aria-labelledby="lv-pc-h">
+            <h2 id="lv-pc-h">Pros and cons of living in @state.Name</h2>
+            <div class="wc-sp-procon">
+                <div class="wc-sp-procon__col is-pro">
+                    <h3><i class="fa-solid fa-plus" aria-hidden="true"></i> Pros</h3>
+                    <ul>
+                        @foreach (var point in Model.Pros) { <li>@point</li> }
+                    </ul>
+                </div>
+                <div class="wc-sp-procon__col is-con">
+                    <h3><i class="fa-solid fa-minus" aria-hidden="true"></i> Cons</h3>
+                    <ul>
+                        @foreach (var point in Model.Cons) { <li>@point</li> }
+                    </ul>
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (costIndex is double index)
+    {
+        var defaultEquivalent = Math.Round(defaultSalary * 100 / index / 10) * 10;
+        <section id="costs" class="wc-sp-sec" data-cost-index="@index.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-labelledby="lv-cost-h">
+            <h2 id="lv-cost-h">What your salary is worth in @state.Name</h2>
+            <div class="wc-panel wc-sp-salary">
+                <p class="wc-gd-chiplabel" id="lv-salary-l">Choose a salary</p>
+                <div class="wc-chips wc-gd-chiprow" role="group" aria-labelledby="lv-salary-l">
+                    @foreach (var salary in salaries)
+                    {
+                        <button type="button" class="wc-chip" data-salary="@salary" aria-pressed="@(salary == defaultSalary ? "true" : "false")">$@salary.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</button>
+                    }
+                </div>
+                <p class="wc-sp-salary__result" aria-live="polite">
+                    <strong data-salary-in>$@defaultSalary.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</strong> in @state.Name goes about as far as
+                    <b data-salary-out>$@defaultEquivalent.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</b> in an average-cost state.
+                </p>
+                <a class="wc-link" href="/tools/take-home-pay-by-state">After-tax take-home pay calculator</a>
+            </div>
+        </section>
+    }
+
+    <section class="wc-sp-sec" aria-labelledby="lv-check-h">
+        <h2 id="lv-check-h">Before you move, check locally</h2>
+        <p class="wc-sp-sec__intro">Statewide numbers are a screening tool. Before signing a lease or buying, compare these for the specific city or county on your shortlist:</p>
+        <ul class="wc-sp-checks">
+            <li><i class="fa-solid fa-car" aria-hidden="true"></i><span><strong>Commute</strong> — drive times and transit options</span></li>
+            <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span><strong>Insurance</strong> — home and auto premiums</span></li>
+            <li><i class="fa-solid fa-receipt" aria-hidden="true"></i><span><strong>Taxes</strong> — local sales and property rates</span></li>
+            <li><i class="fa-solid fa-school" aria-hidden="true"></i><span><strong>Schools &amp; safety</strong> — by neighborhood, not state</span></li>
+        </ul>
+        @if (Model.CountyHighlights is not null)
+        {
+            <p><a class="wc-sp-sec__more" href="/states/@state.Slug/counties">Compare @state.Name’s @Model.CountyHighlights.CountyCount counties <span aria-hidden="true">→</span></a></p>
+        }
+    </section>
+
+    @if (Model.NeighborRows.Count > 1)
+    {
+        <section id="nearby" class="wc-sp-sec" aria-labelledby="lv-near-h">
+            <h2 id="lv-near-h">@state.Name vs nearby states</h2>
+            <div class="wc-table-block">
+                <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@state.Name vs nearby states">
+                    <table class="wc-table wc-table--roomy" style="min-width:640px">
+                        <caption>Cost of living, violent crime, average temperature and livability for @state.Name and nearby states</caption>
+                        <thead>
+                            <tr><th scope="col">State</th><th scope="col" class="is-right">Cost of living</th><th scope="col" class="is-right">Violent crime</th><th scope="col" class="is-right">Avg temp</th><th scope="col" class="is-right">Livability</th><th scope="col"><span class="wc-sr">Compare</span></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.NeighborRows)
+                            {
+                                <tr class="@(row.IsCurrent ? "is-picked" : null)">
+                                    <th scope="row">
+                                        @if (row.IsCurrent)
+                                        {
+                                            @row.State.Name
+                                        }
+                                        else
+                                        {
+                                            <a href="/states/@row.State.Slug/living">@row.State.Name</a>
+                                        }
+                                    </th>
+                                    <td class="wc-num is-right">@(row.CostOfLiving ?? "—")</td>
+                                    <td class="wc-num is-right">@(row.ViolentCrime ?? "—")</td>
+                                    <td class="wc-num is-right">@(row.AverageTemperature ?? "—")</td>
+                                    <td class="wc-num is-right">@(row.Livability ?? "—")</td>
+                                    <td class="is-right">
+                                        @if (!row.IsCurrent)
+                                        {
+                                            <a class="wc-sp-vs" href="/compare/@USASymbol.Services.ComparisonService.CanonicalPairSlug(state.Slug, row.State.Slug)">vs @state.Abbreviation <span aria-hidden="true">→</span></a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="wc-table-note">Cost of living: U.S. = 100. Violent crime: offenses per 100,000 residents. Livability: Best States to Live In total score.</p>
+            </div>
+        </section>
+    }
+
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+    <section id="all-data" class="wc-sp-sec" aria-labelledby="lv-all-h">
+        <h2 id="lv-all-h">All @state.Name living data</h2>
+        <p class="wc-sp-sec__intro">Open the category you need. Rank #1 is always the best side of the metric, so lower costs and lower crime rank higher.</p>
+        <div class="wc-sp-acc">
+            @foreach (var group in Model.MetricGroups)
             {
-                var defaultEquivalent = Math.Round(defaultSalary * 100 / index / 10) * 10;
-                <section id="costs" class="sl-section sl-salary" data-cost-index="@index.ToString(System.Globalization.CultureInfo.InvariantCulture)">
-                    <h2>What your salary is worth in @state.Name</h2>
-                    <div class="sl-salary-picks" role="group" aria-label="Choose a salary">
-                        @foreach (var salary in salaries)
-                        {
-                            <button type="button" data-salary="@salary" aria-pressed="@(salary == defaultSalary ? "true" : "false")">$@salary.ToString("N0")</button>
-                        }
-                    </div>
-                    <p class="sl-salary-result" aria-live="polite">
-                        <strong data-salary-in>$@defaultSalary.ToString("N0")</strong> in @state.Name goes about as far as
-                        <b data-salary-out>$@defaultEquivalent.ToString("N0")</b> in an average-cost state.
-                    </p>
-                    <a class="sl-salary-link" href="/tools/take-home-pay-by-state">After-tax take-home pay calculator <span aria-hidden="true">→</span></a>
-                </section>
-            }
-
-            <section class="sl-section">
-                <h2>Before you move, check locally</h2>
-                <p class="sl-note">Statewide numbers are a screening tool. Before signing a lease or buying, compare these for the specific city or county on your shortlist:</p>
-                <ul class="sl-checks">
-                    <li><strong>Commute</strong> — drive times and transit options</li>
-                    <li><strong>Insurance</strong> — home and auto premiums</li>
-                    <li><strong>Taxes</strong> — local sales and property rates</li>
-                    <li><strong>Schools &amp; safety</strong> — by neighborhood, not state</li>
-                </ul>
-                @if (Model.CountyHighlights is not null)
-                {
-                    <a class="sl-more" href="/states/@state.Slug/counties">Compare @state.Name’s @Model.CountyHighlights.CountyCount counties <span aria-hidden="true">→</span></a>
-                }
-            </section>
-
-            @if (Model.NeighborRows.Count > 1)
-            {
-                <section id="nearby" class="sl-section">
-                    <h2>@state.Name vs nearby states</h2>
-                    <div class="sl-table-wrap">
-                        <table class="sl-table">
-                            <thead>
-                                <tr><th scope="col">State</th><th scope="col">Cost of living</th><th scope="col">Violent crime</th><th scope="col">Avg temp</th><th scope="col">Livability</th><th scope="col"><span class="sl-sr">Compare</span></th></tr>
-                            </thead>
+                <details>
+                    <summary>
+                        <span class="wc-sp-acc__t"><i class="@group.Icon" aria-hidden="true"></i>@group.Name</span>
+                        <span class="wc-sp-acc__n">@group.Metrics.Count metrics</span>
+                    </summary>
+                    <div class="wc-table-wrap">
+                        <table class="wc-table wc-sp-fit">
+                            <caption class="wc-sr">@group.Name metrics for @state.Name</caption>
+                            <thead><tr><th scope="col">Metric</th><th scope="col" class="is-right">@state.Name</th><th scope="col" class="is-right">U.S. rank</th><th scope="col" class="wc-hide-m">Source</th></tr></thead>
                             <tbody>
-                                @foreach (var row in Model.NeighborRows)
+                                @foreach (var metric in group.Metrics)
                                 {
-                                    <tr class="@(row.IsCurrent ? "is-current" : null)">
-                                        <th scope="row">
-                                            @if (row.IsCurrent)
+                                    <tr>
+                                        <th scope="row"><span class="wc-sp-metric">@metric.Name</span><span class="wc-sp-metric__d">@metric.Description</span></th>
+                                        <td class="wc-num is-right">@metric.DisplayValue</td>
+                                        <td class="wc-num is-right" style="white-space:nowrap">#@metric.Rank of @metric.AvailableStateCount</td>
+                                        <td class="wc-hide-m wc-sp-src">
+                                            @if (!string.IsNullOrWhiteSpace(metric.SourceUrl))
                                             {
-                                                @row.State.Name
+                                                <a href="@metric.SourceUrl" rel="noopener noreferrer">@(!string.IsNullOrWhiteSpace(metric.SourceName) ? metric.SourceName : "Source")</a>
                                             }
                                             else
                                             {
-                                                <a href="/states/@row.State.Slug/living">@row.State.Name</a>
+                                                <span>@(!string.IsNullOrWhiteSpace(metric.SourceName) ? metric.SourceName : "Methodology")</span>
                                             }
-                                        </th>
-                                        <td>@(row.CostOfLiving ?? "—")</td>
-                                        <td>@(row.ViolentCrime ?? "—")</td>
-                                        <td>@(row.AverageTemperature ?? "—")</td>
-                                        <td>@(row.Livability ?? "—")</td>
-                                        <td>
-                                            @if (!row.IsCurrent)
+                                            @if (!string.IsNullOrWhiteSpace(metric.DataYear))
                                             {
-                                                <a class="sl-vs" href="/compare/@USASymbol.Services.ComparisonService.CanonicalPairSlug(state.Slug, row.State.Slug)">vs @state.Abbreviation <span aria-hidden="true">→</span></a>
+                                                <span class="wc-sp-metric__d">@metric.DataYear</span>
                                             }
                                         </td>
                                     </tr>
@@ -196,183 +261,153 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="sl-fine">Cost of living: U.S. = 100. Violent crime: offenses per 100,000 residents. Livability: Best States to Live In total score.</p>
-                </section>
+                </details>
             }
+        </div>
+    </section>
 
-            <section id="all-data" class="sl-section">
-                <h2>All @state.Name living data</h2>
-                <p class="sl-note">Open the category you need. Rank #1 is always the best side of the metric, so lower costs and lower crime rank higher.</p>
-                <div class="sl-accordion">
-                    @foreach (var group in Model.MetricGroups)
-                    {
-                        <details>
-                            <summary>
-                                <span><i class="@group.Icon" aria-hidden="true"></i>@group.Name</span>
-                                <small>@group.Metrics.Count metrics</small>
-                            </summary>
-                            <div class="sl-table-wrap sl-table-flat">
-                                <table class="sl-table">
-                                    <thead><tr><th scope="col">Metric</th><th scope="col">@state.Name</th><th scope="col">U.S. rank</th><th scope="col">Source</th></tr></thead>
-                                    <tbody>
-                                        @foreach (var metric in group.Metrics)
-                                        {
-                                            <tr>
-                                                <td><strong>@metric.Name</strong><small>@metric.Description</small></td>
-                                                <td>@metric.DisplayValue</td>
-                                                <td>#@metric.Rank of @metric.AvailableStateCount</td>
-                                                <td>
-                                                    @if (!string.IsNullOrWhiteSpace(metric.SourceUrl))
-                                                    {
-                                                        <a href="@metric.SourceUrl" rel="noopener noreferrer">@(!string.IsNullOrWhiteSpace(metric.SourceName) ? metric.SourceName : "Source")</a>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span>@(!string.IsNullOrWhiteSpace(metric.SourceName) ? metric.SourceName : "Methodology")</span>
-                                                    }
-                                                    @if (!string.IsNullOrWhiteSpace(metric.DataYear))
-                                                    {
-                                                        <small>@metric.DataYear</small>
-                                                    }
-                                                </td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        </details>
-                    }
-                </div>
-            </section>
-
-            @if (Model.CountyHighlights is not null)
-            {
-                <section id="counties" class="sl-section">
-                    <h2>Standout @state.Name counties</h2>
-                    <p class="sl-note">Leaders among @Model.CountyHighlights.CountyCount county equivalents. Living costs and safety can swing a lot from one county to the next.</p>
-                    <div class="sl-counties">
-                        @foreach (var ranking in Model.CountyHighlights.Sections)
-                        {
-                            <div class="sl-county-card">
-                                <h3><i class="@ranking.Icon" aria-hidden="true"></i> @ranking.Title</h3>
-                                <ol>
-                                    @foreach (var county in ranking.Counties)
-                                    {
-                                        var href = county.Published
-                                            ? $"/states/{county.StateSlug}/counties/{county.Slug}"
-                                            : $"/states/{county.StateSlug}/counties";
-                                        <li><a href="@href"><b>@county.Rank</b><span>@county.Name</span><small>@county.DisplayValue</small></a></li>
-                                    }
-                                </ol>
-                            </div>
-                        }
-                    </div>
-                    <div class="sl-actions sl-actions-inline">
-                        <a class="sl-btn" href="/county-match?state=@state.Slug">Match @state.Name counties</a>
-                        <a class="sl-btn" href="/county-rankings?state=@state.Slug">County rankings</a>
-                        <a class="sl-btn" href="/states/@state.Slug/counties">All counties and map</a>
-                    </div>
-                </section>
-            }
-
-            @if (Model.Photos.Any())
-            {
-                <section id="outdoors" class="sl-section">
-                    <h2>Outdoors in @state.Name</h2>
-                    @if (Model.Parks.Any())
-                    {
-                        <p class="sl-note">@Model.Parks.Count national park@(Model.Parks.Count == 1 ? "" : "s") in or partly in @state.Name.</p>
-                    }
-                    <div class="sl-gallery">
-                        @foreach (var photo in Model.Photos)
-                        {
-                            <figure>
-                                <a href="@photo.LocationUrl">
-                                    <img src="@Images.Card(photo.ImageUrl, 900)" alt="@photo.Alt" loading="lazy" width="900" height="600" />
-                                </a>
-                                <figcaption>
-                                    <a href="@photo.LocationUrl">@photo.LocationName</a>
-                                    @if (!string.IsNullOrWhiteSpace(photo.Credit))
-                                    {
-                                        @if (!string.IsNullOrWhiteSpace(photo.CreditUrl))
-                                        {
-                                            <a class="sl-credit" href="@photo.CreditUrl" rel="noopener noreferrer">@photo.Credit</a>
-                                        }
-                                        else
-                                        {
-                                            <span class="sl-credit">@photo.Credit</span>
-                                        }
-                                    }
-                                </figcaption>
-                            </figure>
-                        }
-                    </div>
-                </section>
-            }
-
-            <section id="faq" class="sl-section">
-                <h2>Moving to @state.Name: FAQ</h2>
-                <div class="sl-faq">
-                    @foreach (var (faq, i) in Model.Faqs.Select((faq, i) => (faq, i)))
-                    {
-                        <details open="@(i == 0)">
-                            <summary>@faq.Question</summary>
-                            <p>@faq.Answer</p>
-                        </details>
-                    }
-                </div>
-            </section>
-
-            <section id="methodology" class="sl-section sl-method">
-                <h2>Methodology and sources</h2>
-                <p>Every value is statewide, so a city, county or neighborhood can differ a lot. Ranks count only the states with data for that metric, so the denominator can vary. Pros and cons are the metrics where @state.Name sits furthest toward the best and worst end of the field; there is no hidden overall score. Source inventory reviewed @Model.DataReviewedOn.</p>
-                <details class="sl-sources">
-                    <summary>Sources (@Model.Sources.Count)</summary>
-                    <ul>
-                        @foreach (var source in Model.Sources)
-                        {
-                            <li>
-                                @if (!string.IsNullOrWhiteSpace(source.Url))
+    @if (Model.CountyHighlights is not null)
+    {
+        <section id="counties" class="wc-sp-sec" aria-labelledby="lv-cty-h">
+            <h2 id="lv-cty-h">Standout @state.Name counties</h2>
+            <p class="wc-sp-sec__intro">Leaders among @Model.CountyHighlights.CountyCount county equivalents. Living costs and safety can swing a lot from one county to the next.</p>
+            <ul role="list" class="wc-sp-cards">
+                @foreach (var ranking in Model.CountyHighlights.Sections)
+                {
+                    <li>
+                        <div class="wc-sp-card">
+                            <div class="wc-sp-card__head"><span class="wc-sp-card__icon" aria-hidden="true"><i class="@ranking.Icon"></i></span><h3 class="wc-sp-card__title" style="font-size:18px">@ranking.Title</h3></div>
+                            <ol class="wc-sp-toplist">
+                                @foreach (var county in ranking.Counties)
                                 {
-                                    <a href="@source.Url" rel="noopener noreferrer">@source.Name</a>
+                                    var href = county.Published
+                                        ? $"/states/{county.StateSlug}/counties/{county.Slug}"
+                                        : $"/states/{county.StateSlug}/counties";
+                                    <li><a href="@href"><b>@county.Rank</b><span>@county.Name</span><small>@county.DisplayValue</small></a></li>
+                                }
+                            </ol>
+                        </div>
+                    </li>
+                }
+            </ul>
+            <div class="wc-sp-actions">
+                <a class="wc-btn" href="/county-match?state=@state.Slug">Match @state.Name counties</a>
+                <a class="wc-btn" href="/county-rankings?state=@state.Slug">County rankings</a>
+                <a class="wc-btn" href="/states/@state.Slug/counties">All counties and map</a>
+            </div>
+        </section>
+    }
+
+    @if (Model.Photos.Any())
+    {
+        <section id="outdoors" class="wc-sp-sec" aria-labelledby="lv-out-h">
+            <h2 id="lv-out-h">Outdoors in @state.Name</h2>
+            @if (Model.Parks.Any())
+            {
+                <p class="wc-sp-sec__intro">@Model.Parks.Count national park@(Model.Parks.Count == 1 ? "" : "s") in or partly in @state.Name.</p>
+            }
+            <div class="wc-sp-gallery">
+                @foreach (var photo in Model.Photos)
+                {
+                    <figure class="wc-sp-figure">
+                        <a class="wc-sp-figure__img" href="@photo.LocationUrl" style="aspect-ratio:3 / 2">
+                            <img src="@Images.Card(photo.ImageUrl, 900)" alt="@photo.Alt" loading="lazy" width="900" height="600" />
+                        </a>
+                        <figcaption>
+                            <a class="wc-sp-figure__t" href="@photo.LocationUrl">@photo.LocationName</a>
+                            @if (!string.IsNullOrWhiteSpace(photo.Credit))
+                            {
+                                @if (!string.IsNullOrWhiteSpace(photo.CreditUrl))
+                                {
+                                    <a href="@photo.CreditUrl" rel="noopener noreferrer">@photo.Credit</a>
                                 }
                                 else
                                 {
-                                    @source.Name
+                                    <span>@photo.Credit</span>
                                 }
-                                @if (!string.IsNullOrWhiteSpace(source.DataPeriod))
-                                {
-                                    <span>(@source.DataPeriod)</span>
-                                }
-                            </li>
-                        }
-                    </ul>
-                </details>
-                <p class="sl-fine">
-                    <a href="/states/living">All living guides</a> ·
-                    <a href="/state-match/methodology">State Match methodology</a> ·
-                    <a href="/rankings">State rankings</a> ·
-                    <a href="/states/@state.Slug">@state.Name state symbols</a>
-                </p>
-            </section>
-        </div>
-
-        <aside class="article-sidebar hidden lg:block" aria-label="Nearby living guides">
-            <div class="sidebar-content">
-                @if (Model.RelatedStates.Any())
-                {
-                    <nav class="sl-side" aria-label="Nearby living guides">
-                        <p class="sl-eyebrow">Nearby living guides</p>
-                        @foreach (var related in Model.RelatedStates)
-                        {
-                            <a href="/states/@related.Slug/living">Living in @related.Name <span aria-hidden="true">→</span></a>
-                        }
-                    </nav>
+                            }
+                        </figcaption>
+                    </figure>
                 }
             </div>
-        </aside>
-    </article>
+        </section>
+    }
+
+    <div id="faq" class="wc-sp-sec">
+        @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = $"Moving to {state.Name}: FAQ", HeadingId = "lv-faq-h", Markdown = false, Items = Model.Faqs.Select(f => new WcFaqItem(f.Question, f.Answer)).ToList() })
+    </div>
+
+    <section id="methodology" class="wc-sp-sources" aria-labelledby="lv-method-h">
+        <h2 id="lv-method-h">Methodology and sources</h2>
+        <p style="font-size:16px;color:var(--wc-body)">Every value is statewide, so a city, county or neighborhood can differ a lot. Ranks count only the states with data for that metric, so the denominator can vary. Pros and cons are the metrics where @state.Name sits furthest toward the best and worst end of the field; there is no hidden overall score. Source inventory reviewed @Model.DataReviewedOn.</p>
+        <details class="wc-sp-details">
+            <summary>Sources (@Model.Sources.Count)</summary>
+            <ul>
+                @foreach (var source in Model.Sources)
+                {
+                    <li>
+                        @if (!string.IsNullOrWhiteSpace(source.Url))
+                        {
+                            <a href="@source.Url" rel="noopener noreferrer">@source.Name</a>
+                        }
+                        else
+                        {
+                            @source.Name
+                        }
+                        @if (!string.IsNullOrWhiteSpace(source.DataPeriod))
+                        {
+                            <span>(@source.DataPeriod)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </details>
+        <p>
+            <a href="/states/living">All living guides</a> ·
+            <a href="/state-match/methodology">State Match methodology</a> ·
+            <a href="/rankings">State rankings</a> ·
+            <a href="/states/@state.Slug">@state.Name state symbols</a>
+        </p>
+    </section>
+
+    @if (Model.RelatedStates.Any())
+    {
+        <nav class="wc-sp-mobile-related wc-sp-sec" aria-label="Nearby living guides (mobile)">
+            <h2 class="wc-sp-rail__title">Nearby living guides</h2>
+            <div class="wc-sp-rail__pills">
+                @foreach (var related in Model.RelatedStates)
+                {
+                    <a href="/states/@related.Slug/living">Living in @related.Name</a>
+                }
+            </div>
+        </nav>
+    }
 </div>
+</article>
+
+<aside class="article-sidebar wc-rail" aria-label="Nearby living guides">
+    <div class="sidebar-content">
+        <div class="wc-sp-rail">
+            @if (Model.RelatedStates.Any())
+            {
+                <nav class="wc-sp-rail__sec" aria-label="Nearby living guides">
+                    <h2 class="wc-sp-rail__title">Nearby living guides</h2>
+                    @foreach (var related in Model.RelatedStates)
+                    {
+                        <a class="wc-sp-rail__item" href="/states/@related.Slug/living">
+                            <span class="wc-sp-rail__ico" aria-hidden="true"><b style="font-size:14px">@related.Abbreviation</b></span>
+                            <span class="wc-sp-rail__body"><span class="wc-sp-rail__n">Living in @related.Name</span></span>
+                        </a>
+                    }
+                    <a class="wc-sp-rail__more" href="/states/living">All living guides →</a>
+                </nav>
+            }
+        </div>
+    </div>
+</aside>
+</div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = $"Is {state.Name} right for you?", Text = "Weigh cost, climate, safety and more in State Match.", LinkText = "Try State Match", Href = $"/state-match?state={state.Slug}", HeadingId = "lv-cta" })
 
 <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(structuredData))</script>
 

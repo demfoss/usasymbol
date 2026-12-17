@@ -1,0 +1,14 @@
+@model USASymbol.Models.ViewModels.Wc.WcCtaBand
+@* Blue band. Put it as the LAST child of the page markup (outside .wc-container) so it sits right above the footer. *@
+<section class="wc-cta-band" aria-labelledby="@Model.HeadingId">
+    <div class="wc-cta-band__inner">
+        <div class="wc-cta-band__copy">
+            <h2 id="@Model.HeadingId" class="wc-cta-band__title">@Model.Title</h2>
+            @if (!string.IsNullOrWhiteSpace(Model.Text))
+            {
+                <p class="wc-cta-band__text">@Model.Text</p>
+            }
+        </div>
+        <a class="wc-btn wc-btn--on-dark" href="@Model.Href" @(Model.External ? Html.Raw("target=\"_blank\" rel=\"noopener\"") : null)>@Model.LinkText <span aria-hidden="true">→</span></a>
+    </div>
+</section>

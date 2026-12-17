@@ -3,6 +3,8 @@
 @using USASymbol.Extensions
 @using USASymbol.Models.Content
 @using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
+@using Microsoft.AspNetCore.Html
 @inject IImageUrlService Images
 
 @{
@@ -105,110 +107,62 @@
     string VersionImage(string? img) => string.IsNullOrWhiteSpace(img) ? ""
         : img.StartsWith("/") || img.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? img
         : $"/images/flags/{stateSlug}/{img}";
+
+    // ---- White Cube shell (stage 6) ----
+    ViewData["Wc"] = true;
+    ViewData["WcSymYear"] = adoptedYear;
+    ViewData["WcSymMeaningTitle"] = $"What does the {flagLabel} mean?";
+    var stateAbbr = Model.State?.Abbreviation ?? "";
+    var wcButtons = new List<WcSymButton>();
+    if (hasDownloads)
+    {
+        wcButtons.Add(new WcSymButton("Download SVG", Images.Full(downloadBase + ".svg"), Primary: true, Icon: "fa-download", Download: $"{stateSlug}-state-flag.svg"));
+        wcButtons.Add(new WcSymButton($"PNG · {pngWidths.Length} sizes", "#download", Items: pngWidths
+            .Select(w => new WcSymButton($"{w} px wide", Images.Full($"{downloadBase}-{w}.png"), Download: $"{stateSlug}-state-flag-{w}.png")).ToList()));
+        wcButtons.Add(new WcSymButton("Printable coloring page", Images.Full(downloadBase + "-coloring-page.png"), External: true));
+    }
+    var wcTabs = tabs.Select(t => new WcSymTab(t.Href, t.Label == "FAQ" ? "Quick answers" : t.Label)).ToList();
+    if (content?.Timeline?.Any() == true) { wcTabs.Insert(Math.Max(wcTabs.Count - (Model.HasFaq ? 1 : 0), 1), new WcSymTab("#timeline", "Timeline")); }
+    var wcHero = new WcSymHero
+    {
+        Page = Model,
+        Crumbs = WcSym.Crumbs(Model, "Flag"),
+        Tag = Model.IsNationalSymbol ? WcSym.Tag("USA", "Flag", adoptedYear) : WcSym.Tag(stateAbbr, "Flag", adoptedYear),
+        Icon = "fa-flag",
+        Exhibit = "flag",
+        ImageUrl = heroImage,
+        ImageAlt = heroAlt,
+        ImageWidth = 1200,
+        ImageHeight = 800,
+        Text = pageHeading,
+        TextQuoted = false,
+        Eyebrow = string.Join(" · ", new[] { Model.IsNationalSymbol ? "National symbol" : stateName }.Concat(eyebrow).Where(x => !string.IsNullOrWhiteSpace(x))),
+        H1 = pageHeading,
+        Lead = lead,
+        Facts = quickFacts,
+        Buttons = wcButtons,
+        ButtonsNote = hasDownloads ? "Free for school projects, presentations and printing." : null,
+        Tabs = wcTabs
+    };
+    var wcTail = new WcSymTail { Page = Model, Title = pageHeading, Noun = "flag", QuizUrl = "/quizzes/state-flags-quiz", QuizLabel = "State Flags Quiz", ShowAcross = !Model.IsNationalSymbol };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-symbol.css" asp-append-version="true" />
 }
 
-<div class="fp-page">
-    <header class="fp-head">
-        <div class="fp-wrap fp-head-grid">
-            <div class="fp-head-copy">
-                <nav class="fp-crumbs" aria-label="Breadcrumb">
-                    @if (Model.IsNationalSymbol)
-                    {
-                        <a href="/national-symbols">National symbols</a>
-                    }
-                    else
-                    {
-                        <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a><span> / </span><a href="/symbols/flags">Flags</a>
-                    }
-                </nav>
-                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
-                <h1>@pageHeading</h1>
-                <p class="fp-lead">@lead</p>
+<div class="wc-sym">
+    @await Html.PartialAsync("Wc/Symbol/_WcSymHero", wcHero)
 
-                @if (quickFacts.Any())
-                {
-                    <dl class="fp-facts" aria-label="Key facts">
-                        @foreach (var fact in quickFacts)
-                        {
-                            <div>
-                                <dt>@fact.Label</dt>
-                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
-                            </div>
-                        }
-                    </dl>
-                }
-
-                <div class="fp-meta" data-nosnippet>
-                    <a href="/about/artsiom-dusau">Reviewed by Artsiom Dusau</a>
-                    @if (Model.DateModified.HasValue)
-                    {
-                        <span aria-hidden="true">·</span>
-                        <time datetime="@Model.DateModified.Value.ToString("yyyy-MM-dd")">Updated @Model.DateModified.Value.ToString("MMM d, yyyy", us)</time>
-                    }
-                    <span aria-hidden="true">·</span>
-                    @await Html.PartialAsync("_CiteButton", Model)
-                </div>
-            </div>
-
-            <div class="fp-hero-media">
-                <figure class="fp-hero-figure">
-                    @if (!string.IsNullOrWhiteSpace(heroImage))
-                    {
-                        <img src="@Images.Hero(heroImage, 1200)" srcset="@heroSrcSet"
-                             sizes="(max-width: 1023px) 100vw, 560px"
-                             alt="@heroAlt" width="1200" height="800"
-                             loading="eager" fetchpriority="high" />
-                    }
-                </figure>
-                @if (hasDownloads)
-                {
-                    <div class="fp-downloads" id="download">
-                        <a class="fp-btn fp-btn--dark" href="@Images.Full(downloadBase + ".svg")" download="@($"{stateSlug}-state-flag.svg")">
-                            <i class="fa-solid fa-download" aria-hidden="true"></i> Download SVG
-                        </a>
-                        <details class="fp-dropdown">
-                            <summary class="fp-btn">PNG · @pngWidths.Length sizes</summary>
-                            <ul>
-                                @foreach (var w in pngWidths)
-                                {
-                                    <li><a href="@Images.Full($"{downloadBase}-{w}.png")" download="@($"{stateSlug}-state-flag-{w}.png")">@w px wide</a></li>
-                                }
-                            </ul>
-                        </details>
-                        <a class="fp-btn" href="@Images.Full(downloadBase + "-coloring-page.png")" target="_blank" rel="noopener">Printable coloring page</a>
-                    </div>
-                    <p class="fp-download-note">Free for school projects, presentations and printing.</p>
-                }
-            </div>
-        </div>
-
-        @if (tabs.Count > 1)
-        {
-            <nav class="fp-tabs" aria-label="On this page">
-                <div class="fp-wrap">
-                    @foreach (var tab in tabs)
-                    {
-                        <a href="@tab.Href">@tab.Label</a>
-                    }
-                </div>
-            </nav>
-        }
-    </header>
-
-    <article class="fp-wrap fp-layout">
-        <div class="article-content">
+    <div class="wc-container wc-layout wc-sym-layout">
+        <article class="wc-main">
+            <div class="article-content wc-sym-body">
             <div id="top"></div>
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
 
             @if (!string.IsNullOrWhiteSpace(introText))
             {
-                <section id="overview" class="fp-brief">
-                    <p class="fp-eyebrow">In brief</p>
-                    <p>@introText.RenderAutoLinks()</p>
-                </section>
+                @await Html.PartialAsync("Wc/Symbol/_WcSymBrief", new WcSymBrief(introText))
             }
             else
             {
@@ -225,57 +179,14 @@
                 var sectionAssets = visualAssets.Where(a => string.Equals(a.Section, sec.Id, StringComparison.OrdinalIgnoreCase)).ToList();
                 var factsOnly = sec.Facts?.Any() == true && !(sec.Paragraphs?.Any() == true);
 
-                <section id="section-@sec.Id" class="fp-section">
-                    <h2>@(factsOnly && string.Equals(sec.Id, "facts", StringComparison.OrdinalIgnoreCase) ? (string.IsNullOrWhiteSpace(stateName) ? "Flag Facts" : $"{stateName} Flag Facts") : heading)</h2>
-
-                    @foreach (var asset in sectionAssets)
-                    {
-                        <figure class="fp-figure">
-                            <img src="@Images.Card(asset.Src, 640)" alt="@(string.IsNullOrWhiteSpace(asset.Alt) ? sec.Title : asset.Alt)" loading="lazy" />
-                            @if (!string.IsNullOrWhiteSpace(asset.Caption))
-                            {
-                                <figcaption>@asset.Caption</figcaption>
-                            }
-                        </figure>
-                    }
-
-                    @if (sec.Paragraphs?.Any() == true)
-                    {
-                        <div class="fp-prose">
-                            @foreach (var p in sec.Paragraphs)
-                            {
-                                <p>@p.RenderAutoLinks()</p>
-                            }
-                        </div>
-                    }
-
-                    @if (sec.Subsections?.Any() == true)
-                    {
-                        @foreach (var sub in sec.Subsections)
-                        {
-                            <h3 class="fp-h3">@sub.Subtitle</h3>
-                            @if (!string.IsNullOrWhiteSpace(sub.Text))
-                            {
-                                <div class="fp-prose"><p>@sub.Text.RenderAutoLinks()</p></div>
-                            }
-                            @if (sub.ListItems?.Any() == true)
-                            {
-                                <ul class="fp-list">
-                                    @foreach (var li in sub.ListItems)
-                                    {
-                                        <li>@li.RenderListItem()</li>
-                                    }
-                                </ul>
-                            }
-                        }
-                    }
-
+                var flagTitle = factsOnly && string.Equals(sec.Id, "facts", StringComparison.OrdinalIgnoreCase) ? (string.IsNullOrWhiteSpace(stateName) ? "Flag Facts" : $"{stateName} Flag Facts") : heading;
+                Func<object?, object> flagExtra = @<text>
                     @if (sec.Symbols?.Any() == true)
                     {
-                        <div class="fp-cards">
+                        <div class="wc-sym-cards">
                             @foreach (var sym in sec.Symbols)
                             {
-                                <div class="fp-card">
+                                <div class="wc-sym-card">
                                     <h3>@sym.Name</h3>
                                     @foreach (var p in sym.Paragraphs ?? new List<string>())
                                     {
@@ -292,52 +203,37 @@
                     }
                     @if (colors.Any())
                     {
-                        <div class="fp-swatches">
-                            @foreach (var color in colors)
-                            {
-                                <button type="button" class="fp-swatch js-flag-color-copy" data-copy-value="@color.Hex" aria-label="Copy @color.Name HEX @color.Hex">
-                                    <span class="fp-swatch-chip" style="background-color:@color.Hex"></span>
-                                    <span class="fp-swatch-text">
-                                        <strong>@color.Name</strong>
-                                        <code>@color.Hex.ToUpperInvariant()@if (!string.IsNullOrWhiteSpace(color.Pantone)) { <text> · PMS @color.Pantone</text> } · <span class="js-copy-label">copy</span></code>
-                                    </span>
-                                </button>
-                            }
-                        </div>
+                        @await Html.PartialAsync("Wc/Symbol/_WcSymColors", new WcSymColors
+                        {
+                            Heading = "Colors",
+                            Items = colors.Select(c => new WcSymColorSpec(c.Name, c.Hex, c.Pantone)).ToList(),
+                            Note = "RGB and CMYK are converted from the HEX value and are approximate."
+                        })
                         @if (colorSource != sec && colorSource?.Paragraphs?.Any() == true)
                         {
                             @foreach (var p in colorSource.Paragraphs)
                             {
-                                <p class="fp-note">@p.RenderAutoLinks()</p>
+                                <p class="wc-sym-note">@p.RenderAutoLinks()</p>
                             }
                         }
                     }
-
-                    @if (sec.Facts?.Any() == true)
-                    {
-                        <ul class="fp-facts-grid">
-                            @foreach (var fact in sec.Facts)
-                            {
-                                <li>@fact.RenderAutoLinks()</li>
-                            }
-                        </ul>
-                    }
-
+                </text>;
+                Func<object?, object> flagTail = @<text>
                     @if (sec.Versions?.Any() == true)
                     {
-                        <ol class="fp-versions">
+                        <ol class="wc-sym-versions">
                             @for (var i = 0; i < sec.Versions.Count; i++)
                             {
                                 var v = sec.Versions[i];
                                 var vImg = VersionImage(v.Image);
-                                <li class="fp-version @(i == sec.Versions.Count - 1 ? "is-current" : "")">
-                                    <div class="fp-version-img">
+                                <li class="wc-sym-version @(i == sec.Versions.Count - 1 ? "is-current" : "")">
+                                    <div class="wc-sym-version__img">
                                         @if (!string.IsNullOrWhiteSpace(vImg))
                                         {
-                                            <img src="@Images.Card(vImg, 480)" alt="@v.Name (@v.Years)" loading="lazy" />
+                                            <img src="@Images.Card(vImg, 480)" alt="@v.Name (@v.Years)" loading="lazy" onerror="this.parentNode.hidden=true" />
                                         }
                                     </div>
-                                    <div class="fp-version-body">
+                                    <div class="wc-sym-version__body">
                                         <strong>@v.Years · @v.Name</strong>
                                         @if (!string.IsNullOrWhiteSpace(v.Description))
                                         {
@@ -348,15 +244,20 @@
                             }
                         </ol>
                     }
-                </section>
+                </text>;
+                @await Html.PartialAsync("Wc/Symbol/_WcSymSection", new WcSymSection(sec)
+                {
+                    Title = flagTitle,
+                    Assets = sectionAssets,
+                    Extra = (IHtmlContent)flagExtra(null),
+                    Tail = sec.Versions?.Any() == true ? (IHtmlContent)flagTail(null) : null,
+                    FactsAsListItems = false
+                })
 
                 @if (!meaningRendered && hasMeaning && string.Equals(sec.Id, "history", StringComparison.OrdinalIgnoreCase))
                 {
                     meaningRendered = true;
-                    <aside class="fp-callout">
-                        <p class="fp-eyebrow">What does the @flagLabel mean?</p>
-                        <p>@Model.Meaning.RenderAutoLinks()</p>
-                    </aside>
+                    @await Html.PartialAsync("Wc/Symbol/_WcSymMeaning", Model.Meaning ?? "")
                 }
 
                 @if (isDesign && similarFlags.Any())
@@ -368,31 +269,28 @@
                 @if (!quoteRendered && content?.ExpertQuote != null && string.Equals(sec.Id, content?.ExpertQuoteAfterSectionId, StringComparison.OrdinalIgnoreCase))
                 {
                     quoteRendered = true;
-                    @await Html.PartialAsync("Components/Story/_ExpertQuote", content!.ExpertQuote)
+                    @await Html.PartialAsync("Wc/Symbol/_WcSymQuote", content!.ExpertQuote)
                 }
                 @if (!timelineRendered && content?.Timeline?.Any() == true && string.Equals(sec.Id, content?.TimelineAfterSectionId, StringComparison.OrdinalIgnoreCase))
                 {
                     timelineRendered = true;
-                    @await Html.PartialAsync("Components/Story/_Timeline", content!.Timeline)
+                    @await Html.PartialAsync("Wc/Symbol/_WcSymTimeline", content!.Timeline)
                 }
                 @if (!statRendered && content?.BigStat != null && string.Equals(sec.Id, content?.BigStatAfterSectionId, StringComparison.OrdinalIgnoreCase))
                 {
                     statRendered = true;
-                    @await Html.PartialAsync("Components/Story/_BigStat", content!.BigStat)
+                    @await Html.PartialAsync("Wc/Symbol/_WcSymStat", content!.BigStat)
                 }
                 @if (!cardsRendered && content?.ComparisonCards?.Cards?.Any() == true && string.Equals(sec.Id, content.ComparisonCardsAfterSectionId, StringComparison.OrdinalIgnoreCase))
                 {
                     cardsRendered = true;
-                    @await Html.PartialAsync("Components/Widgets/_ComparisonCards", content.ComparisonCards)
+                    @await Html.PartialAsync("Wc/Symbol/_WcSymCompare", content.ComparisonCards)
                 }
             }
 
             @if (!meaningRendered && hasMeaning)
             {
-                <aside class="fp-callout">
-                    <p class="fp-eyebrow">What does the @flagLabel mean?</p>
-                    <p>@Model.Meaning.RenderAutoLinks()</p>
-                </aside>
+                @await Html.PartialAsync("Wc/Symbol/_WcSymMeaning", Model.Meaning ?? "")
             }
             @if (!similarRendered && similarFlags.Any())
             {
@@ -400,102 +298,35 @@
             }
             @if (!quoteRendered && content?.ExpertQuote != null)
             {
-                @await Html.PartialAsync("Components/Story/_ExpertQuote", content!.ExpertQuote)
+                @await Html.PartialAsync("Wc/Symbol/_WcSymQuote", content!.ExpertQuote)
             }
             @if (!timelineRendered && content?.Timeline?.Any() == true)
             {
-                @await Html.PartialAsync("Components/Story/_Timeline", content!.Timeline)
+                @await Html.PartialAsync("Wc/Symbol/_WcSymTimeline", content!.Timeline)
             }
             @if (!statRendered && content?.BigStat != null)
             {
-                @await Html.PartialAsync("Components/Story/_BigStat", content!.BigStat)
+                @await Html.PartialAsync("Wc/Symbol/_WcSymStat", content!.BigStat)
             }
             @if (!cardsRendered && content?.ComparisonCards?.Cards?.Any() == true)
             {
-                @await Html.PartialAsync("Components/Widgets/_ComparisonCards", content.ComparisonCards)
+                @await Html.PartialAsync("Wc/Symbol/_WcSymCompare", content.ComparisonCards)
             }
             @foreach (var asset in visualAssets.Where(a => string.IsNullOrWhiteSpace(a.Section)))
             {
-                @await Html.PartialAsync("Components/VisualAsset/_VisualAssetRenderer", asset)
+                @await Html.PartialAsync("Wc/Symbol/_WcSymFigure", asset)
             }
 
-            @if (Model.HasFaq)
-            {
-                <section id="faq" class="fp-section">
-                    <h2>Quick answers</h2>
-                    <div class="fp-faq">
-                        @{ var faqIndex = 0; }
-                        @foreach (var item in Model.Faq!)
-                        {
-                            <details open="@(faqIndex++ == 0)">
-                                <summary>@item.Question</summary>
-                                <p>@item.Answer.RenderAutoLinks()</p>
-                            </details>
-                        }
-                    </div>
-                </section>
-            }
-
-            @if (Model.HasSources)
-            {
-                <section id="sources" class="fp-section">
-                    <h2>Sources</h2>
-                    <ul class="fp-sources">
-                        @foreach (var src in Model.Sources!)
-                        {
-                            <li>
-                                @if (!string.IsNullOrWhiteSpace(src.Url))
-                                {
-                                    <a href="@src.Url" target="_blank" rel="noopener">@src.Name</a>
-                                }
-                                else
-                                {
-                                    <span>@src.Name</span>
-                                }
-                            </li>
-                        }
-                    </ul>
-                </section>
-            }
-
-            <div class="fp-section">
-                @await Html.PartialAsync("_AuthorBox", Model.AuthorBox)
+            @await Html.PartialAsync("Wc/Symbol/_WcSymTail", wcTail)
             </div>
-
-            <div class="fp-mobile-extras">
-                @await Html.PartialAsync("_RelatedSymbols", Model)
-            </div>
-        </div>
-
-        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-            <div class="sidebar-content">
-                @await Html.PartialAsync("_RelatedSymbols", Model)
-            </div>
-        </aside>
-    </article>
+        </article>
+        @await Html.PartialAsync("Wc/Symbol/_WcSymRail", wcTail)
+    </div>
 </div>
 
 @await Html.PartialAsync("_StructuredData", Model)
 @await Html.PartialAsync("_Scripts")
 
-<script>
-    document.querySelectorAll('.js-flag-color-copy').forEach(button => {
-        button.addEventListener('click', async function () {
-            const value = this.dataset.copyValue;
-            const label = this.querySelector('.js-copy-label');
-            if (!value) return;
-            try {
-                await navigator.clipboard.writeText(value);
-                if (label) {
-                    label.textContent = 'copied';
-                    setTimeout(() => { label.textContent = 'copy'; }, 1400);
-                }
-            } catch (error) {
-                console.error('Failed to copy flag color value', error);
-            }
-        });
-    });
-</script>
 
 @functions {
     private Microsoft.AspNetCore.Html.IHtmlContent SimilarFlagsBlock(List<FlagSimilar> flags, string stateName)
@@ -503,14 +334,14 @@
         var sb = new System.Text.StringBuilder();
         var enc = System.Text.Encodings.Web.HtmlEncoder.Default;
         var heading = string.IsNullOrWhiteSpace(stateName) ? "Similar flags" : $"Flags that look like {stateName}’s";
-        sb.Append("<section id=\"similar-flags\" class=\"fp-section\"><h2>").Append(enc.Encode(heading)).Append("</h2><div class=\"fp-similar\">");
+        sb.Append("<section id=\"similar-flags\" class=\"wc-sym-section\"><h2>").Append(enc.Encode(heading)).Append("</h2><div class=\"wc-sym-similar\">");
         foreach (var f in flags)
         {
             var hasUrl = !string.IsNullOrWhiteSpace(f.Url);
-            sb.Append(hasUrl ? $"<a class=\"fp-similar-card\" href=\"{enc.Encode(f.Url)}\">" : "<div class=\"fp-similar-card\">");
-            sb.Append("<div class=\"fp-similar-img\"><img src=\"").Append(enc.Encode(Images.Card(f.Image, 480)))
+            sb.Append(hasUrl ? $"<a class=\"wc-sym-similar__card\" href=\"{enc.Encode(f.Url)}\">" : "<div class=\"wc-sym-similar__card\">");
+            sb.Append("<div class=\"wc-sym-similar__img\"><img src=\"").Append(enc.Encode(Images.Card(f.Image, 480)))
               .Append("\" alt=\"").Append(enc.Encode($"{f.Name} flag")).Append("\" loading=\"lazy\" /></div>");
-            sb.Append("<div class=\"fp-similar-body\"><strong>").Append(enc.Encode(f.Name)).Append("</strong>");
+            sb.Append("<div class=\"wc-sym-similar__body\"><strong>").Append(enc.Encode(f.Name)).Append("</strong>");
             if (!string.IsNullOrWhiteSpace(f.Note)) { sb.Append("<span>").Append(enc.Encode(f.Note)).Append("</span>"); }
             sb.Append("</div>").Append(hasUrl ? "</a>" : "</div>");
         }

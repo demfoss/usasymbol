@@ -1,35 +1,43 @@
 @model USASymbol.Models.ViewModels.StateViewModel
-@inject IImageUrlService Images
+@* Rail links on the state page (White Cube rail list: plain links only, see ad contract). *@
 @{
     var isFederalDistrict = string.Equals(Model.State.Abbreviation, "DC", StringComparison.OrdinalIgnoreCase);
     var name = Model.State.Name;
     var slug = Model.State.Slug;
+    var links = new List<(string Title, string Sub, string Href, string Icon)>
+    {
+        ("Cost of living & moving guide", $"Living in {name}", $"/states/{slug}/living", "fa-house-chimney"),
+    };
+    if (!isFederalDistrict)
+    {
+        links.Add(("Counties & population", $"{name} counties", $"/states/{slug}/counties", "fa-table-cells"));
+        links.Add(($"States that border {name}", "Borders guide", $"/states/{slug}/borders", "fa-border-all"));
+        links.Add(($"Common last names in {name}", "Surnames guide", $"/states/{slug}/surnames", "fa-signature"));
+    }
+    links.Add(("Interactive county map", $"Map of {name}", $"/states/{slug}/map", "fa-map-location-dot"));
 }
-<div class="st-side-card">
-    <h2 class="st-eyebrow">More on @name</h2>
-    <ul class="st-more-list">
-        <li><a href="/states/@slug/living">Cost of living &amp; moving guide <span aria-hidden="true">→</span></a></li>
-        @if (!isFederalDistrict)
-        {
-            <li><a href="/states/@slug/counties">Counties &amp; population <span aria-hidden="true">→</span></a></li>
-            <li><a href="/states/@slug/borders">States that border @name <span aria-hidden="true">→</span></a></li>
-            <li><a href="/states/@slug/surnames">Common last names in @name <span aria-hidden="true">→</span></a></li>
-        }
-        <li><a href="/states/@slug/map">Interactive county map <span aria-hidden="true">→</span></a></li>
-    </ul>
-</div>
+<nav class="wc-sp-rail__sec" aria-label="More on @name">
+    <h2 class="wc-sp-rail__title">More on @name</h2>
+    @foreach (var l in links)
+    {
+        <a class="wc-sp-rail__item" href="@l.Href">
+            <span class="wc-sp-rail__ico" aria-hidden="true"><i class="fa-solid @l.Icon"></i></span>
+            <span class="wc-sp-rail__body"><span class="wc-sp-rail__n">@l.Title</span><span class="wc-sp-rail__s">@l.Sub</span></span>
+        </a>
+    }
+</nav>
 
 @if (Model.CompareStates.Any())
 {
-    <div class="st-side-card st-compare">
-        <h2>Compare @name</h2>
-        <div class="st-compare-pills">
+    <nav class="wc-sp-rail__sec" aria-label="Compare @name">
+        <h2 class="wc-sp-rail__title">Compare @name</h2>
+        <div class="wc-sp-rail__pills">
             @foreach (var rs in Model.CompareStates.Take(6))
             {
                 var pairSlug = string.Compare(slug, rs.Slug, StringComparison.Ordinal) < 0 ? $"{slug}-vs-{rs.Slug}" : $"{rs.Slug}-vs-{slug}";
                 <a href="/compare/@pairSlug">vs @rs.Name</a>
             }
         </div>
-        <a class="st-compare-any" href="/compare-states">Pick any state <span aria-hidden="true">→</span></a>
-    </div>
+        <a class="wc-sp-rail__more" href="/compare-states" style="margin-top:12px">Pick any state →</a>
+    </nav>
 }

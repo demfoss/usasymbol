@@ -1,9 +1,10 @@
+@using USASymbol.Models.ViewModels.Wc
 @using System.Text.Json
 @using USASymbol.Services.Content
 
 @{
     Layout = "_Layout";
-    ViewData["BodyClass"] = "tools-surface";
+    ViewData["Wc"] = true;
 
     var states = (List<UsStateRef>)(ViewBag.States ?? new List<UsStateRef>());
     var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -11,56 +12,51 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/tools.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/wc-tools.css" asp-append-version="true" />
 }
 
-<div class="tl-page">
-    <section class="tl-hero">
-        <div class="tl-shell">
-            <nav class="tl-breadcrumb" aria-label="Breadcrumb">
-                <a href="/">Home</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <a href="/tools">Tools</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span aria-current="page">State Abbreviation Finder</span>
-            </nav>
-            <p class="tl-eyebrow"><span></span> Tools</p>
-            <h1>State Abbreviation <em>Finder</em></h1>
-            <p class="tl-lede">
-                Search any of the 50 states to find its official two-letter postal
-                abbreviation, or search an abbreviation to find the state.
-            </p>
-        </div>
-    </section>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Tools", "/tools"), new WcCrumb("State Abbreviation Finder") })
+</div>
 
-    <article class="tl-shell page-shell-2col">
-    <section class="article-content min-w-0">
+<section class="wc-container hb-head hb-head--tool">
+    <h1>State Abbreviation Finder</h1>
+    <p class="wc-lead">Search any of the 50 states to find its official two-letter postal abbreviation, or search an abbreviation to find the state.</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wt-tool">
+        <div class="wt-panel">
         @await Html.PartialAsync("_ToolPart", "state-abbr:head")
-        <input type="text" id="abbr-search" class="tl-abbr-search" placeholder="Search a state or abbreviation…" autocomplete="off" />
+        <label class="wc-sr" for="abbr-search">Search a state or abbreviation</label>
+        <input type="search" id="abbr-search" class="wc-input wt-abbr-search" placeholder="Search a state or abbreviation…" autocomplete="off" />
         @await Html.PartialAsync("_ToolPart", "state-abbr:try")
 
-        <div class="tl-abbr-table-wrap">
-            <table class="tl-abbr-table" id="abbr-table">
+        <div class="wc-table-wrap wt-abbr-wrap" role="region" tabindex="0" aria-label="State abbreviations table">
+            <table class="wc-table wt-abbr-table" id="abbr-table">
+                <caption class="wc-sr">U.S. states and their two-letter postal abbreviations</caption>
                 <thead>
                     <tr>
-                        <th>State</th>
-                        <th>Abbreviation</th>
-                        <th></th>
+                        <th scope="col">State</th>
+                        <th scope="col">Abbreviation</th>
+                        <th scope="col"><span class="wc-sr">Copy</span></th>
                     </tr>
                 </thead>
                 <tbody id="abbr-tbody"></tbody>
             </table>
-            <div class="tl-abbr-no-match hidden" id="abbr-no-match">No states match your search.</div>
+            <div class="wt-note" hidden id="abbr-no-match">No states match your search.</div>
+        </div>
         </div>
         @await Html.PartialAsync("_ToolPart", "state-abbr:extras")
-    </section>
+            </div>
+    </article>
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>
 
 <script>

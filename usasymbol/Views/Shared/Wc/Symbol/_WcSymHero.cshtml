@@ -1,0 +1,254 @@
+@model USASymbol.Models.ViewModels.Wc.WcSymHero
+@using USASymbol.Extensions
+@using USASymbol.Models.ViewModels.Wc
+@inject IImageUrlService Images
+@*
+    State symbol hero (White Cube, mockup html/SymbolDetail.dc.html): crumbs, exhibit on a plinth
+    (left) + label (right), then the "On this page" anchor tabs (not sticky: ad contract).
+    Exhibit kinds: flag | photo | contain | text | swatch. A broken image swaps to the text exhibit client-side.
+*@
+@{
+    var h = Model;
+    var pg = h.Page;
+    var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    var hasImage = !string.IsNullOrWhiteSpace(h.ImageUrl) && (h.Exhibit is "flag" or "photo" or "contain");
+    var kind = hasImage || h.Exhibit is "text" or "swatch" ? h.Exhibit : "text";
+    var fallbackText = !string.IsNullOrWhiteSpace(h.Text) ? h.Text : (pg.Symbol?.Name ?? h.H1);
+    var plinthStyle = kind == "swatch" && !string.IsNullOrWhiteSpace(h.Swatch) ? $"--wc-sym-plinth:{h.Swatch}" : null;
+    var srcset = hasImage ? string.Join(", ", $"{Images.Hero(h.ImageUrl, 480)} 480w", $"{Images.Hero(h.ImageUrl, 768)} 768w", $"{Images.Hero(h.ImageUrl, 1200)} 1200w") : "";
+    var crumbs = h.Crumbs;
+    // Quick-fact icons: one icon = one meaning site-wide (see the QA report icon map).
+    static string FactIcon(string? label)
+    {
+        var l = (label ?? "").ToLowerInvariant();
+        if (System.Text.RegularExpressions.Regex.IsMatch(l, @"adopt|year|since|designated|date|introduced|enacted")) return "fa-calendar-days";
+        if (l.Contains("scientific") || l.Contains("species") || l.Contains("genus") || l.Contains("family")) return "fa-flask";
+        if (l.Contains("law") || l.Contains("statute") || l.Contains("legislation") || l.Contains("code")) return "fa-scale-balanced";
+        if (l.Contains("status") || l.Contains("designation") || l.Contains("official")) return "fa-circle-check";
+        if (l.Contains("nickname")) return "fa-tag";
+        if (l.Contains("state")) return "fa-location-dot";
+        if (l.Contains("habitat") || l.Contains("range") || l.Contains("region") || l.Contains("found") || l.Contains("native")) return "fa-map-location-dot";
+        if (l.Contains("size") || l.Contains("length") || l.Contains("height") || l.Contains("weight") || l.Contains("wingspan")) return "fa-ruler";
+        if (l.Contains("color") || l.Contains("colour")) return "fa-palette";
+        if (l.Contains("bloom") || l.Contains("season")) return "fa-seedling";
+        if (l.Contains("diet") || l.Contains("food") || l.Contains("eats")) return "fa-utensils";
+        if (l.Contains("lifespan") || l.Contains("age") || l.Contains("period") || l.Contains("era")) return "fa-hourglass-half";
+        if (l.Contains("author") || l.Contains("composer") || l.Contains("lyric") || l.Contains("designer") || l.Contains("written") || l.Contains("sponsor") || l.Contains("proposed")) return "fa-user-pen";
+        if (l.Contains("language") || l.Contains("translation") || l.Contains("meaning")) return "fa-language";
+        if (l.Contains("motto") || l.Contains("text") || l.Contains("words")) return "fa-quote-left";
+        return "fa-circle-info";
+    }
+    // Eyebrow must not repeat the breadcrumbs (owner rule): drop parts such as the state name or "State Bird"
+    // when the crumbs already say "Alabama" / "Bird"; keep only extra meta ("Since 1927", "National symbol").
+    string Core(string v) => System.Text.RegularExpressions.Regex.Replace(v.ToLowerInvariant(), @"\b(official|state|the|u\.s\.|us)\b|[^a-z0-9]+", "");
+    var crumbCores = crumbs.Select(c => Core(c.Title ?? "")).Where(c => c.Length > 0).ToHashSet();
+    var eyebrow = string.Join(" · ", (h.Eyebrow ?? "").Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Where(part => !crumbCores.Contains(Core(part))));
+    var wordLen = (fallbackText ?? "").Length;
+    // Step the size down for long phrases and for long single words ("Yellowhammer"), so no word breaks mid-way.
+    var longestWord = (fallbackText ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Length).DefaultIfEmpty(0).Max();
+    var wordSize = wordLen > 44 || longestWord > 14 ? " wc-sym-word--l" : wordLen > 22 || longestWord > 9 ? " wc-sym-word--m" : "";
+}
+
+<div class="wc-container wc-crumbs-bar">
+    @if (crumbs.Count > 0)
+    {
+        <nav class="wc-crumbs" aria-label="Breadcrumb">
+            <ol role="list">
+                @for (var i = 0; i < crumbs.Count; i++)
+                {
+                    var c = crumbs[i];
+                    var last = i == crumbs.Count - 1;
+                    if (i > 0)
+                    {
+                        <li class="wc-crumbs__sep" aria-hidden="true">/</li>
+                    }
+                    if (last && !string.IsNullOrWhiteSpace(c.Href))
+                    {
+                        @* Singular type ("Flag") per plan, still linking to its list page (SEO cross-link). *@
+                        <li class="wc-sym-crumb-last"><a href="@c.Href">@c.Title</a></li>
+                    }
+                    else if (last)
+                    {
+                        <li class="wc-sym-crumb-last" aria-current="page">@c.Title</li>
+                    }
+                    else if (string.IsNullOrWhiteSpace(c.Href))
+                    {
+                        <li>@c.Title</li>
+                    }
+                    else
+                    {
+                        <li><a href="@c.Href">@c.Title</a></li>
+                    }
+                }
+            </ol>
+        </nav>
+    }
+</div>
+
+<section class="wc-container wc-sym-hero">
+    <div class="wc-sym-exhibit">
+        <figure class="wc-sym-plinth wc-sym-plinth--@kind" style="@plinthStyle">
+            @if (!string.IsNullOrWhiteSpace(h.Tag))
+            {
+                <span class="wc-sym-tag">@h.Tag</span>
+            }
+
+            @if (hasImage && kind == "flag")
+            {
+                <div class="wc-sym-flagcard">
+                    <img src="@Images.Hero(h.ImageUrl, 1200)" srcset="@srcset" sizes="(max-width: 1023px) 90vw, 520px"
+                         alt="@h.ImageAlt" width="@h.ImageWidth" height="@h.ImageHeight" loading="eager" fetchpriority="high"
+                         onerror="this.closest('.wc-sym-plinth').classList.add('is-noimg')" />
+                </div>
+            }
+            else if (hasImage)
+            {
+                <img class="wc-sym-photo" src="@Images.Hero(h.ImageUrl, 1200)" srcset="@srcset" sizes="(max-width: 1023px) 100vw, 660px"
+                     alt="@h.ImageAlt" width="@h.ImageWidth" height="@h.ImageHeight" loading="eager" fetchpriority="high"
+                     onerror="this.closest('.wc-sym-plinth').classList.add('is-noimg')" />
+            }
+
+            @if (kind == "swatch" && h.Palette.Count > 1)
+            {
+                <ul class="wc-sym-palette" aria-label="Colors">
+                    @foreach (var c in h.Palette)
+                    {
+                        <li><span class="wc-sym-palette__chip" style="background:@c.Hex" aria-hidden="true"></span><span class="wc-sym-palette__name">@c.Name</span></li>
+                    }
+                </ul>
+            }
+
+            @if (kind == "text" || hasImage)
+            {
+                <div class="wc-sym-word@(wordSize)@(hasImage ? " wc-sym-word--fallback" : "")">
+                    @if (!string.IsNullOrWhiteSpace(h.TextLabel))
+                    {
+                        <span class="wc-sym-word__label">@h.TextLabel</span>
+                    }
+                    <p class="wc-sym-word__text">@if (h.TextQuoted) {<span class="wc-sym-q" aria-hidden="true">“</span>}@fallbackText@if (h.TextQuoted) {<span class="wc-sym-q" aria-hidden="true">”</span>}</p>
+                    @if (!string.IsNullOrWhiteSpace(h.TextNote))
+                    {
+                        <p class="wc-sym-word__note">@h.TextNote</p>
+                    }
+                </div>
+            }
+
+            <span class="wc-sym-badge" aria-hidden="true"><i class="fa-solid @h.Icon"></i></span>
+        </figure>
+        @if (!string.IsNullOrWhiteSpace(h.Credit))
+        {
+            <p class="wc-sym-credit">@h.Credit.RenderAutoLinks()</p>
+        }
+    </div>
+
+    <div class="wc-sym-label">
+        @if (!string.IsNullOrWhiteSpace(eyebrow))
+        {
+            <span class="wc-sym-eyebrow">@eyebrow</span>
+        }
+        <h1 class="wc-sym-h1">@h.H1</h1>
+        @if (!string.IsNullOrWhiteSpace(h.H1Note))
+        {
+            <p class="wc-sym-sci">@h.H1Note</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(h.H1Sub))
+        {
+            <p class="wc-sym-sub">@h.H1Sub</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(h.Lead))
+        {
+            <p class="wc-sym-lead">@h.Lead</p>
+        }
+
+        @if (h.Facts.Count > 0)
+        {
+            <dl class="wc-sym-facts" aria-label="Key facts">
+                @foreach (var f in h.Facts)
+                {
+                    <div>
+                        <dt><i class="fa-solid @FactIcon(f.Label)" aria-hidden="true"></i>@f.Label</dt>
+                        <dd>@if (!string.IsNullOrWhiteSpace(f.Url)) { <a href="@f.Url">@f.Value</a> } else { @f.Value.RenderAutoLinks() }</dd>
+                    </div>
+                }
+            </dl>
+        }
+
+        @if (h.Specs.Count > 0)
+        {
+            <div class="wc-sym-specs">
+                @foreach (var s in h.Specs)
+                {
+                    <button type="button" class="wc-sym-spec" data-wc-sym-copy="@s.Value" aria-label="Copy @s.Label @s.Value">
+                        <span class="wc-sym-spec__k">@s.Label<span class="wc-sym-spec__state">Copy</span></span>
+                        <span class="wc-sym-spec__v">@s.Value</span>
+                    </button>
+                }
+            </div>
+            <p class="wc-sr" aria-live="polite" data-wc-sym-live></p>
+            @if (!string.IsNullOrWhiteSpace(h.SpecsNote))
+            {
+                <p class="wc-sym-small">@h.SpecsNote</p>
+            }
+        }
+
+        @if (!string.IsNullOrWhiteSpace(h.AudioSrc))
+        {
+            <div class="wc-sym-listen">
+                <span class="wc-sym-small">@(h.AudioLabel ?? "Listen")</span>
+                <audio controls preload="none" aria-label="@(h.AudioLabel ?? "Listen")"><source src="@h.AudioSrc" type="audio/mpeg" /></audio>
+            </div>
+        }
+
+        @if (h.Buttons.Count > 0)
+        {
+            <div class="wc-sym-buttons" id="download">
+                @foreach (var b in h.Buttons)
+                {
+                    if (b.Items?.Count > 0)
+                    {
+                        <details class="wc-sym-menu">
+                            <summary class="wc-btn">@b.Label <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <ul role="list">
+                                @foreach (var it in b.Items)
+                                {
+                                    <li><a href="@it.Href" download="@it.Download">@it.Label</a></li>
+                                }
+                            </ul>
+                        </details>
+                        continue;
+                    }
+                    <a class="wc-btn@(b.Primary ? " wc-btn--primary" : "")" href="@b.Href" download="@b.Download"
+                       target="@(b.External ? "_blank" : null)" rel="@(b.External ? "noopener" : null)">@if (!string.IsNullOrWhiteSpace(b.Icon)) {<i class="fa-solid @b.Icon" aria-hidden="true"></i>} @b.Label</a>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(h.ButtonsNote))
+            {
+                <p class="wc-sym-small">@h.ButtonsNote</p>
+            }
+        }
+
+        <div class="wc-sym-meta" data-nosnippet>
+            <span>Reviewed by <a href="@WcSite.ReviewerHref">@WcSite.Reviewer</a></span>
+            @if (pg.DateModified.HasValue)
+            {
+                <span aria-hidden="true">·</span>
+                <span>Updated <time datetime="@pg.DateModified.Value.ToString("yyyy-MM-dd")">@pg.DateModified.Value.ToString("MMM d, yyyy", us)</time></span>
+            }
+            <span aria-hidden="true">·</span>
+            @await Html.PartialAsync("_CiteButton", pg)
+        </div>
+    </div>
+</section>
+
+@if (h.Tabs.Count > 1)
+{
+    <nav class="wc-sym-tabs" aria-label="On this page">
+        <ul role="list" class="wc-container">
+            @for (var i = 0; i < h.Tabs.Count; i++)
+            {
+                <li><a href="@h.Tabs[i].Href" aria-current="@(i == 0 ? "true" : null)">@h.Tabs[i].Label</a></li>
+            }
+        </ul>
+    </nav>
+}

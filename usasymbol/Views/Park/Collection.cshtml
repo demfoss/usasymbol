@@ -1,8 +1,10 @@
 @model USASymbol.Models.ViewModels.ParkCollectionViewModel
 @using System.Globalization
+@using USASymbol.Models.ViewModels.Wc
 @inject USASymbol.Services.Images.IImageUrlService Images
 
 @{
+    ViewData["Wc"] = true;
     var config      = Model.Config;
     var parks       = Model.Parks;
     var h1          = Model.PageTitle;
@@ -17,7 +19,6 @@
     var heroAlt   = heroPark?.Media.HeroAlt ?? h1;
 
     ViewData["OgType"]    = "article";
-    ViewData["BodyClass"] = "symbols-surface";
     if (!string.IsNullOrWhiteSpace(heroImage))
         ViewData["OgImage"] = heroImage;
 
@@ -27,7 +28,7 @@
             string.Equals(f.Label, label, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
 
     string ParkArea(ParkContent p) =>
-        p.Stats.AreaAcres > 0 ? $"{p.Stats.AreaAcres:N0} acres" :
+        p.Stats.AreaAcres > 0 ? p.Stats.AreaAcres.ToString("N0", CultureInfo.InvariantCulture) + " acres" :
         Fact(p, "Area") is { Length: > 0 } qa ? qa : "—";
 
     string ParkEstablished(ParkContent p) =>
@@ -81,12 +82,12 @@
     string PrimaryClass(ParkContent p)
     {
         if (config.FilterField == "free" || (config.SortBy == "name" && string.IsNullOrEmpty(config.FilterField)))
-            return !p.Filters.HasEntranceFee ? "text-emerald-700 font-semibold" : "text-slate-700";
+            return !p.Filters.HasEntranceFee ? "wc-pk-strong" : "";
         if (config.FilterField == "pets_allowed")
-            return p.Filters.PetsAllowed == "full" ? "text-blue-700 font-semibold" : "text-slate-700";
+            return p.Filters.PetsAllowed == "full" ? "wc-pk-strong" : "";
         if (config.FilterField == "dark_sky")
-            return p.Filters.DarkSky ? "text-indigo-700 font-semibold" : "text-slate-400";
-        return "text-slate-700";
+            return p.Filters.DarkSky ? "wc-pk-strong" : "wc-pk-muted";
+        return "";
     }
 
     // Secondary columns — don't show if it's already the primary
@@ -95,564 +96,393 @@
     bool showVisitorsCol = config.SortBy != "visitation_rank";
 }
 
-@* ── Hero — mirrors Detail.cshtml exactly ──────────────────────────────── *@
-<header class="relative overflow-hidden" style="height: clamp(340px, 60vh, 660px)">
-
-    @if (!string.IsNullOrWhiteSpace(heroImage))
-    {
-        <img src="@Images.Hero(heroImage)"
-             srcset="@Images.HeroSrcSet(heroImage, 800, 1200, 1800)"
-             sizes="100vw"
-             alt="@heroAlt"
-             class="absolute inset-0 h-full w-full object-cover"
-             loading="eager" decoding="async" fetchpriority="high" />
-    }
-    else
-    {
-        <div class="absolute inset-0 bg-gradient-to-br from-green-900 to-emerald-800"></div>
-    }
-
-    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/40"></div>
-
-    @* Breadcrumb inside hero *@
-    <nav class="absolute inset-x-0 top-0 z-10 px-4 py-3 sm:px-6 xl:px-8" aria-label="Breadcrumb">
-        <div class="max-w-[1440px] mx-auto">
-            <ol class="flex flex-wrap items-center gap-1 text-[12px] text-white/70"
-                itemscope itemtype="https://schema.org/BreadcrumbList">
-                <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-                    <a href="/" itemprop="item" class="hover:text-white transition">
-                        <span itemprop="name">Home</span></a>
-                    <meta itemprop="position" content="1" />
-                </li>
-                <li><span class="mx-1 text-white/40">/</span></li>
-                <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-                    <a href="/national-parks" itemprop="item" class="hover:text-white transition">
-                        <span itemprop="name">National Parks</span></a>
-                    <meta itemprop="position" content="2" />
-                </li>
-                <li><span class="mx-1 text-white/40">/</span></li>
-                <li class="text-white/90 font-medium truncate max-w-[60vw]">@h1</li>
-            </ol>
-        </div>
-    </nav>
-
-    @* Title block at bottom *@
-    <div class="absolute bottom-0 inset-x-0 px-4 pb-7 sm:px-6 xl:px-8">
-        <div class="max-w-[1440px] mx-auto">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-white/70">
-                <span class="inline-flex items-center gap-2 text-emerald-300">
-                    <span class="block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                    National Parks
-                </span>
-                @if (parks.Count > 0)
-                {
-                    <span>@parks.Count park@(parks.Count == 1 ? "" : "s")</span>
-                }
-                @if (isStatePage && Model.StateDisplayName != null)
-                {
-                    <span>@Model.StateDisplayName</span>
-                }
-                @if (!string.IsNullOrWhiteSpace(config.Updated))
-                {
-                    <span class="font-normal normal-case tracking-normal text-white/40">Updated @config.Updated</span>
-                }
-            </div>
-
-            <h1 class="text-3xl font-bold tracking-tight text-white leading-tight sm:text-5xl lg:text-[3.5rem]">
-                @h1
-            </h1>
-
-            @* Collection type chips *@
-            @if (!string.IsNullOrWhiteSpace(config.FilterField) || (!isStatePage && config.SortBy != "name"))
-            {
-                <div class="mt-4 hidden sm:flex flex-wrap gap-2">
-                    @if (config.FilterField == "free")
-                    {
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
-                            Free Entry
-                        </span>
-                    }
-                    @if (config.FilterField == "pets_allowed")
-                    {
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
-                            Dogs Welcome
-                        </span>
-                    }
-                    @if (config.FilterField == "dark_sky")
-                    {
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
-                            Dark Sky Certified
-                        </span>
-                    }
-                    @if (config.SortBy == "visitation_rank")
-                    {
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
-                            Ranked by Visitors
-                        </span>
-                    }
-                    @if (config.SortBy == "area_acres")
-                    {
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
-                            Ranked by Area
-                        </span>
-                    }
-                    @if (config.SortBy == "established_year")
-                    {
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
-                            Ranked by Year
-                        </span>
-                    }
-                </div>
-            }
-        </div>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(heroPark?.Media.HeroCredit))
-    {
-        <div class="absolute bottom-2 right-3 text-[10px] text-white/50">Photo: @heroPark.Media.HeroCredit</div>
-    }
-</header>
-
-@* ── Stats strip ─────────────────────────────────────────────────────────── *@
-@if (parks.Count > 0)
-{
-    <div class="bg-white border-b border-slate-100 shadow-sm">
-        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 xl:px-8">
-            <dl class="grid grid-cols-2 sm:grid-cols-4 divide-x divide-slate-100">
-                <div class="px-3 py-5 text-center sm:px-4">
-                    <dd class="text-xl font-bold text-slate-900 leading-tight sm:text-2xl">@parks.Count</dd>
-                    <dt class="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Parks</dt>
-                </div>
-                @if (!isStatePage && statesCount > 1)
-                {
-                    <div class="px-3 py-5 text-center sm:px-4">
-                        <dd class="text-xl font-bold text-slate-900 leading-tight sm:text-2xl">@statesCount</dd>
-                        <dt class="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">States</dt>
-                    </div>
-                }
-                @if (freeCount > 0)
-                {
-                    <div class="px-3 py-5 text-center sm:px-4">
-                        <dd class="text-xl font-bold text-emerald-700 leading-tight sm:text-2xl">@freeCount</dd>
-                        <dt class="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Free Entry</dt>
-                    </div>
-                }
-                @{
-                    var mostVisited = parks.Where(p => p.Stats.VisitationRank == 1).FirstOrDefault()
-                                  ?? parks.Where(p => p.Stats.VisitationRank > 0).OrderBy(p => p.Stats.VisitationRank).FirstOrDefault();
-                    var shortMV = mostVisited?.Name
-                        .Replace(" National Park & Preserve", "")
-                        .Replace(" National Park and Preserve", "")
-                        .Replace(" National Park", "")
-                        .Replace(" National Preserve", "");
-                }
-                @if (mostVisited != null && !string.IsNullOrWhiteSpace(shortMV))
-                {
-                    <div class="px-3 py-5 text-center sm:px-4 col-span-2 sm:col-span-1">
-                        <dd class="text-sm font-bold text-slate-900 leading-tight truncate">@shortMV</dd>
-                        <dt class="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                            @(isStatePage ? "Most Visited" : "#1 Most Visited")
-                        </dt>
-                    </div>
-                }
-            </dl>
-        </div>
-    </div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-guides.css" asp-append-version="true" />
 }
 
-@* ── Body grid ───────────────────────────────────────────────────────────── *@
-<div class="max-w-[1440px] mx-auto px-4 sm:px-6 xl:px-8 pb-20 pt-8">
-    <article class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] xl:gap-12">
+@{
+    var typeLabel = config.FilterField switch
+    {
+        "free"         => ("Free Entry", "fa-ticket"),
+        "pets_allowed" => ("Dogs Welcome", "fa-paw"),
+        "dark_sky"     => ("Dark Sky Certified", "fa-star"),
+        _ when isStatePage => ("", ""),
+        _ => config.SortBy switch
+        {
+            "visitation_rank"  => ("Ranked by Visitors", "fa-users"),
+            "area_acres"       => ("Ranked by Area", "fa-expand"),
+            "established_year" => ("Ranked by Year", "fa-hourglass"),
+            _                  => ("", ""),
+        },
+    };
+    DateTime? updatedDate = DateTime.TryParse(config.Updated, CultureInfo.InvariantCulture, DateTimeStyles.None, out var ud) ? ud : null;
+    var related = new (string Label, string Href, string Icon)[]
+    {
+        ("Most Visited",  "/national-parks/most-visited",  "fa-users"),
+        ("Least Visited", "/national-parks/least-visited", "fa-eye-slash"),
+        ("Largest Parks", "/national-parks/largest",       "fa-expand"),
+        ("Oldest Parks",  "/national-parks/oldest",        "fa-hourglass"),
+        ("Free Entry",    "/national-parks/free",          "fa-ticket"),
+        ("Dog-Friendly",  "/national-parks/dog-friendly",  "fa-paw"),
+        ("Stargazing",    "/national-parks/stargazing",    "fa-star"),
+    };
+    var mostVisited = parks.Where(p => p.Stats.VisitationRank == 1).FirstOrDefault()
+                  ?? parks.Where(p => p.Stats.VisitationRank > 0).OrderBy(p => p.Stats.VisitationRank).FirstOrDefault();
+    var shortMV = mostVisited?.Name
+        .Replace(" National Park & Preserve", "")
+        .Replace(" National Park and Preserve", "")
+        .Replace(" National Park", "")
+        .Replace(" National Preserve", "");
+    var dogFriendly = parks.Count(p => p.Filters.PetsAllowed is "full" or "partial");
+    var darkSky = parks.Count(p => p.Filters.DarkSky);
+}
 
-        @* ── Main column ─────────────────────────────────────────────── *@
-        <div class="article-content min-w-0">
+<div class="wc-container wc-crumbs-bar">
+    <nav class="wc-crumbs" aria-label="Breadcrumb">
+        <ol role="list" itemscope itemtype="https://schema.org/BreadcrumbList">
+            <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <a href="/" itemprop="item"><span itemprop="name">Home</span></a>
+                <meta itemprop="position" content="1" />
+            </li>
+            <li class="wc-crumbs__sep" aria-hidden="true">/</li>
+            <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <a href="/national-parks" itemprop="item"><span itemprop="name">National Parks</span></a>
+                <meta itemprop="position" content="2" />
+            </li>
+            <li class="wc-crumbs__sep" aria-hidden="true">/</li>
+            <li aria-current="page">@h1</li>
+        </ol>
+    </nav>
+</div>
 
-            @* Quick answer *@
-            @if (!string.IsNullOrWhiteSpace(config.QuickAnswer))
+<section class="wc-container wc-sp-hero wc-pk-hero" aria-labelledby="pk-h1">
+    @* State pages have no eyebrow: the state name is already in the breadcrumbs and H1. *@
+    @if (!string.IsNullOrEmpty(typeLabel.Item1))
+    {
+        <p class="wc-pk-eyebrow"><i class="fa-solid @typeLabel.Item2" aria-hidden="true"></i> @typeLabel.Item1</p>
+    }
+    <h1 id="pk-h1">@h1</h1>
+    @if (!string.IsNullOrWhiteSpace(config.QuickAnswer))
+    {
+        <p class="wc-lead"><strong>Quick answer: </strong>@config.QuickAnswer</p>
+    }
+    @if (updatedDate.HasValue)
+    {
+        @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Updated = updatedDate })
+    }
+    else if (!string.IsNullOrWhiteSpace(config.Updated))
+    {
+        <p class="wc-meta">Updated @config.Updated</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(heroImage))
+    {
+        <figure class="wc-pk-herofig">
+            <img src="@Images.Hero(heroImage)" srcset="@Images.HeroSrcSet(heroImage, 800, 1200, 1800)" sizes="(min-width: 1280px) 1216px, 100vw" alt="@heroAlt" width="1216" height="608" loading="eager" decoding="async" fetchpriority="high" />
+            <figcaption><span>@heroPark?.Name</span>@if (!string.IsNullOrWhiteSpace(heroPark?.Media.HeroCredit)) {<span class="wc-pk-credit">Photo: @heroPark.Media.HeroCredit</span>}</figcaption>
+        </figure>
+    }
+    @if (parks.Count > 0)
+    {
+        <dl class="wc-stats wc-gd-stats wc-pk-stats" aria-label="Collection stats">
+            <div class="wc-stat">
+                <dt class="wc-stat__label"><i class="fa-solid fa-tree" aria-hidden="true"></i> Parks</dt>
+                <dd class="wc-stat__sub wc-sp-statv">@parks.Count</dd>
+            </div>
+            @if (!isStatePage && statesCount > 1)
             {
-                <section class="mb-6">
-                    <div class="border border-slate-200/80 bg-white/55 px-5 py-5 sm:px-6">
-                        <p class="text-[15px] leading-7 text-slate-700">
-                            <span class="font-semibold text-emerald-700">Quick answer: </span>@config.QuickAnswer
-                        </p>
-                    </div>
-                </section>
+                <div class="wc-stat">
+                    <dt class="wc-stat__label"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> States</dt>
+                    <dd class="wc-stat__sub wc-sp-statv">@statesCount</dd>
+                </div>
             }
-
-            @* Intro *@
-            @if (!string.IsNullOrWhiteSpace(config.Intro))
+            @if (freeCount > 0)
             {
-                <p class="mb-8 text-[17px] leading-[30px] text-slate-600">@config.Intro</p>
+                <div class="wc-stat">
+                    <dt class="wc-stat__label"><i class="fa-solid fa-ticket" aria-hidden="true"></i> Free Entry</dt>
+                    <dd class="wc-stat__sub wc-sp-statv">@freeCount</dd>
+                </div>
             }
-
-            @* Map *@
-            @if (parks.Count > 0)
+            @if (mostVisited != null && !string.IsNullOrWhiteSpace(shortMV))
             {
-                <section class="mb-10 scroll-mt-32" id="map">
-                    <h2 class="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Map</h2>
-                    @await Html.PartialAsync("_ParkCollectionMap", parks)
-                </section>
+                <div class="wc-stat">
+                    <dt class="wc-stat__label"><i class="fa-solid fa-users" aria-hidden="true"></i> @(isStatePage ? "Most Visited" : "#1 Most Visited")</dt>
+                    <dd class="wc-stat__sub wc-sp-statv">@shortMV</dd>
+                </div>
             }
+        </dl>
+    }
+</section>
 
-            @* ── Table ────────────────────────────────────────────────── *@
-            @if (parks.Count > 0)
-            {
-                <section class="mb-10 scroll-mt-32" id="all-parks">
-                    <h2 class="content-h2 mb-4">@h1</h2>
-                    <div class="border border-slate-200/80 overflow-hidden">
-                        <table class="w-full text-sm" aria-label="@h1">
-                            <thead>
-                                <tr class="bg-slate-50/80 border-b border-slate-200 text-left">
-                                    <th class="px-3 py-3 font-semibold text-slate-500 text-[11px] uppercase tracking-[0.1em] w-8">#</th>
-                                    <th class="px-3 py-3 font-semibold text-slate-500 text-[11px] uppercase tracking-[0.1em]">Park</th>
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+
+    @if (!string.IsNullOrWhiteSpace(config.Intro))
+    {
+        <div class="wc-prose wc-sp-prose"><p>@config.Intro</p></div>
+    }
+
+    @if (parks.Count > 0)
+    {
+        <section id="map" class="wc-sp-sec" aria-labelledby="pk-map-h">
+            <h2 id="pk-map-h">Map</h2>
+            @await Html.PartialAsync("_ParkCollectionMap", parks)
+        </section>
+
+        <section id="all-parks" class="wc-sp-sec" aria-labelledby="pk-all-h">
+            <h2 id="pk-all-h">@h1</h2>
+            <div class="wc-table-block">
+                <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@h1">
+                    <table class="wc-table wc-pk-colltable">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="is-right">#</th>
+                                <th scope="col">Park</th>
+                                @if (!isStatePage)
+                                {
+                                    <th scope="col" class="wc-hide-m">State</th>
+                                }
+                                @if (showEstCol)
+                                {
+                                    <th scope="col" class="wc-hide-m">Est.</th>
+                                }
+                                @if (showAreaCol && showVisitorsCol)
+                                {
+                                    <th scope="col" class="wc-hide-m">Area</th>
+                                }
+                                <th scope="col" class="is-right">@PrimaryHeader</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < parks.Count; i++)
+                            {
+                                var park = parks[i];
+                                var flagSrc = !string.IsNullOrWhiteSpace(park.Location.StateCode)
+                                    ? $"/images/states/flags/small/{park.Location.StateCode.ToLower()}.webp"
+                                    : "";
+                                <tr>
+                                    <td class="wc-num is-right wc-pk-muted">@(i + 1)</td>
+                                    <th scope="row">
+                                        <span class="wc-pk-parkcell">
+                                            @if (!string.IsNullOrWhiteSpace(park.Media.HeroImage))
+                                            {
+                                                <img src="@Images.Crop(park.Media.HeroImage, 112, 80)" alt="@park.Media.HeroAlt" loading="lazy" decoding="async" width="56" height="40" />
+                                            }
+                                            else
+                                            {
+                                                <span class="wc-pk-parkcell__ph" aria-hidden="true"><i class="fa-solid fa-tree"></i></span>
+                                            }
+                                            <span>
+                                                <a href="/national-parks/@park.Slug">@park.Name</a>
+                                                @if (!isStatePage)
+                                                {
+                                                    <span class="wc-pk-mnote">@park.Location.State</span>
+                                                }
+                                            </span>
+                                        </span>
+                                    </th>
                                     @if (!isStatePage)
                                     {
-                                        <th class="px-3 py-3 font-semibold text-slate-500 text-[11px] uppercase tracking-[0.1em] hidden sm:table-cell">State</th>
+                                        <td class="wc-hide-m">
+                                            <span class="wc-pk-flagcell">
+                                                @if (!string.IsNullOrWhiteSpace(flagSrc))
+                                                {
+                                                    <img src="@flagSrc" alt="@park.Location.State flag" loading="lazy" width="20" height="14" />
+                                                }
+                                                <span>@park.Location.State</span>
+                                            </span>
+                                        </td>
                                     }
-                                    @* Secondary cols — only when they're not the primary metric *@
                                     @if (showEstCol)
                                     {
-                                        <th class="px-3 py-3 font-semibold text-slate-500 text-[11px] uppercase tracking-[0.1em] hidden md:table-cell">Est.</th>
+                                        <td class="wc-hide-m wc-num">@ParkEstablished(park)</td>
                                     }
                                     @if (showAreaCol && showVisitorsCol)
                                     {
-                                        <th class="px-3 py-3 font-semibold text-slate-500 text-[11px] uppercase tracking-[0.1em] hidden lg:table-cell">Area</th>
+                                        <td class="wc-hide-m wc-pk-nowrap">@ParkArea(park)</td>
                                     }
-                                    @* Primary metric — always visible, right-aligned *@
-                                    <th class="px-3 py-3 font-semibold text-slate-500 text-[11px] uppercase tracking-[0.1em] text-right">@PrimaryHeader</th>
+                                    <td class="is-right wc-pk-nowrap @PrimaryClass(park)">@PrimaryValue(park)</td>
                                 </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                @for (int i = 0; i < parks.Count; i++)
-                                {
-                                    var park = parks[i];
-                                    var flagSrc = !string.IsNullOrWhiteSpace(park.Location.StateCode)
-                                        ? $"/images/states/flags/small/{park.Location.StateCode.ToLower()}.webp"
-                                        : "";
-                                    <tr class="hover:bg-slate-50/60 transition-colors">
-                                        <td class="px-3 py-3 text-slate-400 font-mono text-[12px] tabular-nums">@(i + 1)</td>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
 
-                                        @* Park cell: photo + name *@
-                                        <td class="px-3 py-2.5">
-                                            <div class="flex items-center gap-2.5">
-                                                @if (!string.IsNullOrWhiteSpace(park.Media.HeroImage))
-                                                {
-                                                    <img src="@Images.Crop(park.Media.HeroImage, 112, 80)"
-                                                         alt="@park.Media.HeroAlt"
-                                                         class="w-14 h-10 object-cover shrink-0 hidden sm:block"
-                                                         loading="lazy" decoding="async" width="56" height="40" />
-                                                }
-                                                else
-                                                {
-                                                    <div class="w-14 h-10 shrink-0 hidden sm:flex items-center justify-center bg-green-50">
-                                                        <i class="fa-solid fa-mountain-sun text-green-300 text-xs"></i>
-                                                    </div>
-                                                }
-                                                <div>
-                                                    <a href="/national-parks/@park.Slug"
-                                                       class="font-semibold text-slate-900 hover:text-emerald-700 transition leading-snug text-[13px]">
-                                                        @park.Name
-                                                    </a>
-                                                    @* State shown inline on mobile (no State col) *@
-                                                    <div class="text-[11px] text-slate-400 sm:hidden mt-0.5">@park.Location.State</div>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        @* State with flag (ranking pages only) *@
-                                        @if (!isStatePage)
-                                        {
-                                            <td class="px-3 py-3 text-[13px] text-slate-600 hidden sm:table-cell">
-                                                <div class="flex items-center gap-1.5">
-                                                    @if (!string.IsNullOrWhiteSpace(flagSrc))
-                                                    {
-                                                        <img src="@flagSrc" alt="@park.Location.State flag"
-                                                             class="w-5 h-[14px] object-cover shrink-0 opacity-90"
-                                                             loading="lazy" width="20" height="14" />
-                                                    }
-                                                    <span>@park.Location.State</span>
-                                                </div>
-                                            </td>
-                                        }
-
-                                        @* Est. secondary (only when not primary) *@
-                                        @if (showEstCol)
-                                        {
-                                            <td class="px-3 py-3 text-slate-500 text-[12px] hidden md:table-cell tabular-nums">@ParkEstablished(park)</td>
-                                        }
-
-                                        @* Area secondary (only when not primary, and when we're not already showing visitors as secondary) *@
-                                        @if (showAreaCol && showVisitorsCol)
-                                        {
-                                            <td class="px-3 py-3 text-slate-500 text-[12px] hidden lg:table-cell tabular-nums">@ParkArea(park)</td>
-                                        }
-
-                                        @* Primary metric — always visible *@
-                                        <td class="px-3 py-3 text-right text-[12px] font-medium whitespace-nowrap @PrimaryClass(park)">
-                                            @PrimaryValue(park)
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            }
-
-            @* ── Park profiles / cards ────────────────────────────────── *@
-            @if (parks.Count > 0)
-            {
-                <section class="scroll-mt-32" id="profiles">
-                    <h2 class="content-h2 mb-6">
-                        @if (!isStatePage && cardsLimit < parks.Count)
-                        {
-                            @:Top @cardsLimit — @h1
-                        }
-                        else if (isStatePage && Model.StateDisplayName != null)
-                        {
-                            @:All @parks.Count National Parks in @Model.StateDisplayName
-                        }
-                        else
-                        {
-                            @:Park Profiles
-                        }
-                    </h2>
-
-                    <div class="space-y-8">
-                        @for (int i = 0; i < cardParks.Count; i++)
-                        {
-                            var park = cardParks[i];
-                            var established = ParkEstablished(park);
-                            var area        = ParkArea(park);
-                            var visitors    = ParkVisitors(park);
-                            var fee         = ParkFee(park);
-                            var overview    = park.IntroText ?? park.SectionOverview ?? "";
-
-                            <article class="border border-slate-200/80 bg-white/55 overflow-hidden" id="park-@park.Slug">
-
-                                @* Heading above photo *@
-                                <div class="px-5 pt-5 pb-3 flex items-baseline gap-3 sm:px-6">
-                                    @if (showRank)
-                                    {
-                                        <span class="text-2xl font-black text-emerald-700 tabular-nums shrink-0 leading-none">@(i + 1).</span>
-                                    }
-                                    <h3 class="text-[18px] font-bold text-slate-900 leading-snug">
-                                        <a href="/national-parks/@park.Slug" class="hover:text-emerald-700 transition">@park.Name</a>
-                                    </h3>
-                                </div>
-
-                                @* Location tag (non-state pages only) *@
+        <section id="profiles" class="wc-sp-sec" aria-labelledby="pk-prof-h">
+            <h2 id="pk-prof-h">
+                @if (!isStatePage && cardsLimit < parks.Count)
+                {
+                    @:Top @cardsLimit — @h1
+                }
+                else if (isStatePage && Model.StateDisplayName != null)
+                {
+                    @:All @parks.Count National Parks in @Model.StateDisplayName
+                }
+                else
+                {
+                    @:Park Profiles
+                }
+            </h2>
+            <ol class="wc-pk-profiles" role="list">
+                @for (int i = 0; i < cardParks.Count; i++)
+                {
+                    var park = cardParks[i];
+                    var established = ParkEstablished(park);
+                    var area        = ParkArea(park);
+                    var visitors    = ParkVisitors(park);
+                    var fee         = ParkFee(park);
+                    var overview    = park.IntroText ?? park.SectionOverview ?? "";
+                    <li class="wc-pk-profile" id="park-@park.Slug">
+                        <div class="wc-pk-profile__head">
+                            @if (showRank)
+                            {
+                                <span class="wc-pk-profile__n">@(i + 1).</span>
+                            }
+                            <div>
+                                <h3 class="wc-pk-profile__title"><a href="/national-parks/@park.Slug">@park.Name</a></h3>
                                 @if (!isStatePage)
                                 {
-                                    <div class="px-5 pb-3 sm:px-6 text-[12px] font-semibold uppercase tracking-[0.15em] text-emerald-700 flex items-center gap-2">
-                                        <span class="block h-1 w-1 rounded-full bg-emerald-400"></span>
-                                        @park.Location.State
+                                    <p class="wc-pk-profile__loc">
+                                        <i class="fa-solid fa-location-dot" aria-hidden="true"></i> @park.Location.State
                                         @if (!string.IsNullOrWhiteSpace(park.Location.Region)
                                              && !park.Location.Region.Equals(park.Location.State, StringComparison.OrdinalIgnoreCase))
                                         {
-                                            <span class="text-slate-400 font-normal normal-case tracking-normal">· @park.Location.Region</span>
+                                            <span>· @park.Location.Region</span>
                                         }
-                                    </div>
+                                    </p>
                                 }
-
-                                @* Full-width photo *@
-                                <a href="/national-parks/@park.Slug" tabindex="-1" aria-hidden="true"
-                                   class="block relative overflow-hidden" style="height:260px">
-                                    @if (!string.IsNullOrWhiteSpace(park.Media.HeroImage))
+                            </div>
+                        </div>
+                        <figure class="wc-pk-secimg wc-pk-profile__fig">
+                            <a href="/national-parks/@park.Slug" tabindex="-1" aria-hidden="true">
+                                @if (!string.IsNullOrWhiteSpace(park.Media.HeroImage))
+                                {
+                                    <img src="@Images.Crop(park.Media.HeroImage, 900, 540)"
+                                         srcset="@Images.CropSrcSet(park.Media.HeroImage, (600, 360), (900, 540), (1200, 720))"
+                                         sizes="(min-width: 1024px) 868px, 100vw"
+                                         alt="@park.Media.HeroAlt" width="900" height="540"
+                                         loading="lazy" decoding="async" />
+                                }
+                                else
+                                {
+                                    <span class="wc-pk-parkcell__ph wc-pk-parkcell__ph--lg"><i class="fa-solid fa-tree"></i></span>
+                                }
+                            </a>
+                            @if (!string.IsNullOrWhiteSpace(park.Media.HeroCredit))
+                            {
+                                <figcaption class="wc-pk-credit">Photo: @park.Media.HeroCredit</figcaption>
+                            }
+                        </figure>
+                        <div class="wc-pk-profile__body">
+                            <div class="wc-pk-profile__facts">
+                                <p class="wc-gd-chiplabel">Key Facts</p>
+                                <dl class="wc-sp-facts">
+                                    @if (established != "—")
                                     {
-                                        <img src="@Images.Crop(park.Media.HeroImage, 900, 540)"
-                                             srcset="@Images.CropSrcSet(park.Media.HeroImage, (600, 360), (900, 540), (1200, 720))"
-                                             sizes="(min-width: 1024px) 780px, 100vw"
-                                             alt="@park.Media.HeroAlt"
-                                             class="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
-                                             loading="lazy" decoding="async" />
+                                        <div><dt><i class="fa-solid fa-calendar wc-pk-ico" aria-hidden="true"></i> Established</dt><dd>@established</dd></div>
                                     }
-                                    else
+                                    @if (area != "—")
                                     {
-                                        <div class="w-full h-full bg-gradient-to-br from-green-800 to-emerald-700 flex items-center justify-center">
-                                            <i class="fa-solid fa-mountain-sun text-5xl text-white/30"></i>
-                                        </div>
+                                        <div><dt><i class="fa-solid fa-ruler-combined wc-pk-ico" aria-hidden="true"></i> Area</dt><dd>@area</dd></div>
                                     }
-                                    @if (!string.IsNullOrWhiteSpace(park.Media.HeroCredit))
+                                    @if (visitors != "—")
                                     {
-                                        <div class="absolute bottom-2 right-3 text-[10px] text-white/50">Photo: @park.Media.HeroCredit</div>
+                                        <div><dt><i class="fa-solid fa-users wc-pk-ico" aria-hidden="true"></i> Visitors / yr</dt><dd>@visitors</dd></div>
                                     }
-                                </a>
-
-                                @* Key facts + overview *@
-                                <div class="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-0 sm:gap-6 px-5 py-5 sm:px-6">
-
-                                    @* Facts box *@
-                                    <div class="mb-5 sm:mb-0 border border-slate-200/80 bg-slate-50/60 px-4 py-4 self-start">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-3">Key Facts</p>
-                                        <dl class="space-y-2">
-                                            @if (established != "—")
-                                            {
-                                                <div class="flex justify-between items-baseline gap-2">
-                                                    <dt class="text-[12px] text-slate-500 shrink-0">Established</dt>
-                                                    <dd class="text-[13px] font-semibold text-slate-800 text-right">@established</dd>
-                                                </div>
-                                            }
-                                            @if (area != "—")
-                                            {
-                                                <div class="flex justify-between items-baseline gap-2">
-                                                    <dt class="text-[12px] text-slate-500 shrink-0">Area</dt>
-                                                    <dd class="text-[13px] font-semibold text-slate-800 text-right">@area</dd>
-                                                </div>
-                                            }
-                                            @if (visitors != "—")
-                                            {
-                                                <div class="flex justify-between items-baseline gap-2">
-                                                    <dt class="text-[12px] text-slate-500 shrink-0">Visitors / yr</dt>
-                                                    <dd class="text-[13px] font-semibold text-slate-800 text-right">@visitors</dd>
-                                                </div>
-                                            }
-                                            <div class="flex justify-between items-baseline gap-2 border-t border-slate-200 pt-2 mt-1">
-                                                <dt class="text-[12px] text-slate-500 shrink-0">Entry fee</dt>
-                                                <dd class="text-[13px] font-semibold text-right @(park.Filters.HasEntranceFee ? "text-slate-800" : "text-emerald-700")">@fee</dd>
-                                            </div>
-                                            @if (config.FilterField == "pets_allowed")
-                                            {
-                                                <div class="flex justify-between items-baseline gap-2">
-                                                    <dt class="text-[12px] text-slate-500 shrink-0">Dogs on trails</dt>
-                                                    <dd class="text-[13px] font-semibold text-blue-700 text-right">@(park.Filters.PetsAllowed == "full" ? "All trails" : "Selected")</dd>
-                                                </div>
-                                            }
-                                            @if (config.FilterField == "dark_sky" && park.Filters.DarkSky)
-                                            {
-                                                <div class="flex justify-between items-baseline gap-2">
-                                                    <dt class="text-[12px] text-slate-500 shrink-0">Night sky</dt>
-                                                    <dd class="text-[13px] font-semibold text-indigo-700 text-right">Dark Sky ★</dd>
-                                                </div>
-                                            }
-                                        </dl>
-                                    </div>
-
-                                    @* Overview + CTA *@
-                                    <div class="flex flex-col">
-                                        @if (!string.IsNullOrWhiteSpace(overview))
-                                        {
-                                            <p class="text-[15px] leading-[26px] text-slate-700 flex-1">@overview.RenderAutoLinks()</p>
-                                        }
-                                        <a href="/national-parks/@park.Slug"
-                                           class="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 transition">
-                                            Read more about @park.Name
-                                            <i class="fa-solid fa-arrow-right text-xs"></i>
-                                        </a>
-                                    </div>
-
-                                </div>
-                            </article>
-                        }
-                    </div>
-
-                    @if (!isStatePage && cardsLimit < parks.Count)
-                    {
-                        <p class="mt-6 text-[13px] text-slate-500 text-center">
-                            Showing @cardsLimit of @parks.Count parks. ·
-                            <a href="#all-parks" class="text-emerald-700 font-semibold hover:underline">See full list above ↑</a>
-                        </p>
-                    }
-                </section>
-            }
-
-            @if (parks.Count == 0)
+                                    <div><dt><i class="fa-solid fa-ticket wc-pk-ico" aria-hidden="true"></i> Entry fee</dt><dd>@fee</dd></div>
+                                    @if (config.FilterField == "pets_allowed")
+                                    {
+                                        <div><dt><i class="fa-solid fa-paw wc-pk-ico" aria-hidden="true"></i> Dogs on trails</dt><dd>@(park.Filters.PetsAllowed == "full" ? "All trails" : "Selected")</dd></div>
+                                    }
+                                    @if (config.FilterField == "dark_sky" && park.Filters.DarkSky)
+                                    {
+                                        <div><dt><i class="fa-solid fa-star wc-pk-ico" aria-hidden="true"></i> Night sky</dt><dd>Dark Sky ★</dd></div>
+                                    }
+                                </dl>
+                            </div>
+                            <div class="wc-pk-profile__text">
+                                @if (!string.IsNullOrWhiteSpace(overview))
+                                {
+                                    <p>@overview.RenderAutoLinks()</p>
+                                }
+                                <a href="/national-parks/@park.Slug" class="wc-pk-more">Read more about @park.Name →</a>
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ol>
+            @if (!isStatePage && cardsLimit < parks.Count)
             {
-                <p class="py-16 text-center text-slate-500 text-lg">No parks found for this collection.</p>
+                <p class="wc-table-note">
+                    Showing @cardsLimit of @parks.Count parks. ·
+                    <a href="#all-parks">See full list above ↑</a>
+                </p>
             }
+        </section>
+    }
+    @if (parks.Count == 0)
+    {
+        <p class="wc-pk-empty__t">No parks found for this collection.</p>
+    }
 
-        </div>
+    <div class="wc-sp-mobile-related">
+        <nav class="wc-sp-rail__sec" aria-label="More park lists (mobile)">
+            <h2 class="wc-sp-rail__title">More Park Lists</h2>
+            @foreach (var (label, href, icon) in related)
+            {
+                if (href == $"/national-parks/{config.Slug}") continue;
+                <a class="wc-sp-rail__item" href="@href"><span class="wc-sp-rail__ico"><i class="fa-solid @icon" aria-hidden="true"></i></span><span class="wc-sp-rail__body"><span class="wc-sp-rail__n">@label</span></span></a>
+            }
+            <a class="wc-sp-rail__more" href="/national-parks">All National Parks →</a>
+        </nav>
+    </div>
+</div>
+</article>
 
-        @* ── Sidebar ─────────────────────────────────────────────────── *@
-        <aside class="article-sidebar" aria-label="Article sidebar">
-            <div class="sidebar-content space-y-6">
-
-            @* Collection quick stats *@
+<aside class="article-sidebar wc-rail" aria-label="Article sidebar">
+    <div class="sidebar-content">
+        <div class="wc-sp-rail">
             @if (parks.Count > 0)
             {
-                <div>
-                    <h2 class="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Collection Stats</h2>
-                    <div class="border border-slate-200/80 bg-white/55 divide-y divide-slate-100">
-                        <div class="flex justify-between px-5 py-3">
-                            <span class="text-[13px] text-slate-500">Total parks</span>
-                            <span class="text-[13px] font-semibold text-slate-800">@parks.Count</span>
-                        </div>
+                <section class="wc-sp-rail__sec" aria-labelledby="pk-cs-h">
+                    <h2 class="wc-sp-rail__title" id="pk-cs-h">Collection Stats</h2>
+                    <dl class="wc-sp-facts wc-pk-railfacts">
+                        <div><dt>Total parks</dt><dd>@parks.Count</dd></div>
                         @if (!isStatePage && statesCount > 1)
                         {
-                            <div class="flex justify-between px-5 py-3">
-                                <span class="text-[13px] text-slate-500">States covered</span>
-                                <span class="text-[13px] font-semibold text-slate-800">@statesCount</span>
-                            </div>
+                            <div><dt>States covered</dt><dd>@statesCount</dd></div>
                         }
                         @if (freeCount > 0)
                         {
-                            <div class="flex justify-between px-5 py-3">
-                                <span class="text-[13px] text-slate-500">Free admission</span>
-                                <span class="text-[13px] font-semibold text-emerald-700">@freeCount park@(freeCount > 1 ? "s" : "")</span>
-                            </div>
-                        }
-                        @{
-                            var dogFriendly = parks.Count(p => p.Filters.PetsAllowed is "full" or "partial");
-                            var darkSky = parks.Count(p => p.Filters.DarkSky);
+                            <div><dt>Free admission</dt><dd>@freeCount park@(freeCount > 1 ? "s" : "")</dd></div>
                         }
                         @if (dogFriendly > 0 && config.FilterField != "pets_allowed")
                         {
-                            <div class="flex justify-between px-5 py-3">
-                                <span class="text-[13px] text-slate-500">Dog-friendly</span>
-                                <span class="text-[13px] font-semibold text-slate-800">@dogFriendly park@(dogFriendly > 1 ? "s" : "")</span>
-                            </div>
+                            <div><dt>Dog-friendly</dt><dd>@dogFriendly park@(dogFriendly > 1 ? "s" : "")</dd></div>
                         }
                         @if (darkSky > 0 && config.FilterField != "dark_sky")
                         {
-                            <div class="flex justify-between px-5 py-3">
-                                <span class="text-[13px] text-slate-500">Dark Sky parks</span>
-                                <span class="text-[13px] font-semibold text-slate-800">@darkSky park@(darkSky > 1 ? "s" : "")</span>
-                            </div>
+                            <div><dt>Dark Sky parks</dt><dd>@darkSky park@(darkSky > 1 ? "s" : "")</dd></div>
                         }
-                    </div>
-                </div>
+                    </dl>
+                </section>
             }
-
-            @* Explore more *@
-            <div>
-                <h2 class="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">More Park Lists</h2>
-                <div class="border border-slate-200/80 bg-white/55 divide-y divide-slate-100">
-                    @{
-                        var related = new (string Label, string Href, string Icon)[]
-                        {
-                            ("Most Visited",  "/national-parks/most-visited",  "fa-users"),
-                            ("Least Visited", "/national-parks/least-visited", "fa-map-location-dot"),
-                            ("Largest Parks", "/national-parks/largest",       "fa-expand"),
-                            ("Oldest Parks",  "/national-parks/oldest",        "fa-hourglass"),
-                            ("Free Entry",    "/national-parks/free",          "fa-ticket"),
-                            ("Dog-Friendly",  "/national-parks/dog-friendly",  "fa-dog"),
-                            ("Stargazing",    "/national-parks/stargazing",    "fa-star"),
-                        };
-                    }
-                    @foreach (var (label, href, icon) in related)
-                    {
-                        if (href == $"/national-parks/{config.Slug}") continue;
-                        <a href="@href"
-                           class="flex items-center gap-3 px-5 py-3 text-[13px] text-slate-700 hover:text-emerald-700 hover:bg-slate-50/60 transition">
-                            <i class="fa-solid @icon text-emerald-600 w-4 text-center text-xs"></i>
-                            @label
-                        </a>
-                    }
-                </div>
-            </div>
-
-            @* Back to index *@
-            <div class="border border-slate-200/80 bg-white/55 px-5 py-4">
-                <a href="/national-parks"
-                   class="inline-flex items-center gap-2 text-[13px] font-medium text-slate-600 hover:text-slate-900 transition">
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                    All National Parks
-                </a>
-            </div>
-
-            </div>
-        </aside>
-    </article>
+            <nav class="wc-sp-rail__sec" aria-label="More park lists">
+                <h2 class="wc-sp-rail__title">More Park Lists</h2>
+                @foreach (var (label, href, icon) in related)
+                {
+                    if (href == $"/national-parks/{config.Slug}") continue;
+                    <a class="wc-sp-rail__item" href="@href"><span class="wc-sp-rail__ico"><i class="fa-solid @icon" aria-hidden="true"></i></span><span class="wc-sp-rail__body"><span class="wc-sp-rail__n">@label</span></span></a>
+                }
+                <a class="wc-sp-rail__more" href="/national-parks">All National Parks →</a>
+            </nav>
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
+    </div>
+</aside>
 </div>
 
 @* ── JSON-LD ──────────────────────────────────────────────────────────────── *@

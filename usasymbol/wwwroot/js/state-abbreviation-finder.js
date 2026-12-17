@@ -18,9 +18,9 @@
     function rowMarkup(state) {
         return (
             '<tr>' +
-                '<td><span class="tl-abbr-row-state"><img src="' + escapeHtml(state.flagUrl) + '" alt="' + escapeHtml(state.name) + ' flag" loading="lazy" width="24" height="17" /> <a href="/states/' + escapeHtml(state.slug) + '">' + escapeHtml(state.name) + '</a></span></td>' +
-                '<td><span class="tl-abbr-code">' + escapeHtml(state.code) + '</span></td>' +
-                '<td><button type="button" class="tl-abbr-copy" data-copy="' + escapeHtml(state.code) + '"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy</button></td>' +
+                '<td><span class="wt-abbr-row-state"><img src="' + escapeHtml(state.flagUrl) + '" alt="' + escapeHtml(state.name) + ' flag" loading="lazy" width="24" height="17" /> <a href="/states/' + escapeHtml(state.slug) + '">' + escapeHtml(state.name) + '</a></span></td>' +
+                '<td><span class="wt-abbr-code">' + escapeHtml(state.code) + '</span></td>' +
+                '<td><button type="button" class="wt-abbr-copy" data-copy="' + escapeHtml(state.code) + '"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy</button></td>' +
             '</tr>'
         );
     }
@@ -28,8 +28,8 @@
     function render(list) {
         tbody.innerHTML = list.map(rowMarkup).join("");
         var hasResults = list.length > 0;
-        table.classList.toggle("hidden", !hasResults);
-        noMatch.classList.toggle("hidden", hasResults);
+        table.hidden = !hasResults;
+        noMatch.hidden = hasResults;
     }
 
     function copyText(text) {
@@ -48,7 +48,7 @@
     }
 
     tbody.addEventListener("click", function (e) {
-        var btn = e.target.closest(".tl-abbr-copy");
+        var btn = e.target.closest(".wt-abbr-copy");
         if (!btn) return;
         var text = btn.getAttribute("data-copy") || "";
         copyText(text).then(function () {

@@ -34,50 +34,112 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/compare-category.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-compare.css" asp-append-version="true" />
+}
+@{
+    ViewData["Wc"] = true;
+    var catLowerHub = Model.CategoryName.ToLowerInvariant();
+    var pickStates = Model.States.OrderBy(s => s.Name).ToList();
+    var defA = Model.FeaturedPairs.FirstOrDefault().Slug1 ?? pickStates.FirstOrDefault()?.Slug;
+    var defB = Model.FeaturedPairs.FirstOrDefault().Slug2 ?? pickStates.Skip(1).FirstOrDefault()?.Slug;
+
+    // "All 50 states": White Cube sortable table built from the service's table data (display text + raw sort value).
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var src = Model.StatesTable?.Tables?.FirstOrDefault();
+    var wcCols = new List<WcTableColumn>();
+    var wcRows = new List<WcTableRow>();
+    if (src != null)
+    {
+        foreach (var c in src.Columns)
+        {
+            var isNum = c.Type is "number" or "rank";
+            wcCols.Add(new WcTableColumn
+            {
+                Label = c.Label,
+                Type = isNum ? WcColType.Number : WcColType.Text,
+                Sortable = c.Sortable || c.Key == "state",
+                AlignRight = isNum && c.Type != "rank",
+                Width = c.Type == "rank" ? "72px" : null,
+                Sorted = c.Type == "rank" ? "ascending" : null
+            });
+        }
+        foreach (var r in src.Rows)
+        {
+            var cells = new List<WcTableCell>();
+            foreach (var c in src.Columns)
+            {
+                r.Data.TryGetValue(c.Key, out var raw);
+                if (c.Key == "state")
+                {
+                    r.Data.TryGetValue("state_slug", out var slug);
+                    cells.Add(new WcTableCell(raw?.ToString() ?? "—", slug != null ? $"/states/{slug}" : null));
+                }
+                else if (c.Type == "rank")
+                {
+                    cells.Add(new WcTableCell(raw != null ? $"#{raw}" : "—", null, raw?.ToString()));
+                }
+                else
+                {
+                    r.Data.TryGetValue(c.Key + "__display", out var disp);
+                    var text = disp?.ToString();
+                    if (string.IsNullOrWhiteSpace(text)) text = raw is IFormattable f ? f.ToString(null, inv) : raw?.ToString();
+                    var sortV = raw is IFormattable nf ? nf.ToString(null, inv) : (raw == null && c.Type == "number" ? "-999999999" : text);
+                    cells.Add(new WcTableCell(string.IsNullOrWhiteSpace(text) ? "—" : text!, null, sortV));
+                }
+            }
+            wcRows.Add(new WcTableRow { Cells = cells });
+        }
+    }
+    var allTable = new WcTable
+    {
+        Id = "ccp-states",
+        Caption = $"{Model.CategoryName} for every state",
+        Label = $"{Model.CategoryName} by state table",
+        Columns = wcCols,
+        Rows = wcRows,
+        RowHeaderIndex = 1,
+        Filter = true,
+        MinWidth = wcCols.Count > 5 ? $"{wcCols.Count * 150}px" : "560px"
+    };
 }
 
-<div class="sl-page ccp">
-<header class="sl-hero">
-    <div class="sl-wrap sl-hero-grid ccp-hero">
-        <div class="sl-hero-copy">
-            <nav class="sl-crumbs" aria-label="Breadcrumb">
-                <a href="/">Home</a><span aria-hidden="true"> / </span><a href="/compare-states">Compare States</a><span aria-hidden="true"> / </span><span aria-current="page">@Model.CategoryName</span>
-            </nav>
-            <p class="sl-eyebrow">Compare states · @Model.CategoryName</p>
-            <h1>@Model.CategoryName by State</h1>
-            <p class="sl-lead">@Model.Description</p>
-            @if (!string.IsNullOrEmpty(Model.RankingsCategoryId))
-            {
-                <p class="sl-meta" data-nosnippet><a href="/rankings/@Model.RankingsCategoryId">See @Model.RankingsItemCount more @Model.RankingsCategoryTitle.ToLower() rankings</a></p>
-            }
-        </div>
-    </div>
-</header>
+<div class="wcc">
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new List<WcCrumb> { new("Home", "/"), new("Compare states", "/compare-states"), new(Model.CategoryName) })
+</div>
 
-<div class="sl-wrap">
-<article class="sl-layout">
-<div class="article-content">
+<section class="wc-container wcc-hero wcc-hero--metric">
+    <h1>@Model.CategoryName by State</h1>
+    <p class="wc-lead">@Model.Description</p>
+    @if (!string.IsNullOrEmpty(Model.RankingsCategoryId))
+    {
+        <p class="wcc-heromore" data-nosnippet><a class="wcc-more" href="/rankings/@Model.RankingsCategoryId">See @Model.RankingsItemCount more @Model.RankingsCategoryTitle.ToLower() rankings <span aria-hidden="true">→</span></a></p>
+    }
+</section>
+
+<div class="wc-container wc-layout wcc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
 
     @if (Model.Highlights.Any())
     {
-        <section class="ccp-section" aria-labelledby="ccp-standouts">
-            <h2 id="ccp-standouts" class="ccp-h2">Standouts</h2>
-            <div class="sl-scroll" tabindex="0">
-                <table class="sl-table ccp-table">
+        <section class="wcc-sec" aria-labelledby="ccp-standouts">
+            <h2 id="ccp-standouts" class="wcc-h2">Standouts</h2>
+            <div class="wcc-scroll" role="region" tabindex="0" aria-label="Standouts table">
+                <table class="wcc-table wcc-table--standouts">
+                    <caption class="wc-sr">Best and worst state for each @catLowerHub metric</caption>
                     <thead>
-                        <tr><th scope="col">Metric</th><th scope="col">Best</th><th scope="col" data-kind="number">Value</th><th scope="col">Worst</th><th scope="col" data-kind="number">Value</th></tr>
+                        <tr><th scope="col">Metric</th><th scope="col">Best</th><th scope="col" class="wcc-num">Value</th><th scope="col">Worst</th><th scope="col" class="wcc-num">Value</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var h in Model.Highlights.Take(8))
                         {
-                            <tr class="sl-row">
-                                <td><span class="ccp-metric">@h.MetricName</span></td>
-                                <td><a class="sl-link" href="/states/@h.BestStateSlug">@h.BestStateName</a></td>
-                                <td data-kind="number" class="is-win"><span class="ccp-val">@h.BestValue</span></td>
-                                <td><a class="sl-link" href="/states/@h.WorstStateSlug">@h.WorstStateName</a></td>
-                                <td data-kind="number"><span class="ccp-val">@h.WorstValue</span></td>
+                            <tr>
+                                <th scope="row"><span class="wcc-mname">@if (!string.IsNullOrWhiteSpace(h.Icon)) {<i class="@h.Icon" aria-hidden="true"></i>}<span>@h.MetricName</span></span></th>
+                                <td><a href="/states/@h.BestStateSlug">@h.BestStateName</a></td>
+                                <td class="wcc-num is-lead">@h.BestValue</td>
+                                <td><a href="/states/@h.WorstStateSlug">@h.WorstStateName</a></td>
+                                <td class="wcc-num">@h.WorstValue</td>
                             </tr>
                         }
                     </tbody>
@@ -86,294 +148,102 @@
         </section>
     }
 
-    <!-- ALL STATES TABLE -->
-    <section class="ccp-section ccp-states">
-        <div class="mb-5">
-            <h2 class="ccp-h2">All 50 states</h2>
-            <p class="ccp-sub">Sortable and searchable — click a column to re-rank, or click a state to see its full profile.</p>
-        </div>
-        <div class="ccp-tablebox">
-            @await Html.PartialAsync("Components/Tables/_Controls", Model.StatesTable)
-            @await Html.PartialAsync("Components/Tables/_Cards", Model.StatesTable)
-            @await Html.PartialAsync("Components/Tables/_Table", Model.StatesTable)
-        </div>
+    <section class="wcc-sec wcc-states" aria-labelledby="ccp-all">
+        <h2 class="wcc-h2" id="ccp-all">All 50 states</h2>
+        <p class="wcc-intro">Sortable and searchable — click a column to re-rank, or click a state to see its full profile.</p>
+        @await Html.PartialAsync("Wc/_WcTable", allTable)
     </section>
 
-    <!-- PICKER -->
-    <section class="ccp-section ccp-picker">
-        <div class="ccp-card">
-            <div class="px-6 md:px-8 pt-7 md:pt-8 pb-5 border-b border-slate-200">
-                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 mb-2">Build A Comparison</p>
-                <h2 class="text-xl md:text-2xl font-semibold text-slate-900">Compare two states on @Model.CategoryName.ToLower()</h2>
-            </div>
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
 
-            <div class="p-6 md:p-8">
-                <form id="compare-form" class="grid gap-6 lg:grid-cols-[1fr_auto_1fr] lg:gap-5 items-end" onsubmit="event.preventDefault(); goCompare();">
-                    <div class="w-full relative" id="picker-wrap-a">
-                        <label class="block text-sm font-semibold text-slate-700 mb-2">First state</label>
-                        <input type="hidden" id="state-a" value="" />
-                        <button type="button" id="trigger-a"
-                                class="w-full flex items-center gap-3 border border-slate-300 bg-white px-4 py-3 md:py-3.5 text-base shadow-sm focus:border-slate-500 focus:ring-2 focus:ring-slate-200 transition-all">
-                            <img id="trigger-a-flag" class="w-9 h-6 object-cover shrink-0 hidden" alt="Selected first state flag" />
-                            <span id="trigger-a-label" class="flex-1 text-left font-medium text-slate-400">Choose a state...</span>
-                            <svg class="w-5 h-5 text-slate-400 shrink-0 transition-transform" id="trigger-a-chevron" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                            </svg>
-                        </button>
-                        <div id="dropdown-a" class="picker-dropdown hidden absolute left-0 right-0 top-full mt-2 z-50 border border-slate-200 bg-white shadow-lg">
-                            <div class="p-3 border-b border-slate-100">
-                                <label class="flex items-center gap-2 border border-slate-200 bg-slate-50 px-3 py-2 cursor-text">
-                                    <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                                    <input id="search-a" type="text" autocomplete="off" placeholder="Search states..."
-                                           class="flex-1 bg-transparent text-sm text-slate-700 placeholder-slate-400 focus:outline-none" />
-                                </label>
-                            </div>
-                            <ul id="list-a" class="max-h-60 overflow-y-auto py-1">
-                                @foreach (var s in Model.States)
-                                {
-                                    <li data-slug="@s.Slug" data-name="@s.Name" data-abbr="@s.Abbreviation"
-                                        data-flag="@Images.Card(s.FlagImageUrl)" data-region="@(s.Region ?? "United States")"
-                                        class="picker-item flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors select-none">
-                                        @if (s.FlagImageUrl != null)
-                                        {
-                                            <img src="@Images.Thumb(s.FlagImageUrl)" alt="@s.Name flag" class="w-9 h-6 object-cover shrink-0" loading="lazy" onerror="this.style.display='none'" />
-                                        }
-                                        else
-                                        {
-                                            <span class="w-9 h-6 bg-slate-200 shrink-0"></span>
-                                        }
-                                        <span class="text-sm font-bold text-slate-500 w-7 shrink-0">@s.Abbreviation</span>
-                                        <span class="text-sm font-medium text-slate-800">@s.Name</span>
-                                    </li>
-                                }
-                            </ul>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-center pb-1">
-                        <div class="w-11 h-11 bg-slate-900 text-white flex items-center justify-center">
-                            <span class="text-xs font-extrabold tracking-[0.18em]">VS</span>
-                        </div>
-                    </div>
-
-                    <div class="w-full relative" id="picker-wrap-b">
-                        <label class="block text-sm font-semibold text-slate-700 mb-2">Second state</label>
-                        <input type="hidden" id="state-b" value="" />
-                        <button type="button" id="trigger-b"
-                                class="w-full flex items-center gap-3 border border-slate-300 bg-white px-4 py-3 md:py-3.5 text-base shadow-sm focus:border-slate-500 focus:ring-2 focus:ring-slate-200 transition-all">
-                            <img id="trigger-b-flag" class="w-9 h-6 object-cover shrink-0 hidden" alt="Selected second state flag" />
-                            <span id="trigger-b-label" class="flex-1 text-left font-medium text-slate-400">Choose a state...</span>
-                            <svg class="w-5 h-5 text-slate-400 shrink-0 transition-transform" id="trigger-b-chevron" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                            </svg>
-                        </button>
-                        <div id="dropdown-b" class="picker-dropdown hidden absolute left-0 right-0 top-full mt-2 z-50 border border-slate-200 bg-white shadow-lg">
-                            <div class="p-3 border-b border-slate-100">
-                                <label class="flex items-center gap-2 border border-slate-200 bg-slate-50 px-3 py-2 cursor-text">
-                                    <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                                    <input id="search-b" type="text" autocomplete="off" placeholder="Search states..."
-                                           class="flex-1 bg-transparent text-sm text-slate-700 placeholder-slate-400 focus:outline-none" />
-                                </label>
-                            </div>
-                            <ul id="list-b" class="max-h-60 overflow-y-auto py-1">
-                                @foreach (var s in Model.States)
-                                {
-                                    <li data-slug="@s.Slug" data-name="@s.Name" data-abbr="@s.Abbreviation"
-                                        data-flag="@Images.Card(s.FlagImageUrl)" data-region="@(s.Region ?? "United States")"
-                                        class="picker-item flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors select-none">
-                                        @if (s.FlagImageUrl != null)
-                                        {
-                                            <img src="@Images.Thumb(s.FlagImageUrl)" alt="@s.Name flag" class="w-9 h-6 object-cover shrink-0" loading="lazy" onerror="this.style.display='none'" />
-                                        }
-                                        else
-                                        {
-                                            <span class="w-9 h-6 bg-slate-200 shrink-0"></span>
-                                        }
-                                        <span class="text-sm font-bold text-slate-500 w-7 shrink-0">@s.Abbreviation</span>
-                                        <span class="text-sm font-medium text-slate-800">@s.Name</span>
-                                    </li>
-                                }
-                            </ul>
-                        </div>
-                    </div>
-                </form>
-
-                <div class="mt-7">
-                    <button id="compare-btn" onclick="goCompare()"
-                            class="w-full inline-flex items-center justify-center gap-2.5 bg-slate-900 hover:bg-slate-800 text-white text-base font-semibold px-8 py-3.5 shadow-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-                        <i class="fa-solid fa-scale-balanced"></i>
-                        Compare on @Model.CategoryName.ToLower()
-                    </button>
-                </div>
-            </div>
+    <section class="wcc-sec" aria-labelledby="ccp-build">
+        <div class="wcc-panel">
+            <h2 class="wcc-h2 wcc-h2--sm" id="ccp-build">Compare two states on @catLowerHub</h2>
+            <form id="compare-form" class="wcc-form wcc-form--sm" autocomplete="off">
+                <label class="wcc-field">First state
+                    <select id="state-a" class="wcc-select">
+                        @foreach (var st in pickStates)
+                        {
+                            <option value="@st.Slug" selected="@(st.Slug == defA)">@st.Name</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" id="ccp-swap" class="wcc-swap" aria-label="Swap states"><span aria-hidden="true">&#8644;</span></button>
+                <label class="wcc-field">Second state
+                    <select id="state-b" class="wcc-select">
+                        @foreach (var st in pickStates)
+                        {
+                            <option value="@st.Slug" selected="@(st.Slug == defB)">@st.Name</option>
+                        }
+                    </select>
+                </label>
+                <button type="submit" class="wc-btn wc-btn--primary wcc-go">Compare on @catLowerHub</button>
+            </form>
+            <p id="ccp-hint" class="wcc-hint" role="status" aria-live="polite"></p>
         </div>
     </section>
 
     @if (Model.FeaturedPairs.Any())
     {
-        <!-- POPULAR COMPARISONS -->
-        <section class="ccp-section ccp-pairs">
-            <h2 class="ccp-h2">Popular @Model.CategoryName Comparisons</h2>
-            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <section class="wcc-sec" aria-labelledby="ccp-pairs">
+            <h2 class="wcc-h2" id="ccp-pairs">Popular @Model.CategoryName Comparisons</h2>
+            <ul role="list" class="wcc-pairs wcc-pairs--col">
                 @foreach (var fp in Model.FeaturedPairs)
                 {
-                    var stateObjA = Model.States.FirstOrDefault(s => s.Slug == fp.Slug1);
-                    var stateObjB = Model.States.FirstOrDefault(s => s.Slug == fp.Slug2);
-                    <a href="/compare/@Model.CategorySlug/@fp.Slug1-vs-@fp.Slug2"
-                       class="flex items-center gap-3 bg-white border border-slate-200 p-4 hover:shadow-md hover:border-slate-400 transition group">
-                        @if (stateObjA?.FlagImageUrl != null)
-                        {
-                            <img src="@Images.Card(stateObjA.FlagImageUrl)" onerror="this.style.display='none'"
-                                 class="w-11 h-8 object-cover shadow-sm" alt="@fp.Name1 flag" />
-                        }
-                        <span class="font-semibold text-slate-700 group-hover:text-slate-900 flex-1">@fp.Name1 vs @fp.Name2</span>
-                        @if (stateObjB?.FlagImageUrl != null)
-                        {
-                            <img src="@Images.Card(stateObjB.FlagImageUrl)" onerror="this.style.display='none'"
-                                 class="w-11 h-8 object-cover shadow-sm" alt="@fp.Name2 flag" />
-                        }
-                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-slate-600 text-sm"></i>
-                    </a>
+                    var abA = Model.States.FirstOrDefault(s => s.Slug == fp.Slug1)?.Abbreviation;
+                    var abB = Model.States.FirstOrDefault(s => s.Slug == fp.Slug2)?.Abbreviation;
+                    <li>
+                        <a class="wcc-pair" href="/compare/@Model.CategorySlug/@fp.Slug1-vs-@fp.Slug2">
+                            <span class="wcc-pair__codes" aria-hidden="true"><span>@abA</span><span>@abB</span></span>
+                            <span class="wcc-pair__text"><span class="wcc-pair__a">@fp.Name1</span><span class="wcc-pair__b">vs @fp.Name2</span></span>
+                        </a>
+                    </li>
                 }
-            </div>
+            </ul>
         </section>
     }
 
     @if (faqItems.Any())
     {
-        <!-- FAQ -->
-        <section class="ccp-section ccp-faq">
-            <h2 class="ccp-h2">Common questions</h2>
-            <div class="ccp-faq-list">
-                @foreach (var (q, a) in faqItems)
-                {
-                    <details class="group p-5">
-                        <summary class="flex items-center justify-between gap-4 cursor-pointer font-semibold text-slate-900 list-none">
-                            @q
-                            <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform group-open:rotate-180"></i>
-                        </summary>
-                        <p class="mt-3 text-sm leading-6 text-slate-600">@a</p>
-                    </details>
-                }
-            </div>
-        </section>
+        @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = "Common questions", HeadingId = "ccp-faq", Markdown = false, Items = faqItems.Select(f => new WcFaqItem(f.Question, f.Answer)).ToList() })
     }
 
-    <!-- OTHER CATEGORIES -->
-    <section class="ccp-section">
-        <h2 class="ccp-h2">Compare by other categories</h2>
-        <div class="sl-chips">
+    <section class="wcc-sec" aria-labelledby="ccp-other">
+        <h2 class="wcc-h2" id="ccp-other">Compare by other categories</h2>
+        <div class="wc-chips">
             @foreach (var g in USASymbol.Services.ComparisonMetricsConfig.GroupOrder)
             {
                 if (string.Equals(g.Slug, Model.CategorySlug, StringComparison.OrdinalIgnoreCase)) { continue; }
-                <a href="/compare/@g.Slug" class="sl-chip">@g.Name</a>
+                <a href="/compare/@g.Slug" class="wc-chip"><i class="@USASymbol.Helpers.CompareGroupIcons.For(g.Slug) wcc-chipicon" aria-hidden="true"></i>@g.Name</a>
             }
         </div>
     </section>
 
 </div>
-
-<aside class="article-sidebar hidden lg:block" aria-label="Related">
+</article>
+<aside class="article-sidebar wc-rail" aria-label="Related">
     <div class="sidebar-content">
         @await Html.PartialAsync("_GuidesAndRankingsSidebar")
     </div>
 </aside>
-</article>
 </div>
 </div>
 
-<script src="~/js/rankings/rankingTable.js" asp-append-version="true"></script>
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Not sure which state fits?", Text = "Score all 50 states on what matters to you.", LinkText = "Start State Match", Href = "/state-match", HeadingId = "ccp-cta" })
 
 <script>
-    const categorySlug = @Html.Raw(JsonSerializer.Serialize(Model.CategorySlug));
-
-    function goCompare() {
-        const a = document.getElementById('state-a').value;
-        const b = document.getElementById('state-b').value;
-        if (!a || !b) { alert('Please select two states.'); return; }
-        if (a === b) { alert('Please select two different states.'); return; }
-        const pair = [a, b].sort().join('-vs-');
-        window.location.href = '/compare/' + categorySlug + '/' + pair;
-    }
-
-    function setupPicker(slot) {
-        const trigger   = document.getElementById(`trigger-${slot}`);
-        const tFlag     = document.getElementById(`trigger-${slot}-flag`);
-        const tLabel    = document.getElementById(`trigger-${slot}-label`);
-        const tChevron  = document.getElementById(`trigger-${slot}-chevron`);
-        const dropdown  = document.getElementById(`dropdown-${slot}`);
-        const search    = document.getElementById(`search-${slot}`);
-        const list      = document.getElementById(`list-${slot}`);
-        const hidden    = document.getElementById(`state-${slot}`);
-
-        function openDropdown() {
-            dropdown.classList.remove('hidden');
-            tChevron.style.transform = 'rotate(180deg)';
-            trigger.classList.add('border-slate-500', 'ring-2', 'ring-slate-200');
-            search.value = '';
-            filterList('');
-            setTimeout(() => search.focus({ preventScroll: true }), 30);
-        }
-
-        function closeDropdown() {
-            dropdown.classList.add('hidden');
-            tChevron.style.transform = '';
-            trigger.classList.remove('border-slate-500', 'ring-2', 'ring-slate-200');
-        }
-
-        function filterList(query) {
-            const q = query.toLowerCase().trim();
-            list.querySelectorAll('.picker-item').forEach(item => {
-                const match = !q
-                    || item.dataset.name.toLowerCase().includes(q)
-                    || item.dataset.abbr.toLowerCase().startsWith(q);
-                item.style.display = match ? '' : 'none';
-            });
-        }
-
-        function selectItem(item) {
-            const { slug, name, abbr, flag } = item.dataset;
-            hidden.value = slug;
-            tLabel.textContent = `${abbr} · ${name}`;
-            tLabel.classList.remove('text-slate-400');
-            tLabel.classList.add('text-slate-900', 'font-semibold');
-            if (flag && flag !== 'null') {
-                tFlag.src = flag;
-                tFlag.alt = `${name} flag`;
-                tFlag.classList.remove('hidden');
-            } else {
-                tFlag.classList.add('hidden');
-            }
-            closeDropdown();
-        }
-
-        trigger.addEventListener('click', () => {
-            dropdown.classList.contains('hidden') ? openDropdown() : closeDropdown();
-        });
-
-        search.addEventListener('input', () => filterList(search.value));
-
-        list.addEventListener('click', e => {
-            const item = e.target.closest('.picker-item');
-            if (item) selectItem(item);
-        });
-
-        search.addEventListener('keydown', e => {
-            if (e.key === 'Escape') { closeDropdown(); trigger.focus({ preventScroll: true }); return; }
-            if (e.key === 'Enter') {
-                const visible = list.querySelector('.picker-item:not([style*="none"])');
-                if (visible) selectItem(visible);
-            }
-        });
-
-        document.addEventListener('click', e => {
-            const wrap = document.getElementById(`picker-wrap-${slot}`);
-            if (!wrap.contains(e.target)) closeDropdown();
-        });
-    }
-
-    setupPicker('a');
-    setupPicker('b');
+(function () {
+    var categorySlug = @Html.Raw(JsonSerializer.Serialize(Model.CategorySlug));
+    var a = document.getElementById('state-a'), b = document.getElementById('state-b'), hint = document.getElementById('ccp-hint');
+    function ok() { var same = a.value === b.value; hint.textContent = same ? 'Pick two different states.' : ''; return !same; }
+    a.addEventListener('change', ok); b.addEventListener('change', ok);
+    document.getElementById('ccp-swap').addEventListener('click', function () { var t = a.value; a.value = b.value; b.value = t; ok(); });
+    document.getElementById('compare-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!ok()) return;
+        window.location.href = '/compare/' + categorySlug + '/' + [a.value, b.value].sort().join('-vs-');
+    });
+})();
 </script>
 
 <script type="application/ld+json">

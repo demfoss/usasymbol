@@ -1,0 +1,75 @@
+@model USASymbol.Models.ViewModels.Wc.WcTable
+@using USASymbol.Models.ViewModels.Wc
+@* Sortable data table with caption + aria-sort; optional state filter and bar column. Sorting/filtering in wc.js. *@
+@{
+    var anySort = Model.Columns.Any(c => c.Sortable);
+    string? Arrow(string? s) => s == "ascending" ? "↑" : s == "descending" ? "↓" : "";
+}
+<div class="wc-table-block">
+    @if (Model.Filter)
+    {
+        <label class="wc-field wc-table-filter">@Model.FilterLabel
+            <input type="search" class="wc-input" placeholder="@Model.FilterPlaceholder" data-wc-filter="@Model.Id" autocomplete="off" />
+        </label>
+    }
+    <p id="@(Model.Id)-live" class="wc-sr" aria-live="polite"></p>
+    <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@(Model.Label ?? Model.Caption)">
+        <table id="@Model.Id" class="wc-table @(Model.Roomy ? "wc-table--roomy" : "")" data-wc-sort="@(anySort ? "" : null)" style="@(Model.MinWidth != null ? $"min-width:{Model.MinWidth}" : null)">
+            <caption>@Model.Caption</caption>
+            <thead>
+                <tr>
+                    @foreach (var col in Model.Columns)
+                    {
+                        var cls = (col.AlignRight ? "is-right " : "") + (col.HideOnMobile ? "wc-hide-m" : "");
+                        <th scope="col" class="@(string.IsNullOrWhiteSpace(cls) ? null : cls.Trim())" style="@(col.Width != null ? $"width:{col.Width}" : null)" aria-sort="@(col.Sortable ? (col.Sorted ?? "none") : null)">
+                            @if (col.Sortable)
+                            {
+                                <button type="button" class="wc-sort" data-type="@(col.Type == WcColType.Number ? "num" : "text")">@col.Label <span class="wc-sort__arrow" aria-hidden="true">@Arrow(col.Sorted)</span></button>
+                            }
+                            else
+                            {
+                                @col.Label
+                            }
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var rcls = (row.Top ? "is-top " : "") + (row.Picked ? "is-picked" : "");
+                    <tr id="@row.Id" class="@(string.IsNullOrWhiteSpace(rcls) ? null : rcls.Trim())">
+                        @for (var i = 0; i < Model.Columns.Count && i < row.Cells.Count; i++)
+                        {
+                            var col = Model.Columns[i];
+                            var cell = row.Cells[i];
+                            var sortV = string.IsNullOrEmpty(cell.SortValue) ? cell.Text : cell.SortValue;
+                            var ccls = (i == 0 && Model.RowHeaderIndex != 0 && col.Type == WcColType.Number ? "wc-rank " : "")
+                                + (col.Type == WcColType.Number ? "wc-num " : "")
+                                + (col.AlignRight ? "is-right " : "")
+                                + (col.HideOnMobile ? "wc-hide-m" : "");
+                            var ccAttr = string.IsNullOrWhiteSpace(ccls) ? null : ccls.Trim();
+                            if (i == Model.RowHeaderIndex)
+                            {
+                                <th scope="row" class="@ccAttr" data-v="@sortV">@if (!string.IsNullOrWhiteSpace(cell.Href)) {<a href="@cell.Href">@cell.Text</a>} else {@cell.Text}</th>
+                            }
+                            else if (col.Bar)
+                            {
+                                var pct = Math.Clamp(cell.BarPercent ?? 0, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                                <td data-v="@sortV"><div class="wc-barcell"><span class="wc-bar" aria-hidden="true"><span class="wc-bar__fill" style="--w:@(pct)%"></span></span><span class="wc-barcell__v">@if (!string.IsNullOrWhiteSpace(cell.Href)) {<a href="@cell.Href">@cell.Text</a>} else {@cell.Text}</span></div></td>
+                            }
+                            else
+                            {
+                                <td class="@ccAttr" data-v="@sortV">@if (!string.IsNullOrWhiteSpace(cell.Href)) {<a href="@cell.Href">@cell.Text</a>} else {@cell.Text}</td>
+                            }
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.Note))
+    {
+        <p class="wc-table-note">@Model.Note</p>
+    }
+</div>

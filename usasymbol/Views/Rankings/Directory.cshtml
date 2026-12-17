@@ -1,18 +1,27 @@
 @using System.Text.Json
+@using USASymbol.Models.ViewModels.Wc
 @model RankingDirectoryViewModel
-@inject IImageUrlService Images
+@*
+    Rankings hub (/rankings) and category hubs (/rankings/{category}), White Cube "Rankings hub" mockup:
+    hero with search, latest cards, topic tiles on a grey band, then the paged directory list.
+    Hero + cards + topics are full width (as in the mockup); the directory sits in the ad layout
+    (article .article-content + rail) the page had before.
+*@
 @{
     ViewData["Title"] = Model.Title + (Model.Page > 1 ? $" — Page {Model.Page}" : " — Compare U.S. States");
     ViewData["Description"] = Model.Category != null
         ? $"{Model.Category.Title} rankings that compare U.S. states with maps and state-by-state data. {Model.Category.Description}"
         : "Explore state rankings across agriculture, economy, population, education, health, and more. Search the full directory and compare U.S. states.";
     ViewData["Canonical"] = Model.Link(Model.Page);
-    ViewData["BodyClass"] = "rankings-directory-page";
+    ViewData["Wc"] = true;
+    ViewData["BodyClass"] = "wc-rk-hub";
     if (Model.HasFilters || Model.Sort != "featured") ViewData["Robots"] = "noindex, follow";
     var firstResult = Model.ResultCount == 0 ? 0 : (Model.Page - 1) * RankingDirectoryViewModel.PageSize + 1;
     var lastResult = Math.Min(Model.Page * RankingDirectoryViewModel.PageSize, Model.ResultCount);
     var firstPage = Math.Max(1, Math.Min(Model.Page - 2, Model.PageCount - 4));
     var lastPage = Math.Min(Model.PageCount, firstPage + 4);
+    var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    var isHub = Model.Category == null;
     var schema = new Dictionary<string, object>
     {
         ["@context"] = "https://schema.org", ["@type"] = "CollectionPage",
@@ -28,165 +37,178 @@
             }).ToArray()
         }
     };
+    var crumbs = new List<WcCrumb> { new("Home", "/") };
+    if (isHub) crumbs.Add(new("Rankings"));
+    else { crumbs.Add(new("Rankings", "/rankings")); crumbs.Add(new(Model.Category!.Title)); }
+
+    var topicTiles = Model.Categories
+        .Select(c => new WcLinkTile(c.Title, "/rankings/" + c.Id, c.Description, c.Icon))
+        .ToList();
+    var filterName = isHub ? "group" : "topic";
+    var filterValue = isHub ? Model.Group : Model.Topic;
 }
 @section Styles {
-    <link rel="stylesheet" href="~/css/rankings-directory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-ranking-hub.css" asp-append-version="true" />
 }
 
-<div class="rankings-directory">
-    <div class="rd-wrap">
-        <nav class="rd-breadcrumbs" aria-label="Breadcrumb"><a href="/"><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-            @if (Model.Category != null)
-            {
-                <a href="/rankings">Rankings</a><i class="fa-solid fa-chevron-right" aria-hidden="true"></i><span aria-current="page">@Model.Category.Title</span>
-            }
-            else
-            {
-                <span aria-current="page">Rankings</span>
-            }
-        </nav>
-        <section class="rd-hero" aria-labelledby="rankings-heading">
-            <div>
-                <p class="rd-eyebrow">@(Model.Category == null ? "The United States, by the numbers" : "Ranking category")</p>
-                <h1 id="rankings-heading">@Model.Title</h1>
-                <p class="rd-lead">@(Model.Category?.Description ?? "Compare U.S. states across economy, population, education, the environment, and more. Find the numbers behind the places.")</p>
-                <p class="rd-hero-meta"><strong>@Model.TotalCount rankings</strong><span aria-hidden="true">·</span>@(Model.Category == null ? $"{Model.Categories.Count} categories" : "State-by-state comparisons")</p>
-                <form method="get" action="@(Model.BasePath + "#directory")" class="rd-hero-search" role="search">
-                    <label class="rd-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="rd-sr-only">Search @Model.Title</span><input name="q" type="search" value="@Model.Query" maxlength="200" placeholder="@(Model.Category == null ? "Search rankings: income, crime, population…" : $"Search {Model.Category.Title.ToLowerInvariant()} rankings…")" /></label><button type="submit" class="rd-button">Search <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
-                </form>
-                @if (Model.Category != null && Model.Topics.Count > 1)
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", crumbs)
+</div>
+
+<section class="wc-container rkh-hero" aria-labelledby="rankings-heading">
+    <h1 id="rankings-heading" class="wc-h1">@Model.Title</h1>
+    <p class="rkh-lead">@(Model.Category?.Description ?? "Compare U.S. states across economy, population, education, the environment, and more. Find the numbers behind the places.")</p>
+    <p class="rkh-count">@Model.TotalCount.ToString("N0", en) rankings @(isHub ? $"across {Model.Categories.Count} topics, each with its sources." : "comparing the 50 states, each with its sources.")</p>
+    <form method="get" action="@(Model.BasePath + "#directory")" class="wc-search rkh-search" role="search">
+        <label for="rkh-q" class="wc-sr">Search @Model.Title</label>
+        <input id="rkh-q" class="wc-input wc-input--hero" name="q" type="search" value="@Model.Query" maxlength="200"
+               placeholder="@(isHub ? "Search rankings, e.g. “cost of living”" : $"Search {Model.Category!.Title.ToLowerInvariant()} rankings…")" />
+        <button type="submit" class="wc-btn wc-btn--primary wc-btn--hero">Search</button>
+    </form>
+    @if (!isHub && Model.Topics.Count > 1)
+    {
+        // Chip rule: most-used subtopics first; desktop shows one row + "More topics", mobile one scrollable row.
+        // Every chip link stays in the HTML (SEO), the extra ones are only folded away.
+        var topicsByCount = Model.Topics.OrderByDescending(t => t.Count).ThenBy(t => t.Label, StringComparer.OrdinalIgnoreCase).ToList();
+        const int visibleTopics = 5;
+        var selectedIndex = topicsByCount.FindIndex(t => t.Value == Model.Topic);
+        var extra = topicsByCount.Count - visibleTopics;
+        <div class="rkh-chipbar">
+            <span class="rkh-chipbar__label" id="rkh-chips-label">Subtopics</span>
+            <nav class="wc-chips rkh-chips" id="rkh-chips" aria-labelledby="rkh-chips-label" data-rkh-chips>
+                <a class="wc-chip" href="@(Model.Link(topic: "") + "#directory")" aria-current="@(Model.Topic.Length == 0 ? "page" : null)">All</a>
+                @for (var i = 0; i < topicsByCount.Count; i++)
                 {
-                    <nav class="rd-pills" aria-label="Ranking topics"><a href="@(Model.Link(topic: "") + "#directory")" class="@(Model.Topic.Length == 0 ? "is-active" : null)">All</a>
-                        @foreach (var topic in Model.Topics)
-                        {
-                            <a href="@(Model.Link(topic: topic.Value) + "#directory")" class="@(Model.Topic == topic.Value ? "is-active" : null)">@topic.Label</a>
-                        }
-                    </nav>
+                    var topic = topicsByCount[i];
+                    var folded = i >= visibleTopics && i != selectedIndex;
+                    <a class="wc-chip@(folded ? " rkh-chip--more" : "")" href="@(Model.Link(topic: topic.Value) + "#directory")" aria-current="@(Model.Topic == topic.Value ? "page" : null)">@topic.Label <span class="wc-chip__count">@topic.Count</span></a>
                 }
-            </div>
-        </section>
+                @if (extra > 0)
+                {
+                    <button type="button" class="wc-chip rkh-chips__more" aria-expanded="false" aria-controls="rkh-chips" data-rkh-more>More topics (@extra)</button>
+                }
+            </nav>
+        </div>
+    }
+</section>
 
-        <article class="page-shell-2col">
-        <div class="article-content min-w-0">
-        @if (Model.ShowOverview)
-        {
-
-            @if (Model.Featured.Count > 0)
+@if (Model.ShowOverview && Model.Featured.Count > 0)
+{
+    <section class="wc-container rkh-sec" aria-labelledby="featured-heading">
+        <h2 id="featured-heading" class="wc-h2">@(isHub ? "Latest rankings" : $"Explore {Model.Category!.Title}")</h2>
+        <ul role="list" class="rkh-cards">
+            @foreach (var item in Model.Featured)
             {
-                <section class="rd-section" aria-labelledby="featured-heading">
-                    <div class="rd-section-head"><div><p class="rd-eyebrow">Recently added</p><h2 id="featured-heading">@(Model.Category == null ? "Latest Rankings" : $"Explore {Model.Category.Title}")</h2></div><a class="rd-text-link" href="#directory">Browse the directory <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a></div>
-                    <div class="rd-featured-grid">
-                        @foreach (var item in Model.Featured)
-                        {
-                            <a class="rd-featured" href="@item.Url">
-                                <span class="rd-badge">@(Model.Category == null ? item.CategoryTitle : item.Topic)</span>
-                                <h3>@item.Title</h3>
-                                <p>@item.Description</p>
-                                <span class="rd-text-link">View ranking <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                            </a>
-                        }
-                    </div>
-                </section>
+                <li>
+                    <a class="rkh-card" href="@item.Url">
+                        <span class="rkh-card__eyebrow">@((isHub ? item.CategoryTitle : (string.IsNullOrWhiteSpace(item.Topic) ? item.CategoryTitle : item.Topic)).ToUpperInvariant())</span>
+                        <span class="rkh-card__title">@item.Title</span>
+                        <span class="rkh-card__sub">@item.Description</span>
+                    </a>
+                </li>
             }
+        </ul>
+    </section>
+}
 
-            @if (Model.Category == null)
-            {
-                <section class="rd-section" aria-labelledby="categories-heading">
-                    <div class="rd-section-head"><div><p class="rd-eyebrow">Browse by category</p><h2 id="categories-heading">Explore Rankings by Topic</h2><p>Choose a subject and discover the comparisons within.</p></div><span class="rd-badge">@Model.Categories.Count categories</span></div>
-                    <div class="rd-category-grid">
-                        @foreach (var category in Model.Categories)
-                        {
-                            <a class="rd-category-card" href="/rankings/@category.Id"><div class="rd-category-top"><span class="rd-icon"><i class="@category.Icon" aria-hidden="true"></i></span><span class="rd-badge">@category.Entries.Count rankings</span></div><h3>@category.Title</h3><p>@category.Description</p><span class="rd-text-link">Browse @category.Title <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-                        }
-                    </div>
-                </section>
-            }
-        }
+@if (Model.ShowOverview && isHub)
+{
+    <section class="rkh-band" aria-labelledby="categories-heading">
+        <div class="wc-container rkh-band__in">
+            <h2 id="categories-heading" class="wc-h2">Browse by topic</h2>
+            @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles { Items = topicTiles, Label = "Ranking topics" })
+        </div>
+    </section>
+}
 
-        <section class="rd-section rd-directory-section" id="directory" aria-labelledby="directory-heading">
-            <div class="rd-section-head"><div><p class="rd-eyebrow">@(Model.Category == null ? "All rankings" : $"All {Model.Category.Title} rankings")</p><h2 id="directory-heading">Browse the Directory</h2><p>Search by subject, narrow your results, and open a ranking to explore its data.</p></div><span class="rd-badge">@Model.ResultCount results</span></div>
-            <form class="rd-directory-layout" method="get" action="@(Model.BasePath + "#directory")">
-                @if (Model.Topic.Length > 0) { <input type="hidden" name="topic" value="@Model.Topic" /> }
-                @if (Model.Group.Length > 0) { <input type="hidden" name="group" value="@Model.Group" /> }
-                <details class="rd-filters" open>
-                    <summary><span><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filters @(Model.ActiveFilterCount > 0 ? $"({Model.ActiveFilterCount})" : "")</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-                    <div class="rd-filter-body">
-                        <div class="rd-filter-label">@(Model.Category == null ? "Categories" : "Topics")</div>
-                        <nav class="rd-filter-links" aria-label="Filter rankings">
-                            <a href="@(Model.Link(topic: "", group: "") + "#directory")" class="@(Model.Topic.Length == 0 && Model.Group.Length == 0 ? "is-active" : null)"><span>All rankings</span><span>@Model.TotalCount</span></a>
-                            @if (Model.Category == null)
-                            {
-                                @foreach (var category in Model.Categories)
+<div class="wc-container wc-layout rkh-layout">
+    <article class="wc-main" aria-labelledby="directory-heading">
+        <div class="article-content wc-flow rkh-flow">
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
+            <section id="directory" class="rkh-dir" aria-labelledby="directory-heading">
+                <div class="rkh-dir__head">
+                    <h2 id="directory-heading" class="wc-h2">@(isHub ? "All rankings" : $"All {Model.Category!.Title.ToLowerInvariant()} rankings")</h2>
+                </div>
+                <form class="rkh-filters" method="get" action="@(Model.BasePath + "#directory")" data-rkh-filters aria-label="Filter and sort rankings">
+                    @if (Model.Query.Length > 0) { <input type="hidden" name="q" value="@Model.Query" /> }
+                    @if (isHub)
+                    {
+                        <label class="rkh-field"><span class="rkh-field__label">Topic</span>
+                            <select class="wc-select" name="group" data-rkh-auto>
+                                <option value="">All topics</option>
+                                @foreach (var c in Model.Categories)
                                 {
-                                    <a href="@(Model.Link(group: category.Id, topic: "") + "#directory")" class="@(Model.Group == category.Id ? "is-active" : null)"><span>@category.Title</span><span>@category.Entries.Count</span></a>
+                                    <option value="@c.Id" selected="@(filterValue == c.Id)">@c.Title (@c.Entries.Count)</option>
                                 }
-                            }
-                            else
-                            {
-                                @foreach (var topic in Model.Topics)
-                                {
-                                    <a href="@(Model.Link(topic: topic.Value) + "#directory")" class="@(Model.Topic == topic.Value ? "is-active" : null)"><span>@topic.Label</span><span>@topic.Count</span></a>
-                                }
-                            }
-                        </nav>
-                        <div class="rd-year-filter"><label class="rd-filter-label" for="ranking-year">Data year</label><select id="ranking-year" name="year"><option value="">Any year</option>
+                            </select>
+                        </label>
+                    }
+                    else if (Model.Topic.Length > 0)
+                    {
+                        @* Subtopic is picked with the chips above; keep it while changing year / sort. *@
+                        <input type="hidden" name="topic" value="@Model.Topic" />
+                    }
+                    <label class="rkh-field"><span class="rkh-field__label">Data year</span>
+                        <select class="wc-select" name="year" data-rkh-auto>
+                            <option value="">Any year</option>
                             @foreach (var year in Model.Years)
                             {
                                 <option value="@year" selected="@(Model.Year == year.ToString())">@year</option>
                             }
                             <option value="unknown" selected="@(Model.Year == "unknown")">Not specified</option>
-                        </select><p>Shown when a single year is identified in the data notes.</p><button class="rd-button rd-button--soft" type="submit">Apply filters</button></div>
-                        <a class="rd-reset" href="@(Model.BasePath + "#directory")">Clear all filters</a>
+                        </select>
+                    </label>
+                    <label class="rkh-field"><span class="rkh-field__label">Sort</span>
+                        <select class="wc-select" name="sort" data-rkh-auto>
+                            <option value="featured" selected="@(Model.Sort == "featured")">Featured first</option>
+                            <option value="az" selected="@(Model.Sort == "az")">A–Z</option>
+                            <option value="newest" selected="@(Model.Sort == "newest")">Newest data</option>
+                            <option value="updated" selected="@(Model.Sort == "updated")">Recently updated</option>
+                        </select>
+                    </label>
+                    <button type="submit" class="wc-btn rkh-filters__apply" data-rkh-apply>Apply</button>
+                </form>
+                <p class="rkh-showing" aria-live="polite">
+                    Showing @firstResult–@lastResult of @Model.ResultCount.ToString("N0", en)@(Model.Query.Length > 0 ? $" for “{Model.Query}”" : "")
+                    @if (Model.HasFilters || Model.Sort != "featured") { <a href="@(Model.BasePath + "#directory")">Reset search and filters</a> }
+                </p>
+                @if (Model.Items.Count == 0)
+                {
+                    <div class="rkh-empty">
+                        <h3 class="wc-h3">No rankings found</h3>
+                        <p>Try a broader search or remove a filter.</p>
+                        <a class="wc-link" href="@(Model.BasePath + "#directory")">View all rankings</a>
                     </div>
-                </details>
-                <div class="rd-results">
-                    <div class="rd-toolbar"><label class="rd-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="rd-sr-only">Search the directory</span><input name="q" type="search" value="@Model.Query" maxlength="200" placeholder="Search rankings…" /></label><label class="rd-sort"><span>Sort by</span><select name="sort"><option value="featured" selected="@(Model.Sort == "featured")">Featured first</option><option value="az" selected="@(Model.Sort == "az")">A–Z</option><option value="newest" selected="@(Model.Sort == "newest")">Newest data</option><option value="updated" selected="@(Model.Sort == "updated")">Recently updated</option></select></label><button type="submit" class="rd-button">Search</button></div>
-                    <div class="rd-results-meta"><span>Showing @firstResult–@lastResult of @Model.ResultCount rankings</span>@if (Model.HasFilters) { <a href="@(Model.BasePath + "#directory")">Reset search &amp; filters</a> }</div>
-                    @if (Model.Items.Count == 0)
-                    {
-                        <div class="rd-empty"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><h3>No rankings found</h3><p>Try a broader search or remove a filter.</p><a class="rd-text-link" href="@(Model.BasePath + "#directory")">View all rankings <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
-                    }
-                    else
-                    {
-                        <div class="rd-list">
-                            @foreach (var item in Model.Items)
-                            {
-                                <a class="rd-row" href="@item.Url"><div><h3>@item.Title</h3><p>@item.Description</p><div class="rd-row-meta"><span class="rd-topic">@(Model.Category == null ? item.CategoryTitle : item.Topic)</span>
-                                    @if (item.DataYear.HasValue) { <span>@item.DataYear data</span> }
-                                    @if (item.Source.Length > 0) { <span class="rd-source" title="@item.Source">@item.Source</span> }
-                                    @if (item.Updated.HasValue) { <span>Updated <time datetime="@item.Updated.Value.ToString("yyyy-MM-dd")">@item.Updated.Value.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</time></span> }
-                                </div></div><span class="rd-row-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>
-                            }
-                        </div>
-                    }
-                    @if (Model.PageCount > 1)
-                    {
-                        <nav class="rd-pagination" aria-label="Ranking directory pages">
-                            @if (Model.Page > 1) { <a href="@(Model.Link(Model.Page - 1) + "#directory")" rel="prev" aria-label="Previous page"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a> }
-                            @if (firstPage > 1) { <a href="@(Model.Link(1) + "#directory")" aria-label="Page 1">1</a>@if (firstPage > 2) { <span aria-hidden="true">…</span> } }
-                            @for (var pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
-                            {
-                                <a href="@(Model.Link(pageNumber) + "#directory")" aria-label="Page @pageNumber" aria-current="@(pageNumber == Model.Page ? "page" : null)">@pageNumber</a>
-                            }
-                            @if (lastPage < Model.PageCount) { @if (lastPage < Model.PageCount - 1) { <span aria-hidden="true">…</span> }<a href="@(Model.Link(Model.PageCount) + "#directory")" aria-label="Page @Model.PageCount">@Model.PageCount</a> }
-                            @if (Model.Page < Model.PageCount) { <a href="@(Model.Link(Model.Page + 1) + "#directory")" rel="next" aria-label="Next page"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a> }
-                        </nav>
-                        <p class="rd-page-note">Page @Model.Page of @Model.PageCount · @RankingDirectoryViewModel.PageSize rankings per page</p>
-                    }
-                </div>
-            </form>
-        </section>
+                }
+                else
+                {
+                    @await Html.PartialAsync("~/Views/Rankings/_WcHubList.cshtml", (Model.Items, isHub, firstResult))
+                }
+                @if (Model.PageCount > 1)
+                {
+                    <nav class="rkh-pager" aria-label="Ranking directory pages">
+                        @if (Model.Page > 1) { <a class="wc-btn rkh-pager__step" href="@(Model.Link(Model.Page - 1) + "#directory")" rel="prev">← Previous</a> }
+                        @if (firstPage > 1) { <a class="rkh-pager__n" href="@(Model.Link(1) + "#directory")" aria-label="Page 1">1</a>@if (firstPage > 2) { <span class="rkh-pager__gap" aria-hidden="true">…</span> } }
+                        @for (var pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
+                        {
+                            var current = pageNumber == Model.Page;
+                            <a class="rkh-pager__n" href="@(Model.Link(pageNumber) + "#directory")" aria-label="Page @pageNumber@(current ? ", current page" : "")" aria-current="@(current ? "page" : null)">@pageNumber</a>
+                        }
+                        @if (lastPage < Model.PageCount) { @if (lastPage < Model.PageCount - 1) { <span class="rkh-pager__gap" aria-hidden="true">…</span> }<a class="rkh-pager__n" href="@(Model.Link(Model.PageCount) + "#directory")" aria-label="Page @Model.PageCount">@Model.PageCount</a> }
+                        @if (Model.Page < Model.PageCount) { <a class="wc-btn rkh-pager__step" href="@(Model.Link(Model.Page + 1) + "#directory")" rel="next">Next page →</a> }
+                    </nav>
+                    <p class="rkh-pagenote">Page @Model.Page of @Model.PageCount · @RankingDirectoryViewModel.PageSize rankings per page</p>
+                }
+            </section>
         </div>
-
-        <aside class="article-sidebar hidden lg:block rd-section" aria-label="Explore more">
-            <div class="sidebar-content">
-                @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-            </div>
-        </aside>
-        </article>
-    </div>
+    </article>
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
+        <div class="sidebar-content">
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
+    </aside>
 </div>
 @section Scripts {
+    <script src="~/js/rankings/wc-ranking-hub.js" asp-append-version="true" defer></script>
     <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(schema))</script>
-    <script defer src="~/js/rankings-directory.js" asp-append-version="true"></script>
 }

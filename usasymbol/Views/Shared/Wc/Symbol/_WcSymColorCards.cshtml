@@ -1,0 +1,51 @@
+@using USASymbol.Models.Content
+@using USASymbol.Extensions
+@model ColorSection
+@inject IImageUrlService Images
+@*
+    Colour story cards inside a ColorSection: "color-meaning-cards" (swatch + HEX + meaning) or
+    "color-appear-cards" (photo + where the colour appears). Intro paragraph first when present.
+    ViewData["WcNoIntro"] = true skips the intro (caller renders it).
+*@
+@{
+    var showIntro = !string.IsNullOrWhiteSpace(Model.Intro) && ViewData["WcNoIntro"] as bool? != true;
+    var meaning = Model.Style == "color-meaning-cards" && Model.ColorCards.Any();
+    var appear = !meaning && Model.Style == "color-appear-cards" && Model.AppearCards.Any();
+}
+@if (showIntro)
+{
+    <div class="wc-sym-prose"><p>@Model.Intro.RenderAutoLinks()</p></div>
+}
+@if (meaning)
+{
+    <ul role="list" class="wc-sym-ccards">
+        @foreach (var card in Model.ColorCards)
+        {
+            <li class="wc-sym-ccard">
+                <span class="wc-sym-ccard__swatch" style="background-color:@card.Hex"><code>@card.Hex</code></span>
+                <div class="wc-sym-ccard__body">
+                    <h3>@card.Heading</h3>
+                    <p>@card.Meaning.RenderAutoLinks()</p>
+                </div>
+            </li>
+        }
+    </ul>
+}
+else if (appear)
+{
+    <ul role="list" class="wc-sym-ccards">
+        @foreach (var card in Model.AppearCards)
+        {
+            <li class="wc-sym-ccard">
+                @if (!string.IsNullOrWhiteSpace(card.Image))
+                {
+                    <span class="wc-sym-ccard__thumb"><img src="@Images.Card(card.Image)" alt="@card.Alt" loading="lazy" decoding="async" /></span>
+                }
+                <div class="wc-sym-ccard__body">
+                    <h3>@card.Heading</h3>
+                    <p>@card.Description.RenderAutoLinks()</p>
+                </div>
+            </li>
+        }
+    </ul>
+}

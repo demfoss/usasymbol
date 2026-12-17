@@ -1,0 +1,90 @@
+@using USASymbol.Helpers
+@using System.Globalization
+@using Usasymbol.Helpers
+@using USASymbol.Services
+@model USASymbol.Models.ViewModels.WcRanking.WcRankingPage
+@*
+    "Where does your state rank?" panel (Ranking mockup). Statements and positions come from
+    RankingTakeawaysBuilder (same text as before); rank labels are sequential positions (never tie notation)
+    like the table. Behaviour in js/rankings/wc-ranking.js: geo preselect, #state-slug deep links,
+    remembered state, typical-state fallback, compare link, "See in table", share.
+*@
+@{
+    var rank = Model.Takeaways!;
+    var ranking = Model.Ranking!;
+    var labels = WcRankingBuilder.RankLabels(ranking);
+    var rankBySlug = ranking.Ordered
+        .GroupBy(p => p.StateSlug, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => labels.GetValueOrDefault(g.First().Row, ""), StringComparer.OrdinalIgnoreCase);
+    var total = rank.Options.Count;
+    var inv = CultureInfo.InvariantCulture;
+    var min = rank.Options.OrderBy(o => o.Number).First();
+    var max = rank.Options.OrderByDescending(o => o.Number).First();
+    // Some tables have no postal_code column: fall back to the code of the state name
+    string Code(string? postal, string name) => !string.IsNullOrWhiteSpace(postal) ? postal!
+        : WcGeo.Names.FirstOrDefault(kv => string.Equals(kv.Value, name, StringComparison.OrdinalIgnoreCase)).Key ?? "";
+    var minCode = Code(min.Postal, min.Name);
+    var maxCode = Code(max.Postal, max.Name);
+}
+<section id="quick-answer" class="wc-panel rk-pick" aria-labelledby="rk-pick-h" data-rk-pick data-table="@Model.TableAnchor">
+    <div class="rk-pick__head">
+        <h2 id="rk-pick-h" class="rk-pick__title">Where does your state rank?</h2>
+        <label class="wc-field wc-field--inline rk-pick__field">State
+            <select class="wc-select rk-pick__select" data-rk-select aria-describedby="rk-pick-result">
+                <option value="">Choose your state</option>
+                @foreach (var o in rank.Options)
+                {
+                    var target = o.Slug == rank.Leader.Slug ? rank.Alternative : rank.Leader;
+                    var compareUrl = rank.HasSpread ? "/compare/" + ComparisonService.CanonicalPairSlug(o.Slug, target.Slug) : "";
+                    <option value="@o.Slug" data-statement="@o.Statement" data-context="@o.Context" data-typical="@(o.IsTypical ? "true" : "false")"
+                            data-postal="@Code(o.Postal, o.Name)" data-rank="@rankBySlug.GetValueOrDefault(o.Slug, o.RankLabel)"
+                            data-position="@o.Position.ToString("0.###", inv)"
+                            data-compare-url="@compareUrl" data-compare-name="@target.Name">@o.Name</option>
+                }
+            </select>
+        </label>
+    </div>
+    <p class="rk-pick__geo" data-rk-geo hidden>Selected from your location. Change it any time.</p>
+    <div id="rk-pick-result" class="rk-pick__result" aria-live="polite" aria-atomic="true">
+        <p class="rk-pick__line" data-rk-line><span data-rk-empty>Pick a state to see its value and rank. @rank.TypicalStatement</span></p>
+        <p class="rk-pick__ctx" data-rk-context hidden></p>
+    </div>
+    @if (rank.HasSpread)
+    {
+        var byPos = rank.Options.OrderBy(o => o.Position).ThenBy(o => o.Name).ToList();
+        var focusIdx = byPos.FindIndex(x => x.IsTypical);
+        if (focusIdx < 0) focusIdx = byPos.Select((x, i) => (d: Math.Abs(x.Position - rank.TypicalPosition), i)).OrderBy(t => t.d).First().i;
+        string Bin(double pos) => pos < 20 ? "1" : pos < 40 ? "2" : pos < 60 ? "3" : pos < 80 ? "4" : "5";
+        var scaleNote = rank.ScaleKind switch
+        {
+            "log" => "Each dot is a state, placed on a log scale so close values stay readable.",
+            "rank" => "Each dot is a state, spaced evenly by rank because a few states are far ahead.",
+            _ => "Each dot is a state, placed by its value."
+        };
+        <div class="rk-strip" data-rk-strip>
+            <div class="rk-strip__track" role="group" aria-label="States on the scale. Arrow keys move between states, Enter picks one.">
+                <span class="rk-strip__rail" aria-hidden="true"></span>
+                <span class="rk-strip__typ" style="left:@rank.TypicalPosition.ToString("0.###", inv)%" aria-hidden="true"><span class="rk-strip__typlabel">Typical @rank.TypicalLabel</span></span>
+                @for (var i = 0; i < byPos.Count; i++)
+                {
+                    var o = byPos[i];
+                    var rk = rankBySlug.GetValueOrDefault(o.Slug, o.RankLabel);
+                    var tip = $"{o.Name} · {o.ValueLabel} · #{rk.TrimStart('#')}";
+                    <button type="button" class="rk-strip__dot rk-strip__dot--@Bin(o.Position)" style="left:@o.Position.ToString("0.###", inv)%"
+                            data-slug="@o.Slug" data-tip="@tip" aria-label="@tip" tabindex="@(i == focusIdx ? "0" : "-1")"></button>
+                }
+                <span class="rk-strip__mark" data-rk-mark hidden aria-hidden="true"><span class="rk-strip__marklabel" data-rk-marklabel></span></span>
+                <span class="rk-strip__tip" data-rk-tip hidden aria-hidden="true"></span>
+            </div>
+            <div class="rk-strip__ends" aria-hidden="true"><span>Lowest @rank.MinLabel@(minCode.Length == 0 ? "" : $" ({minCode})")</span><span>Highest @rank.MaxLabel@(maxCode.Length == 0 ? "" : $" ({maxCode})")</span></div>
+            <p class="rk-strip__note">@scaleNote</p>
+        </div>
+    }
+    <div class="rk-pick__actions" data-rk-actions hidden>
+        <a class="wc-btn" data-rk-compare hidden href="#">Compare with another state</a>
+        <a class="wc-btn" data-rk-guide href="#"><span><span data-rk-guide-name>State</span> state guide</span> <span aria-hidden="true">→</span></a>
+        <a class="wc-btn" data-rk-row href="#@Model.TableAnchor">See in table</a>
+        <button type="button" class="wc-btn" data-rk-share><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
+    </div>
+    <noscript><p><a href="#@Model.TableAnchor">Find your state in the full table.</a></p></noscript>
+</section>

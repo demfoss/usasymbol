@@ -115,7 +115,7 @@ namespace USASymbol.Services
                                         }
                                     }
 
-                                    section.Subsections = flagSubsections.Cast<IContentSubsection>().ToList();
+                                    section.Subsections = flagSubsections;
                                 }
 
 

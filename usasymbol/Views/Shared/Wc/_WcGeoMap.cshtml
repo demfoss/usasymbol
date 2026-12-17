@@ -1,0 +1,102 @@
+@model USASymbol.Models.ViewModels.Wc.WcGeoMap
+@using USASymbol.Helpers
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WcMapEnv
+@*
+    Choropleth of the 50 states + DC from wwwroot/maps/us-states.svg, colored by bin (0..4) with the
+    White Cube map scale (Palette: blue | green | warm). Legend buttons highlight one group (wc.js). Small states get a key to the right.
+    With Entries, every state is a button that opens a .wc-mappop card (name, image, detail, links); see wc.js initMapPop.
+    The page must also show the same data as a table (TableHref links to it).
+*@
+@{
+    var id = Model.Id;
+    var css = new System.Text.StringBuilder();
+    foreach (var kv in Model.Values)
+    {
+        var code = kv.Key.ToUpperInvariant();
+        var bin = kv.Value.Bin;
+        css.Append('#').Append(id).Append(" .state .").Append(code.ToLowerInvariant()).Append("{fill:").Append(WcGeo.Fill(bin, Model.Palette)).Append('}');
+        css.Append('#').Append(id).Append(" text[data-c=\"").Append(code).Append("\"]{fill:").Append(WcGeo.Fg(bin)).Append('}');
+    }
+    var binsJson = System.Text.Json.JsonSerializer.Serialize(Model.Values.ToDictionary(k => k.Key.ToUpperInvariant(), v => v.Value.Bin));
+    var headingId = id + "-h";
+    var hasActions = Model.PngHref != null || Model.SvgHref != null || Model.EmbedHref != null;
+    var pal = Model.Palette;
+    var blue = string.IsNullOrEmpty(pal) || pal == "blue";
+    var entries = Model.Entries != null && Model.Entries.Count > 0 ? Model.Entries : null;
+    var entriesJson = entries == null ? "" : System.Text.Json.JsonSerializer.Serialize(entries.ToDictionary(k => k.Key.ToUpperInvariant(), v => new { s = v.Value.State, t = v.Value.Title, d = v.Value.Sub ?? "", i = v.Value.Image ?? "", u = v.Value.Href ?? "", l = v.Value.LinkLabel ?? "", su = v.Value.StateHref ?? "", m = v.Value.Muted }));
+    var counts = Enumerable.Range(0, Model.Bins.Count).Select(i => Model.Values.Count(v => v.Value.Bin == i && v.Key.ToUpperInvariant() != "DC")).ToArray();
+}
+<style>@Html.Raw(css.ToString())</style>
+<section id="@id" class="wc-map@(Model.KeyRows ? " wc-map--keyrows" : "")" aria-labelledby="@(Model.Title != null ? headingId : null)" data-wc-bins="@binsJson" data-wc-pop="@(entries != null ? "1" : null)">
+    @if (Model.Title != null || hasActions)
+    {
+        <div class="wc-map__head">
+            <div class="wc-map__titles">
+                @if (Model.Title != null)
+                {
+                    @if (Model.HeadingTag == "h3") { <h3 id="@headingId" class="wc-h3">@Model.Title</h3> } else { <h2 id="@headingId" class="wc-h2">@Model.Title</h2> }
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Subtitle)) { <span class="wc-map__sub">@Model.Subtitle</span> }
+            </div>
+            @if (hasActions)
+            {
+                <div class="wc-map__actions">
+                    @if (Model.PngHref != null) { <a class="wc-btn wc-btn--primary" href="@Model.PngHref" download><i class="fa-solid fa-download" aria-hidden="true"></i> Download map (PNG)</a> }
+                    @if (Model.SvgHref != null) { <a class="wc-btn" href="@Model.SvgHref" download>SVG</a> }
+                    @if (Model.EmbedHref != null) { <a class="wc-btn" href="@Model.EmbedHref"><i class="fa-solid fa-code" aria-hidden="true"></i> Embed</a> }
+                </div>
+            }
+        </div>
+    }
+    @if (Model.Bins.Count > 0)
+    {
+        <div class="wc-legend" role="group" aria-label="Highlight a group">
+            @for (var i = 0; i < Model.Bins.Count; i++)
+            {
+                var b = Model.Bins[i];
+                <button type="button" class="wc-legend__btn" aria-pressed="false" data-bin="@i">
+                    <span class="wc-legend__sw" aria-hidden="true" style="background:@WcGeo.Fill(i, pal)"></span>
+                    <span class="wc-legend__txt"><span class="wc-legend__label">@b.Label</span><span class="wc-legend__range">@b.Range · @counts[i] @Model.CountUnit</span></span>
+                </button>
+            }
+        </div>
+        <p class="wc-sr wc-map__live" aria-live="polite"></p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.Hint))
+    {
+        <p class="wc-map__hint">@Model.Hint</p>
+    }
+    <div class="wc-map__body">
+        <figure class="wc-map__fig">
+            <svg class="wc-map__svg" viewBox="0 0 959 593" role="img" aria-label="@Model.AriaLabel" xmlns="http://www.w3.org/2000/svg">@Html.Raw(WcGeo.UsStatesInner(WcMapEnv.WebRootPath))</svg>
+            @if (!string.IsNullOrWhiteSpace(Model.Caption) || Model.TableHref != null)
+            {
+                <figcaption class="wc-map__cap">@Model.Caption @if (Model.TableHref != null) {<a href="@Model.TableHref">View as table</a>}</figcaption>
+            }
+        </figure>
+        <ul role="list" class="wc-smallkey" aria-label="Small states">
+            @foreach (var code in WcGeo.SmallStates)
+            {
+                Model.Values.TryGetValue(code, out var v);
+                var bin = v?.Bin ?? -1;
+                var keyStyle = blue || bin < 0 ? null : $"background:{WcGeo.Fill(bin, pal)};color:{WcGeo.Fg(bin)};box-shadow:none";
+                <li><span class="wc-smallkey__t @(bin >= 0 ? "wc-fill-" + bin : "wc-fill-none")" style="@keyStyle" data-c="@code"><b>@code</b><span class="wc-smallkey__v">@(v?.Display ?? "n/a")</span><span class="wc-sr"> @WcGeo.Names[code]</span></span></li>
+            }
+        </ul>
+    </div>
+    @if (entries != null)
+    {
+        <div class="wc-mappop@(Model.PopWideImage ? " wc-mappop--wide" : "")" role="dialog" aria-label="State details" hidden>
+            <span class="wc-mappop__img" aria-hidden="true"><i class="@(Model.PopIcon ?? "fa-solid fa-location-dot")"></i><img alt="" decoding="async" hidden /></span>
+            <div class="wc-mappop__body">
+                <span class="wc-mappop__state"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span data-v></span></span>
+                <p class="wc-mappop__title"></p>
+                <span class="wc-mappop__sub"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> <span data-v></span></span>
+                <div class="wc-mappop__links"><a class="wc-mappop__go" href="#"></a><a class="wc-mappop__st" href="#"></a></div>
+            </div>
+            <button type="button" class="wc-mappop__close" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <p class="wc-sr" aria-live="polite" data-wc-poplive></p>
+        <script type="application/json" data-wc-popdata>@Html.Raw(entriesJson)</script>
+    }
+</section>

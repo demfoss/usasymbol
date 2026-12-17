@@ -1,0 +1,10 @@
+@using USASymbol.Extensions
+@model string
+@* "What it means" callout (grey, 4px cobalt rule). Title via ViewData["WcSymMeaningTitle"]. *@
+@if (!string.IsNullOrWhiteSpace(Model))
+{
+    <aside class="wc-sym-meaning" aria-labelledby="h-meaning" id="meaning">
+        <h3 id="h-meaning">@(ViewData["WcSymMeaningTitle"] as string ?? "What it means")</h3>
+        <p>@Model.RenderAutoLinks()</p>
+    </aside>
+}

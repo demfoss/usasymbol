@@ -25,12 +25,9 @@
     string Number(double? value, int decimals = 1) => value.HasValue ? value.Value.ToString($"F{decimals}") : "-";
     var directAnswer = Model.Result.SummaryText;
 
-    // ── flag-derived accent colors (same resolver as Overview.cshtml) ──
-    var colorContentA = await ColorSvc.GetColorContentAsync(Model.StateA.Slug, "flag");
-    var colorContentB = await ColorSvc.GetColorContentAsync(Model.StateB.Slug, "flag");
-    var accent = CompareAccentColor.Resolve(
-        colorContentA?.ColorData.Select(c => c.Hex).ToList(),
-        colorContentB?.ColorData.Select(c => c.Hex).ToList());
+    // White Cube: first state cobalt, second ink (same pair colours as the overview page).
+    var accent = (HexA: "#1F3BB3", HexB: "#111111");
+    ViewData["Wc"] = true;
     ViewData["AccentA"] = accent.HexA;
     ViewData["AccentB"] = accent.HexB;
 
@@ -346,8 +343,9 @@
             var riskier = safer == Model.StateA ? Model.StateB : Model.StateA;
             var saferStats   = safer == Model.StateA ? Model.StatsA : Model.StatsB;
             var riskierStats = safer == Model.StateA ? Model.StatsB : Model.StatsA;
-            var pctDiff = saferStats!.ViolentCrimeRatePer100k > 0
-                ? Math.Round(Math.Abs(saferStats.ViolentCrimeRatePer100k.Value - riskierStats!.ViolentCrimeRatePer100k!.Value) / saferStats.ViolentCrimeRatePer100k.Value * 100, 0)
+            // "X% less" is measured against the higher rate (252 vs 432 = 42% less, not 71%).
+            var pctDiff = riskierStats!.ViolentCrimeRatePer100k > 0
+                ? Math.Round(Math.Abs(saferStats!.ViolentCrimeRatePer100k!.Value - riskierStats.ViolentCrimeRatePer100k!.Value) / riskierStats.ViolentCrimeRatePer100k.Value * 100, 0)
                 : (double?)null;
             intentCards.Add((
                 "fa-solid fa-shield-halved",
@@ -419,77 +417,65 @@
     ViewData["Title"] = ViewData["Title"] ?? $"{titleA} vs {titleB}: {Model.Metric.Name}";
 }
 
+
 @section Styles {
-    <link rel="stylesheet" href="~/css/compare-redesign.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/compare-metric.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/wc-compare.css" asp-append-version="true">
 }
 
-<nav class="cmp2-crumbs">
-    <div class="max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10"><div class="cmp2-shell" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <a href="/">Home</a><span>/</span>
-        <a href="/compare-states">Compare States</a><span>/</span>
-        <a href="/compare/@Model.PairSlug">@titleA vs @titleB</a><span>/</span>
-        <span class="cmp2-crumb-current">@Model.Metric.Name</span>
-    </div></div>
-</nav>
+<div class="wcc">
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new List<WcCrumb> { new("Home", "/"), new("Compare states", "/compare-states"), new($"{titleA} vs {titleB}", $"/compare/{Model.PairSlug}"), new(Model.Metric.Name) })
+</div>
 
-<div class="cmp2-page">
+@* ── Head: H1 + direct answer (no eyebrow: the crumbs already carry "Compare states" and the metric) ── *@
+<section class="wc-container wcc-hero wcc-hero--metric">
+    <h1>@titleA vs @titleB: @Model.Metric.Name</h1>
+    @if (!string.IsNullOrWhiteSpace(directAnswer))
+    {
+        <p class="wc-lead">@directAnswer</p>
+    }
+</section>
 
-    @* ── Hero: direct answer ─────────────────────────────────────────── *@
-    <section class="cmp2-metric-hero">
-        <div class="max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10"><div class="cmp2-shell">
-            <p class="cmp2-metric-eyebrow">Compare states · @Model.Metric.Name</p>
-            <h1>@titleA vs @titleB: @Model.Metric.Name</h1>
-            @if (!string.IsNullOrWhiteSpace(directAnswer))
+<div class="wc-container wc-layout wcc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+
+    @{
+        // "Leads" only where better/worse means something (not for size, population, politics, laws).
+        var showLead = USASymbol.Helpers.CompareLeadMark.Show(Model.Metric);
+        var valueCards = new[]
+        {
+            (State: Model.StateA, Value: Model.Result.DisplayValueA, Lead: showLead && Model.Result.WinnerSlug == Model.StateA.Slug),
+            (State: Model.StateB, Value: Model.Result.DisplayValueB, Lead: showLead && Model.Result.WinnerSlug == Model.StateB.Slug),
+        };
+    }
+    <section class="wcc-sec" aria-label="@Model.Metric.Name in @titleA and @titleB">
+        <div class="wcc-mvals">
+            @foreach (var c in valueCards)
             {
-                <p class="cmp2-metric-hero-answer">@directAnswer</p>
-            }
-        </div></div>
-    </section>
-
-    <article class="cmp2-page-shell max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10">
-    <div class="min-w-0 article-content">
-
-    <section class="cmp2-block">
-        <div class="cmp2-shell">
-
-            @{
-                var states = new[]
-                {
-                    (Model.StateA, Model.Result.DisplayValueA, Model.Result.WinnerSlug == Model.StateA.Slug, accent.HexA),
-                    (Model.StateB, Model.Result.DisplayValueB, Model.Result.WinnerSlug == Model.StateB.Slug, accent.HexB),
-                };
-            }
-            <div class="cmp2-metric-cards">
-                @foreach (var (state, displayVal, isWinner, stateAccent) in states)
-                {
-                    <div class="cmp2-metric-card @(isWinner ? "is-winner" : "")" style="@(isWinner ? $"border-top-color:{stateAccent}" : "")">
-                        <div class="cmp2-metric-card-head">
-                            <img src="@Images.Card(state.FlagImageUrl)" alt="@state.Name flag" onerror="this.style.display='none'" />
-                            <div>
-                                <div class="name">@state.Name</div>
-                                <div class="sub"><a href="/states/@state.Slug/abbreviation">@state.Abbreviation</a> &middot; @(state.Region ?? "")</div>
-                            </div>
-                            @if (isWinner)
-                            {
-                                <span class="cmp2-metric-winner-tag"><i class="fa-solid fa-check" aria-hidden="true"></i> Leads</span>
-                            }
-                        </div>
-                        <div class="cmp2-metric-card-value">
-                            <div class="num">@(DashIfNull(displayVal))</div>
-                            <div class="desc">@Model.Metric.Description</div>
-                        </div>
+                <div class="wcc-mval@(c.Lead ? " is-lead" : "")">
+                    <div class="wcc-mval__head">
+                        <img class="wcc-flag" src="@Images.Card(c.State.FlagImageUrl)" alt="@c.State.Name flag" onerror="this.style.visibility='hidden'" />
+                        <span class="wcc-mval__who">
+                            <strong>@c.State.Name</strong>
+                            <span><a href="/states/@c.State.Slug/abbreviation">@c.State.Abbreviation</a>@(string.IsNullOrWhiteSpace(c.State.Region) ? "" : " · " + c.State.Region)</span>
+                        </span>
+                        @if (c.Lead)
+                        {
+                            <span class="wcc-leadtag"><span aria-hidden="true">&#10003;</span> Leads</span>
+                        }
                     </div>
-                }
-            </div>
-
-            <p class="cmp2-diffline"><a href="/compare/@Model.PairSlug#decision">See what your salary is worth in each state &rarr;</a></p>
-            @if (Model.Result.DifferenceText != null)
-            {
-                var winner = Model.Result.WinnerSlug == Model.StateA.Slug ? Model.StateA : Model.StateB;
-                <p class="cmp2-diffline">Difference: <strong>@Model.Result.DifferenceText</strong>. @winner.Name leads.</p>
+                    @if (string.IsNullOrWhiteSpace(c.Value)) {<p class="wcc-mval__num wcc-mval__num--none">No data</p>} else {<p class="wcc-mval__num">@c.Value</p>}
+                </div>
             }
         </div>
+        <p class="wcc-note">@Model.Metric.Description</p>
+        @if (Model.Result.DifferenceText != null)
+        {
+            var winner = Model.Result.WinnerSlug == Model.StateA.Slug ? Model.StateA : Model.StateB;
+            <p class="wcc-diff">Difference: <strong>@Model.Result.DifferenceText.TrimStart('+')</strong>.@(showLead && Model.Result.WinnerSlug != null ? $" {winner.Name} leads." : "")</p>
+        }
+        <p class="wcc-diff"><a class="wcc-textlink" href="/compare/@Model.PairSlug#decision">See what your salary is worth in each state</a> <span aria-hidden="true">&rarr;</span></p>
     </section>
 
     @if (Model.AllStateRanks.Count >= 3)
@@ -497,222 +483,149 @@
         @await Html.PartialAsync("_CompactRankContext", Model)
     }
 
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
+
     @if (isIntentPage)
     {
-        var intentHeading  = isCostPage   ? "Overview"
-                           : isLifePage   ? "Health Context"
-                                          : "Safety Context";
         var intentSubline  = isCostPage   ? "A fast-reading view of the tradeoffs behind the raw cost numbers."
                            : isLifePage   ? "Key factors that shape the life-expectancy gap between these two states."
-                                          : "Economic and demographic factors behind the violent crime rate difference.";
-        <section class="cmp2-block">
-            <div class="cmp2-shell">
-                @if (intentCards.Any())
-                {
-                    <div class="cmp2-head">
-                        <h2 class="cmp2-title" style="margin-bottom:4px;">@Model.Metric.Name in context</h2>
-                        <p class="cmp2-sub" style="margin-bottom:0;">@intentSubline</p>
-                    </div>
-                    <div class="cmp2-intent-grid">
-                        @foreach (var card in intentCards.Take(4))
-                        {
-                            <article class="cmp2-intent-card">
-                                <i class="@card.Icon cmp2-intent-icon" aria-hidden="true"></i>
-                                <div class="cmp2-intent-eyebrow">@card.Eyebrow</div>
-                                <h3 class="cmp2-intent-title">@card.Title</h3>
-                                <p class="cmp2-intent-body">@card.Body</p>
-                                @if (!string.IsNullOrWhiteSpace(card.Link))
-                                {
-                                    <a href="@card.Link" class="cmp2-intent-link">See full data &rarr;</a>
-                                }
-                            </article>
-                        }
-                    </div>
-                }
-
-                @if (isCostPage)
-                {
-                    <h2 class="cmp2-title">What things cost</h2>
-                    <div class="cmp2-stack-grid">
-                        <div class="cmp2-stack-card">
-                            <div class="cmp2-stack-head"><img src="@Images.Thumb(Model.StateA.FlagImageUrl)" onerror="this.style.display='none'" alt="@Model.StateA.Name flag" />@Model.StateA.Name</div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Overall affordability</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>Cost of living index</dt><dd>@Number(Model.StatsA?.CostOfLivingIndex)</dd></div>
-                                    <div><dt>Regional price parity</dt><dd>@Number(Model.StatsA?.RegionalPriceParity)</dd></div>
-                                    <div><dt>Regular gas price</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("gas-price")?.GetDisplayValue(Model.StateA, Model.StatsA))</dd></div>
-                                    <div><dt>Electricity price</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("electricity-rates")?.GetDisplayValue(Model.StateA, Model.StatsA))</dd></div>
-                                </dl>
-                            </div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Housing</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>Median gross rent</dt><dd>@MoneyPerMonth(Model.StatsA?.MedianGrossRent)</dd></div>
-                                    <div><dt>Median home value</dt><dd>@Money(Model.StatsA?.MedianHomeValue)</dd></div>
-                                    <div><dt>Owner costs w/ mortgage</dt><dd>@MoneyPerMonth(Model.StatsA?.MedianOwnerCostsWithMortgage)</dd></div>
-                                    <div><dt>Owner costs w/o mortgage</dt><dd>@MoneyPerMonth(Model.StatsA?.MedianOwnerCostsWithoutMortgage)</dd></div>
-                                </dl>
-                            </div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Taxes</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>State income tax</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("income-tax")?.GetDisplayValue(Model.StateA, Model.StatsA))</dd></div>
-                                    <div><dt>State sales tax</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("sales-tax")?.GetDisplayValue(Model.StateA, Model.StatsA))</dd></div>
-                                    <div><dt>Property tax</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("property-tax")?.GetDisplayValue(Model.StateA, Model.StatsA))</dd></div>
-                                </dl>
-                            </div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Income</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>Median household income</dt><dd>@Money(Model.StatsA?.MedianHouseholdIncome)</dd></div>
-                                    <div><dt>Income after median rent</dt><dd>@Money(Model.StatsA?.IncomeAfterMedianRentMonthly() is double aIncomeAfterRent ? (int?)Math.Round(aIncomeAfterRent) : null)</dd></div>
-                                    <div><dt>Minimum wage</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("minimum-wage")?.GetDisplayValue(Model.StateA, Model.StatsA))</dd></div>
-                                </dl>
-                            </div>
-                        </div>
-
-                        <div class="cmp2-stack-card">
-                            <div class="cmp2-stack-head"><img src="@Images.Thumb(Model.StateB.FlagImageUrl)" onerror="this.style.display='none'" alt="@Model.StateB.Name flag" />@Model.StateB.Name</div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Overall affordability</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>Cost of living index</dt><dd>@Number(Model.StatsB?.CostOfLivingIndex)</dd></div>
-                                    <div><dt>Regional price parity</dt><dd>@Number(Model.StatsB?.RegionalPriceParity)</dd></div>
-                                    <div><dt>Regular gas price</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("gas-price")?.GetDisplayValue(Model.StateB, Model.StatsB))</dd></div>
-                                    <div><dt>Electricity price</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("electricity-rates")?.GetDisplayValue(Model.StateB, Model.StatsB))</dd></div>
-                                </dl>
-                            </div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Housing</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>Median gross rent</dt><dd>@MoneyPerMonth(Model.StatsB?.MedianGrossRent)</dd></div>
-                                    <div><dt>Median home value</dt><dd>@Money(Model.StatsB?.MedianHomeValue)</dd></div>
-                                    <div><dt>Owner costs w/ mortgage</dt><dd>@MoneyPerMonth(Model.StatsB?.MedianOwnerCostsWithMortgage)</dd></div>
-                                    <div><dt>Owner costs w/o mortgage</dt><dd>@MoneyPerMonth(Model.StatsB?.MedianOwnerCostsWithoutMortgage)</dd></div>
-                                </dl>
-                            </div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Taxes</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>State income tax</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("income-tax")?.GetDisplayValue(Model.StateB, Model.StatsB))</dd></div>
-                                    <div><dt>State sales tax</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("sales-tax")?.GetDisplayValue(Model.StateB, Model.StatsB))</dd></div>
-                                    <div><dt>Property tax</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("property-tax")?.GetDisplayValue(Model.StateB, Model.StatsB))</dd></div>
-                                </dl>
-                            </div>
-                            <div class="cmp2-stack-section">
-                                <div class="cmp2-stack-section-label">Income</div>
-                                <dl class="cmp2-stack-mini">
-                                    <div><dt>Median household income</dt><dd>@Money(Model.StatsB?.MedianHouseholdIncome)</dd></div>
-                                    <div><dt>Income after median rent</dt><dd>@Money(Model.StatsB?.IncomeAfterMedianRentMonthly() is double bIncomeAfterRent ? (int?)Math.Round(bIncomeAfterRent) : null)</dd></div>
-                                    <div><dt>Minimum wage</dt><dd>@DashIfNull(ComparisonMetricsConfig.GetBySlug("minimum-wage")?.GetDisplayValue(Model.StateB, Model.StatsB))</dd></div>
-                                </dl>
-                            </div>
-                        </div>
-                    </div>
-                } @* end isCostPage *@
-
-                @if (isLifePage)
-                {
-                    <h2 class="cmp2-title">Health snapshot</h2>
-                    <div class="cmp2-stack-grid">
-                        @foreach (var (state, stats) in new[] { (Model.StateA, Model.StatsA), (Model.StateB, Model.StatsB) })
-                        {
-                            <div class="cmp2-stack-card">
-                                <div class="cmp2-stack-head"><img src="@Images.Thumb(state.FlagImageUrl)" onerror="this.style.display='none'" alt="@state.Name flag" />@state.Name</div>
-                                <div class="cmp2-stack-section">
-                                    <div class="cmp2-stack-section-label">Health</div>
-                                    <dl class="cmp2-stack-mini"><div><dt>Life expectancy</dt><dd>@Number(stats?.LifeExpectancyYears) yrs</dd></div></dl>
-                                </div>
-                                <div class="cmp2-stack-section">
-                                    <div class="cmp2-stack-section-label">Economy</div>
-                                    <dl class="cmp2-stack-mini">
-                                        <div><dt>Median household income</dt><dd>@Money(stats?.MedianHouseholdIncome)</dd></div>
-                                        <div><dt>Poverty rate</dt><dd>@Percent(stats?.PovertyRatePct)</dd></div>
-                                        <div><dt>Cost of living index</dt><dd>@Number(stats?.CostOfLivingIndex)</dd></div>
-                                    </dl>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-
-                @if (isSafetyPage)
-                {
-                    <h2 class="cmp2-title">Safety snapshot</h2>
-                    <div class="cmp2-stack-grid">
-                        @foreach (var (state, stats) in new[] { (Model.StateA, Model.StatsA), (Model.StateB, Model.StatsB) })
-                        {
-                            var densityVal = stats?.PopulationDensity(state.Population);
-                            <div class="cmp2-stack-card">
-                                <div class="cmp2-stack-head"><img src="@Images.Thumb(state.FlagImageUrl)" onerror="this.style.display='none'" alt="@state.Name flag" />@state.Name</div>
-                                <div class="cmp2-stack-section">
-                                    <div class="cmp2-stack-section-label">Safety</div>
-                                    <dl class="cmp2-stack-mini"><div><dt>Violent crime rate / 100k</dt><dd>@Number(stats?.ViolentCrimeRatePer100k)</dd></div></dl>
-                                </div>
-                                <div class="cmp2-stack-section">
-                                    <div class="cmp2-stack-section-label">Contributing factors</div>
-                                    <dl class="cmp2-stack-mini">
-                                        <div><dt>Poverty rate</dt><dd>@Percent(stats?.PovertyRatePct)</dd></div>
-                                        <div><dt>Median household income</dt><dd>@Money(stats?.MedianHouseholdIncome)</dd></div>
-                                        <div><dt>Population density</dt><dd>@(densityVal.HasValue ? $"{densityVal.Value:N1} / sq mi" : "-")</dd></div>
-                                        <div><dt>Unemployment rate</dt><dd>@Percent(stats?.UnemploymentRatePct)</dd></div>
-                                    </dl>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-
-                @if (isCostPage)
-                {
-                    <h2 class="cmp2-title">Affordability ratios</h2>
-                    <div class="cmp2-fact-grid" style="margin-top:0;margin-bottom:24px;">
-                        <a href="/compare/@Model.PairSlug/home-value-to-income" class="cmp2-link-card">
-                            <div class="label">Home value to income</div>
-                            <div class="line">@Model.StateA.Name: @Number(Model.StatsA?.HomeValueToIncomeRatio(), 2)x</div>
-                            <div class="line">@Model.StateB.Name: @Number(Model.StatsB?.HomeValueToIncomeRatio(), 2)x</div>
-                        </a>
-                        <a href="/compare/@Model.PairSlug/rent-to-income" class="cmp2-link-card">
-                            <div class="label">Rent to income</div>
-                            <div class="line">@Model.StateA.Name: @Percent(Model.StatsA?.RentToIncomeRatioPct())</div>
-                            <div class="line">@Model.StateB.Name: @Percent(Model.StatsB?.RentToIncomeRatioPct())</div>
-                        </a>
-                        <a href="/compare/@Model.PairSlug/owner-costs-to-income" class="cmp2-link-card">
-                            <div class="label">Owner costs to income</div>
-                            <div class="line">@Model.StateA.Name: @Percent(Model.StatsA?.OwnerCostsToIncomePct)</div>
-                            <div class="line">@Model.StateB.Name: @Percent(Model.StatsB?.OwnerCostsToIncomePct)</div>
-                        </a>
-                    </div>
-                } @* end isCostPage ratios *@
-
-                @{
-                    var relatedLinks = isCostPage ? new[] {
-                            ("/compare/" + Model.PairSlug + "/home-value",          "Housing"),
-                            ("/compare/" + Model.PairSlug + "/income-tax",          "Taxes"),
-                            ("/compare/" + Model.PairSlug + "/median-income",       "Income"),
-                            ("/compare/" + Model.PairSlug + "/owner-costs-to-income","Owner Costs")
-                        } : isLifePage ? new[] {
-                            ("/compare/" + Model.PairSlug + "/violent-crime",       "Violent Crime"),
-                            ("/compare/" + Model.PairSlug + "/poverty-rate",        "Poverty Rate"),
-                            ("/compare/" + Model.PairSlug + "/median-income",       "Income"),
-                            ("/compare/" + Model.PairSlug + "/cost-of-living",      "Cost of Living")
-                        } : new[] {
-                            ("/compare/" + Model.PairSlug + "/life-expectancy",     "Life Expectancy"),
-                            ("/compare/" + Model.PairSlug + "/poverty-rate",        "Poverty Rate"),
-                            ("/compare/" + Model.PairSlug + "/median-income",       "Income"),
-                            ("/compare/" + Model.PairSlug + "/density",             "Population Density")
-                        };
-                }
-                <h2 class="cmp2-title">Related metrics</h2>
-                <div class="cmp2-related-grid">
-                    @foreach (var (href, label) in relatedLinks)
+                           : isSafetyPage ? "Economic and demographic factors behind the violent crime rate difference."
+                                          : "How far a dollar goes, next to the income and price numbers behind it.";
+        if (intentCards.Any())
+        {
+            <section class="wcc-sec" aria-labelledby="h-intent">
+                <h2 class="wcc-h2" id="h-intent">@Model.Metric.Name in context</h2>
+                <p class="wcc-intro">@intentSubline</p>
+                <ul role="list" class="wcc-icards">
+                    @foreach (var card in intentCards.Take(4))
                     {
-                        <a href="@href" class="cmp2-related-card" style="justify-content:center;">@label</a>
+                        <li class="wcc-icard">
+                            <p class="wcc-icard__eyebrow"><i class="@card.Icon" aria-hidden="true"></i> @card.Eyebrow</p>
+                            <h3 class="wcc-icard__title">@card.Title</h3>
+                            <p class="wcc-icard__body">@card.Body</p>
+                            @if (!string.IsNullOrWhiteSpace(card.Link))
+                            {
+                                <a href="@card.Link" class="wcc-icard__link">See full data <span aria-hidden="true">&rarr;</span></a>
+                            }
+                        </li>
                     }
-                </div>
+                </ul>
+            </section>
+        }
 
-            </div>
+        // Snapshot tables (cost / health / safety): one table, grouped rows, both states side by side.
+        var snapTitle = isCostPage ? "What things cost" : isLifePage ? "Health snapshot" : isSafetyPage ? "Safety snapshot" : null;
+        var snapGroups = new List<(string Group, List<(string Label, string A, string B)> Rows)>();
+        string Metric2(string slug, State st, StateStats? ss) => DashIfNull(ComparisonMetricsConfig.GetBySlug(slug)?.GetDisplayValue(st, ss));
+        if (isCostPage)
+        {
+            var sA = Model.StatsA; var sB = Model.StatsB; var A = Model.StateA; var B = Model.StateB;
+            int? Iaf(StateStats? s) => s?.IncomeAfterMedianRentMonthly() is double v ? (int?)Math.Round(v) : null;
+            snapGroups.Add(("Overall affordability", new() {
+                ("Cost of living index", Number(sA?.CostOfLivingIndex), Number(sB?.CostOfLivingIndex)),
+                ("Regional price parity", Number(sA?.RegionalPriceParity), Number(sB?.RegionalPriceParity)),
+                ("Regular gas price", Metric2("gas-price", A, sA), Metric2("gas-price", B, sB)),
+                ("Electricity price", Metric2("electricity-rates", A, sA), Metric2("electricity-rates", B, sB)) }));
+            snapGroups.Add(("Housing", new() {
+                ("Median gross rent", MoneyPerMonth(sA?.MedianGrossRent), MoneyPerMonth(sB?.MedianGrossRent)),
+                ("Median home value", Money(sA?.MedianHomeValue), Money(sB?.MedianHomeValue)),
+                ("Owner costs w/ mortgage", MoneyPerMonth(sA?.MedianOwnerCostsWithMortgage), MoneyPerMonth(sB?.MedianOwnerCostsWithMortgage)),
+                ("Owner costs w/o mortgage", MoneyPerMonth(sA?.MedianOwnerCostsWithoutMortgage), MoneyPerMonth(sB?.MedianOwnerCostsWithoutMortgage)) }));
+            snapGroups.Add(("Taxes", new() {
+                ("State income tax", Metric2("income-tax", A, sA), Metric2("income-tax", B, sB)),
+                ("State sales tax", Metric2("sales-tax", A, sA), Metric2("sales-tax", B, sB)),
+                ("Property tax", Metric2("property-tax", A, sA), Metric2("property-tax", B, sB)) }));
+            snapGroups.Add(("Income", new() {
+                ("Median household income", Money(sA?.MedianHouseholdIncome), Money(sB?.MedianHouseholdIncome)),
+                ("Income after median rent", Money(Iaf(sA)), Money(Iaf(sB))),
+                ("Minimum wage", Metric2("minimum-wage", A, sA), Metric2("minimum-wage", B, sB)) }));
+        }
+        else if (isLifePage)
+        {
+            var sA = Model.StatsA; var sB = Model.StatsB;
+            snapGroups.Add(("Health", new() { ("Life expectancy", Number(sA?.LifeExpectancyYears) + " yrs", Number(sB?.LifeExpectancyYears) + " yrs") }));
+            snapGroups.Add(("Economy", new() {
+                ("Median household income", Money(sA?.MedianHouseholdIncome), Money(sB?.MedianHouseholdIncome)),
+                ("Poverty rate", Percent(sA?.PovertyRatePct), Percent(sB?.PovertyRatePct)),
+                ("Cost of living index", Number(sA?.CostOfLivingIndex), Number(sB?.CostOfLivingIndex)) }));
+        }
+        else if (isSafetyPage)
+        {
+            var sA = Model.StatsA; var sB = Model.StatsB;
+            string Dens(State st, StateStats? s) => s?.PopulationDensity(st.Population) is double d ? $"{d:N1} / sq mi" : "-";
+            snapGroups.Add(("Safety", new() { ("Violent crime rate / 100k", Number(sA?.ViolentCrimeRatePer100k), Number(sB?.ViolentCrimeRatePer100k)) }));
+            snapGroups.Add(("Contributing factors", new() {
+                ("Poverty rate", Percent(sA?.PovertyRatePct), Percent(sB?.PovertyRatePct)),
+                ("Median household income", Money(sA?.MedianHouseholdIncome), Money(sB?.MedianHouseholdIncome)),
+                ("Population density", Dens(Model.StateA, sA), Dens(Model.StateB, sB)),
+                ("Unemployment rate", Percent(sA?.UnemploymentRatePct), Percent(sB?.UnemploymentRatePct)) }));
+        }
+
+        if (snapTitle != null && snapGroups.Any())
+        {
+            <section class="wcc-sec" aria-labelledby="h-snap">
+                <h2 class="wcc-h2" id="h-snap">@snapTitle</h2>
+                <div class="wcc-scroll" role="region" tabindex="0" aria-labelledby="h-snap">
+                    <table class="wcc-table wcc-table--pair">
+                        <caption class="wc-sr">@snapTitle: @titleA and @titleB</caption>
+                        <thead><tr><th scope="col"><span class="wc-sr">Measure</span></th><th scope="col" class="wcc-num">@titleA</th><th scope="col" class="wcc-num">@titleB</th></tr></thead>
+                        @foreach (var g in snapGroups)
+                        {
+                            <tbody>
+                                <tr class="wcc-grouprow"><th scope="colgroup" colspan="3">@g.Group</th></tr>
+                                @foreach (var r in g.Rows)
+                                {
+                                    <tr><th scope="row">@r.Label</th><td class="wcc-num">@r.A</td><td class="wcc-num">@r.B</td></tr>
+                                }
+                            </tbody>
+                        }
+                    </table>
+                </div>
+            </section>
+        }
+
+        if (isCostPage)
+        {
+            <section class="wcc-sec" aria-labelledby="h-ratios">
+                <h2 class="wcc-h2" id="h-ratios">Affordability ratios</h2>
+                <div class="wcc-scroll" role="region" tabindex="0" aria-labelledby="h-ratios">
+                    <table class="wcc-table wcc-table--pair">
+                        <caption class="wc-sr">Affordability ratios: @titleA and @titleB</caption>
+                        <thead><tr><th scope="col">Ratio</th><th scope="col" class="wcc-num">@titleA</th><th scope="col" class="wcc-num">@titleB</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row"><a href="/compare/@Model.PairSlug/home-value-to-income">Home value to income</a></th><td class="wcc-num">@(Number(Model.StatsA?.HomeValueToIncomeRatio(), 2))x</td><td class="wcc-num">@(Number(Model.StatsB?.HomeValueToIncomeRatio(), 2))x</td></tr>
+                            <tr><th scope="row"><a href="/compare/@Model.PairSlug/rent-to-income">Rent to income</a></th><td class="wcc-num">@Percent(Model.StatsA?.RentToIncomeRatioPct())</td><td class="wcc-num">@Percent(Model.StatsB?.RentToIncomeRatioPct())</td></tr>
+                            <tr><th scope="row"><a href="/compare/@Model.PairSlug/owner-costs-to-income">Owner costs to income</a></th><td class="wcc-num">@Percent(Model.StatsA?.OwnerCostsToIncomePct)</td><td class="wcc-num">@Percent(Model.StatsB?.OwnerCostsToIncomePct)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        var relatedLinks = isCostPage ? new[] {
+                ("/compare/" + Model.PairSlug + "/home-value",          "Housing"),
+                ("/compare/" + Model.PairSlug + "/income-tax",          "Taxes"),
+                ("/compare/" + Model.PairSlug + "/median-income",       "Income"),
+                ("/compare/" + Model.PairSlug + "/owner-costs-to-income","Owner Costs")
+            } : isLifePage ? new[] {
+                ("/compare/" + Model.PairSlug + "/violent-crime",       "Violent Crime"),
+                ("/compare/" + Model.PairSlug + "/poverty-rate",        "Poverty Rate"),
+                ("/compare/" + Model.PairSlug + "/median-income",       "Income"),
+                ("/compare/" + Model.PairSlug + "/cost-of-living",      "Cost of Living")
+            } : new[] {
+                ("/compare/" + Model.PairSlug + "/life-expectancy",     "Life Expectancy"),
+                ("/compare/" + Model.PairSlug + "/poverty-rate",        "Poverty Rate"),
+                ("/compare/" + Model.PairSlug + "/median-income",       "Income"),
+                ("/compare/" + Model.PairSlug + "/density",             "Population Density")
+            };
+        <section class="wcc-sec" aria-labelledby="h-related">
+            <h2 class="wcc-h2" id="h-related">Related metrics</h2>
+            <ul role="list" class="wcc-more-list">
+                @foreach (var (href, label) in relatedLinks)
+                {
+                    <li><a href="@href">@label <span aria-hidden="true">&rarr;</span></a></li>
+                }
+            </ul>
         </section>
     }
 
@@ -1120,87 +1033,45 @@
         }
     }
 
+
     @if (ctxRows.Any())
     {
-        <section class="cmp2-block">
-            <div class="cmp2-shell">
-                <div class="cmp2-head">
-                    
-                    <h2 class="cmp2-title" style="margin-bottom:4px;">@ctxTitle</h2>
-                    @if (!string.IsNullOrWhiteSpace(ctxNote))
-                    {
-                        <p class="cmp2-sub" style="margin-bottom:0;">@ctxNote</p>
-                    }
-                </div>
-                <div class="cmp2-ctx-table" style="margin-top:20px;">
-                    <div class="cmp2-ctx-head"><span>Metric</span><span>@titleA</span><span>@titleB</span></div>
-                    @foreach (var (ctxLabel, ctxValA, ctxValB, ctxHref) in ctxRows)
-                    {
-                        @if (!string.IsNullOrWhiteSpace(ctxHref))
+        <section class="wcc-sec" aria-labelledby="h-ctx">
+            <h2 class="wcc-h2" id="h-ctx">@ctxTitle</h2>
+            @if (!string.IsNullOrWhiteSpace(ctxNote))
+            {
+                <p class="wcc-intro">@ctxNote</p>
+            }
+            <div class="wcc-scroll" role="region" tabindex="0" aria-labelledby="h-ctx">
+                <table class="wcc-table wcc-table--pair">
+                    <caption class="wc-sr">@ctxTitle: @titleA and @titleB</caption>
+                    <thead><tr><th scope="col">Metric</th><th scope="col" class="wcc-num">@titleA</th><th scope="col" class="wcc-num">@titleB</th></tr></thead>
+                    <tbody>
+                        @foreach (var (ctxLabel, ctxValA, ctxValB, ctxHref) in ctxRows)
                         {
-                            <a href="@ctxHref" class="cmp2-ctx-row">
-                                <span class="m">@ctxLabel <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:9px;color:var(--cmp-ink-3);" aria-hidden="true"></i></span>
-                                <span class="v">@ctxValA</span>
-                                <span class="v">@ctxValB</span>
-                            </a>
+                            <tr>
+                                <th scope="row">@if (!string.IsNullOrWhiteSpace(ctxHref)) {<a href="@ctxHref">@ctxLabel</a>} else {@ctxLabel}</th>
+                                <td class="wcc-num">@ctxValA</td>
+                                <td class="wcc-num">@ctxValB</td>
+                            </tr>
                         }
-                        else
-                        {
-                            <div class="cmp2-ctx-row">
-                                <span class="m">@ctxLabel</span>
-                                <span class="v">@ctxValA</span>
-                                <span class="v">@ctxValB</span>
-                            </div>
-                        }
-                    }
-                </div>
+                    </tbody>
+                </table>
             </div>
         </section>
     }
 
     @{
-        // ── Context, Key Facts, FAQ ───────────────────────────────────────────────
-        var hasNumbers  = Model.Result.NumericA.HasValue && Model.Result.NumericB.HasValue;
-        var mName       = Model.Metric.Name;
-        var mLow        = mName.ToLower();
+        // ── FAQ: full sentences, invariant number formatting; FAQPage JSON-LD uses the same text ──
+        var hasNumbers = Model.Result.NumericA.HasValue && Model.Result.NumericB.HasValue;
+        var mName      = Model.Metric.Name;
+        var mLow       = mName.ToLowerInvariant();
+        string Strip(string s) => s.TrimEnd('.', ' ');
 
-        var contextParagraph = "";
-        if (hasNumbers && Model.Result.WinnerSlug != null)
-        {
-            bool aWins   = Model.Result.WinnerSlug == Model.StateA.Slug;
-            var  winner  = aWins ? Model.StateA : Model.StateB;
-            var  loser   = aWins ? Model.StateB : Model.StateA;
-            var  winVal  = (aWins ? Model.Result.DisplayValueA : Model.Result.DisplayValueB) ?? "—";
-            var  loseVal = (aWins ? Model.Result.DisplayValueB : Model.Result.DisplayValueA) ?? "—";
-            var  winNum  = aWins ? Model.Result.NumericA!.Value : Model.Result.NumericB!.Value;
-            var  loseNum = aWins ? Model.Result.NumericB!.Value : Model.Result.NumericA!.Value;
+        // (question, visible markdown answer, plain-text answer for JSON-LD)
+        var metFaq = new List<(string Q, string A, string Plain)>();
+        void AddFaq(string q, string a) => metFaq.Add((q, a, a));
 
-            contextParagraph = $"{winner.Name}'s {mLow} is {winVal}, compared with {loseVal} in {loser.Name}";
-            if (loseNum > 0)
-            {
-                var ratio = winNum / loseNum;
-                if (ratio >= 2.0)
-                    contextParagraph += $" — roughly {ratio:F1}× the {loser.Name} figure";
-                else if (ratio >= 1.1)
-                    contextParagraph += $", a gap of {Math.Abs(Math.Round((winNum - loseNum) / loseNum * 100, 1)):F1}%";
-            }
-            contextParagraph += ". " + Model.Metric.Description;
-        }
-        else if (Model.Result.DisplayValueA != null && Model.Result.DisplayValueB != null
-                 && Model.Metric.Type != USASymbol.Models.MetricType.Text)
-        {
-            contextParagraph = $"{Model.StateA.Name}: {Model.Result.DisplayValueA}. {Model.StateB.Name}: {Model.Result.DisplayValueB}.";
-        }
-
-        var keyFacts = new List<(string Label, string Value, bool IsWin)>();
-        if (Model.Result.DisplayValueA != null)
-            keyFacts.Add((Model.StateA.Name, Model.Result.DisplayValueA, Model.Result.WinnerSlug == Model.StateA.Slug));
-        if (Model.Result.DisplayValueB != null)
-            keyFacts.Add((Model.StateB.Name, Model.Result.DisplayValueB, Model.Result.WinnerSlug == Model.StateB.Slug));
-        if (!string.IsNullOrWhiteSpace(Model.Result.DifferenceText))
-            keyFacts.Add(("Difference", Model.Result.DifferenceText, false));
-
-        var metFaq = new List<(string Q, string A)>();
         if (isCostPage && Model.StatsA?.CostOfLivingIndex != null && Model.StatsB?.CostOfLivingIndex != null)
         {
             var cheapSt  = Model.StatsA.CostOfLivingIndex < Model.StatsB.CostOfLivingIndex ? Model.StateA : Model.StateB;
@@ -1209,37 +1080,56 @@
             var priceyS  = cheapSt == Model.StateA ? Model.StatsB : Model.StatsA;
             var idxPct   = Math.Round((priceyS!.CostOfLivingIndex!.Value / cheapS!.CostOfLivingIndex!.Value - 1) * 100);
             var homeNote = priceyS.MedianHomeValue.HasValue && cheapS.MedianHomeValue.HasValue
-                ? $" Median home value is {Money(priceyS.MedianHomeValue)} vs {Money(cheapS.MedianHomeValue)}, about {Math.Round((double)priceyS.MedianHomeValue.Value / cheapS.MedianHomeValue.Value, 1):F1}×."
+                ? $" Median home value is {Money(priceyS.MedianHomeValue)} in {priceySt.Name} and {Money(cheapS.MedianHomeValue)} in {cheapSt.Name}, about {Math.Round((double)priceyS.MedianHomeValue.Value / cheapS.MedianHomeValue.Value, 1):F1} times as much."
                 : "";
-            metFaq.Add(($"How much more expensive is {priceySt.Name} than {cheapSt.Name}?",
-                $"{priceySt.Name} scores {Number(priceyS.CostOfLivingIndex)} on the cost-of-living index vs {Number(cheapS.CostOfLivingIndex)} for {cheapSt.Name}, about {idxPct:F0}% higher.{homeNote}"));
+            AddFaq($"How much more expensive is {priceySt.Name} than {cheapSt.Name}?",
+                $"{priceySt.Name} is about {idxPct:F0}% more expensive. It scores {Number(priceyS.CostOfLivingIndex)} on the cost-of-living index (100 = U.S. average), compared with {Number(cheapS.CostOfLivingIndex)} for {cheapSt.Name}.{homeNote}");
             if (priceyS.MedianGrossRent.HasValue && cheapS.MedianGrossRent.HasValue)
-                metFaq.Add(($"Is it cheaper to rent or buy in {cheapSt.Name} than in {priceySt.Name}?",
-                    $"Both are cheaper in {cheapSt.Name}. Median rent is {MoneyPerMonth(cheapS.MedianGrossRent)} vs {MoneyPerMonth(priceyS.MedianGrossRent)}, and owner costs with a mortgage are {MoneyPerMonth(cheapS.MedianOwnerCostsWithMortgage)} vs {MoneyPerMonth(priceyS.MedianOwnerCostsWithMortgage)}."));
+                AddFaq($"Is it cheaper to rent or buy in {cheapSt.Name} than in {priceySt.Name}?",
+                    $"Both are cheaper in {cheapSt.Name}. Median rent is {MoneyPerMonth(cheapS.MedianGrossRent)} there and {MoneyPerMonth(priceyS.MedianGrossRent)} in {priceySt.Name}, and owner costs with a mortgage are {MoneyPerMonth(cheapS.MedianOwnerCostsWithMortgage)} and {MoneyPerMonth(priceyS.MedianOwnerCostsWithMortgage)}.");
             if (cheapS.RegionalPriceParity.HasValue && priceyS.RegionalPriceParity.HasValue)
             {
                 var needed = Math.Round(100000 * priceyS.RegionalPriceParity.Value / cheapS.RegionalPriceParity.Value / 1000) * 1000;
+                var body = $"You would need about ${needed:N0} before taxes in {priceySt.Name}, based on BEA regional price parities ({Number(priceyS.RegionalPriceParity)} in {priceySt.Name} and {Number(cheapS.RegionalPriceParity)} in {cheapSt.Name}). Enter your own salary in the ";
                 metFaq.Add(($"How much do you need to earn in {priceySt.Name} to match $100,000 in {cheapSt.Name}?",
-                    $"About ${needed:N0} before taxes, using BEA regional price parities ({Number(priceyS.RegionalPriceParity)} vs {Number(cheapS.RegionalPriceParity)}). Enter your own salary in the <a href=\"/compare/{Model.PairSlug}?salary=100000#decision\">salary calculator</a>."));
+                    body + $"[salary calculator](/compare/{Model.PairSlug}?salary=100000#decision).",
+                    body + "salary calculator."));
             }
         }
+
+        bool aWinsFaq = Model.Result.WinnerSlug == Model.StateA.Slug;
+        var wSt = aWinsFaq ? Model.StateA : Model.StateB;
+        var lSt = aWinsFaq ? Model.StateB : Model.StateA;
+        var wVal = aWinsFaq ? Model.Result.DisplayValueA : Model.Result.DisplayValueB;
+        var lVal = aWinsFaq ? Model.Result.DisplayValueB : Model.Result.DisplayValueA;
+        var haveVals = !string.IsNullOrWhiteSpace(wVal) && !string.IsNullOrWhiteSpace(lVal);
+
         if (Model.Result.WinnerSlug != null && !string.IsNullOrWhiteSpace(directAnswer))
         {
             var compareWord = Model.Metric.HigherIsBetter ? "higher" : "lower";
-            metFaq.Add(($"Which state has a {compareWord} {mLow}, {titleA} or {titleB}?", directAnswer));
+            var winNum = aWinsFaq ? Model.Result.NumericA : Model.Result.NumericB;
+            var answer = Model.Metric.Slug == "income-tax" && winNum == 0 && haveVals
+                ? $"{wSt.Name} has no state income tax, while {lSt.Name}'s top rate is {lVal}."
+                : haveVals && Model.Metric.Type != USASymbol.Models.MetricType.Text && !isCostPage && !isPurchasingPowerPage
+                ? $"{Strip(directAnswer)}: {wVal} in {wSt.Name} compared with {lVal} in {lSt.Name}."
+                : directAnswer;
+            AddFaq($"Which state has a {compareWord} {mLow}, {titleA} or {titleB}?", answer);
         }
-        if (!string.IsNullOrWhiteSpace(Model.Result.DifferenceText) && hasNumbers)
+        if (!string.IsNullOrWhiteSpace(Model.Result.DifferenceText) && hasNumbers && Model.Result.WinnerSlug != null)
         {
-            bool aW2    = Model.Result.WinnerSlug == Model.StateA.Slug;
-            var  w2num  = aW2 ? Model.Result.NumericA!.Value : Model.Result.NumericB!.Value;
-            var  l2num  = aW2 ? Model.Result.NumericB!.Value : Model.Result.NumericA!.Value;
-            if (l2num > 0 && w2num / l2num >= 1.15)
+            var w2num = aWinsFaq ? Model.Result.NumericA!.Value : Model.Result.NumericB!.Value;
+            var l2num = aWinsFaq ? Model.Result.NumericB!.Value : Model.Result.NumericA!.Value;
+            var hiNum = Math.Max(w2num, l2num); var loNum = Math.Min(w2num, l2num);
+            if (loNum > 0 && hiNum / loNum >= 1.15)
             {
                 var moreOrLess = Model.Metric.HigherIsBetter ? "more" : "less";
-                var w2name     = aW2 ? titleA : titleB;
-                var l2name     = aW2 ? titleB : titleA;
-                metFaq.Add(($"How much {moreOrLess} {mLow} does {w2name} have compared to {l2name}?",
-                    Model.Result.DifferenceText + "."));
+                var winnerIsBigger = w2num > l2num;
+                var bigWord = Model.Metric.Unit is "sq mi" or "people" ? (winnerIsBigger ? "larger" : "smaller") : (winnerIsBigger ? "higher" : "lower");
+                var diff = Model.Metric.Unit == "USD" && (w2num % 1 != 0 || l2num % 1 != 0)
+                    ? $"${Math.Abs(w2num - l2num):N2}"
+                    : Model.Result.DifferenceText.TrimStart('+');
+                AddFaq($"How much {moreOrLess} {mLow} does {wSt.Name} have compared to {lSt.Name}?",
+                    $"{wSt.Name}'s {mLow} is about {diff} {bigWord} than {lSt.Name}'s: {wVal} compared with {lVal}.");
             }
         }
 
@@ -1257,7 +1147,7 @@
                     ["acceptedAnswer"] = new Dictionary<string, object>
                     {
                         ["@type"] = "Answer",
-                        ["text"]  = f.A
+                        ["text"]  = f.Plain
                     }
                 }).ToArray()
             };
@@ -1265,115 +1155,86 @@
         }
     }
 
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
+
     @if (metFaq.Any())
     {
-        if (!string.IsNullOrWhiteSpace(metFaqJson))
-        {
-            <script type="application/ld+json">@Html.Raw(metFaqJson)</script>
-        }
-
-        <section class="cmp2-block">
-            <div class="cmp2-shell">
-                <div class="cmp2-head">
-                    <h2 class="cmp2-title" style="margin-bottom:0;">@titleA vs @titleB @mName FAQ</h2>
-                </div>
-                <div class="cmp2-faq-list" style="margin-top:20px;">
-                    @foreach (var (q, a) in metFaq)
-                    {
-                        <div class="cmp2-faq-item">
-                            <h3 class="cmp2-faq-q"><span class="cmp2-faq-q-mark">Q</span>@q</h3>
-                            <p class="cmp2-faq-a">@Html.Raw(a)</p>
-                        </div>
-                    }
-                </div>
-            </div>
-        </section>
+        <script type="application/ld+json">@Html.Raw(metFaqJson)</script>
+        @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = $"{titleA} vs {titleB} {mName} FAQ", HeadingId = "faq", Markdown = true, Items = metFaq.Select(f => new WcFaqItem(f.Q, f.A)).ToList() })
     }
 
-    <section class="cmp2-block">
-        <div class="cmp2-shell">
-            <div class="cmp2-head cmp2-head--row">
-                <h2 class="cmp2-title">More comparisons: @titleA vs @titleB</h2>
-                <a href="/compare/@Model.PairSlug" class="cmp2-tab cmp2-tab--link">Full comparison <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-            </div>
-
-            @{
-                bool hasCurrentGroup = groupedOtherMetrics.Any(g => string.Equals(g.Key.GroupSlug, Model.Metric.GroupSlug, StringComparison.OrdinalIgnoreCase));
+    @{
+        // Chip rule: at most ~2 rows of group chips. The first groups (plus the current one) get a chip; the rest share "Other".
+        var curGroup = groupedOtherMetrics.FirstOrDefault(g => string.Equals(g.Key.GroupSlug, Model.Metric.GroupSlug, StringComparison.OrdinalIgnoreCase));
+        var chipGroups = groupedOtherMetrics.Take(8).ToList();
+        if (curGroup != null && !chipGroups.Contains(curGroup)) { chipGroups[chipGroups.Count - 1] = curGroup; }
+        var otherGroups = groupedOtherMetrics.Where(g => !chipGroups.Contains(g)).ToList();
+        var activeGroup = curGroup ?? groupedOtherMetrics.FirstOrDefault();
+    }
+    <section class="wcc-sec" aria-labelledby="h-moremetrics">
+        <div class="wcc-head-row">
+            <h2 class="wcc-h2" id="h-moremetrics">More comparisons: @titleA vs @titleB</h2>
+            <a href="/compare/@Model.PairSlug" class="wcc-arrowlink">Full comparison <span aria-hidden="true">&rarr;</span></a>
+        </div>
+        <div class="wcc-chips wcc-chips--groups" role="group" aria-label="Metric groups">
+            @foreach (var grp in chipGroups)
+            {
+                <button type="button" class="wc-chip" data-wcc-tab="cmp-tab-@grp.Key.GroupSlug" aria-controls="cmp-tab-@grp.Key.GroupSlug" aria-pressed="@(grp == activeGroup ? "true" : "false")">@grp.Key.GroupName</button>
             }
-            <div class="cmp2-tabbar-wrap">
-                <div class="cmp2-tabbar">
-                    @foreach (var grp in groupedOtherMetrics)
-                    {
-                        var cmpTabId = $"cmp-tab-{grp.Key.GroupSlug}";
-                        var cmpActive = hasCurrentGroup
-                            ? string.Equals(grp.Key.GroupSlug, Model.Metric.GroupSlug, StringComparison.OrdinalIgnoreCase)
-                            : grp == groupedOtherMetrics.First();
-                        <button type="button" class="cmp2-mm-tab cmp2-tab @(cmpActive ? "is-active" : "")" data-target="@cmpTabId">
-                            @grp.Key.GroupName
-                        </button>
-                    }
-                </div>
-            </div>
-
-            <div>
-                @foreach (var grp in groupedOtherMetrics)
-                {
-                    var cmpPanelId = $"cmp-tab-{grp.Key.GroupSlug}";
-                    var cmpActive = hasCurrentGroup
-                        ? string.Equals(grp.Key.GroupSlug, Model.Metric.GroupSlug, StringComparison.OrdinalIgnoreCase)
-                        : grp == groupedOtherMetrics.First();
-                    <div id="@cmpPanelId" class="cmp2-mm-panel cmp2-panel @(cmpActive ? "" : "is-hidden")">
-                        <div class="cmp2-related-grid">
-                            @foreach (var metric in grp)
-                            {
-                                <a href="/compare/@Model.PairSlug/@metric.Slug" class="cmp2-related-card">
-                                    <i class="@metric.Icon" aria-hidden="true"></i>
-                                    <span>@metric.Name</span>
-                                </a>
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
+            @if (otherGroups.Any())
+            {
+                <button type="button" class="wc-chip" data-wcc-tab="cmp-tab-other" aria-controls="cmp-tab-other" aria-pressed="false">Other</button>
+            }
         </div>
-    </section>
-
-    <section class="cmp2-block">
-        <div class="cmp2-shell">
-            <h2 class="cmp2-title" style="font-size:18px;">Explore each state</h2>
-            <div class="cmp2-statecards">
-                @foreach (var st in new[] { Model.StateA, Model.StateB })
+        @foreach (var grp in chipGroups)
+        {
+            <ul role="list" id="cmp-tab-@grp.Key.GroupSlug" class="wcc-more-list wcc-metriclinks" data-wcc-panel hidden="@(grp != activeGroup)">
+                @foreach (var metric in grp)
                 {
-                    <div class="cmp2-statecard">
-                        <a class="cmp2-statecard-head" href="/states/@st.Slug">
-                            <img src="@Images.Thumb(st.FlagImageUrl)" onerror="this.style.display='none'" alt="@st.Name flag" />
-                            <span>@st.Name symbols</span>
-                        </a>
-                        <div class="cmp2-statecard-links">
-                            <a href="/states/@st.Slug/living">Living in @st.Name</a>
-                            <a href="/states/@st.Slug/abbreviation">@st.Name abbreviation</a>
-                        </div>
-                    </div>
+                    <li><a href="/compare/@Model.PairSlug/@metric.Slug"><i class="@metric.Icon" aria-hidden="true"></i><span>@metric.Name</span></a></li>
                 }
-            </div>
-            <p class="cmp2-statelink"><a href="/compare-states"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Compare other states</a></p>
-        </div>
+            </ul>
+        }
+        @if (otherGroups.Any())
+        {
+            <ul role="list" id="cmp-tab-other" class="wcc-more-list wcc-metriclinks" data-wcc-panel hidden>
+                @foreach (var metric in otherGroups.SelectMany(g => g))
+                {
+                    <li><a href="/compare/@Model.PairSlug/@metric.Slug"><i class="@metric.Icon" aria-hidden="true"></i><span>@metric.Name</span></a></li>
+                }
+            </ul>
+        }
     </section>
 
     <script>
     (function () {
-        const tabs   = Array.from(document.querySelectorAll('.cmp2-mm-tab'));
-        const panels = Array.from(document.querySelectorAll('.cmp2-mm-panel'));
-        tabs.forEach(tab => {
-            tab.addEventListener('click', () => {
-                const target = tab.getAttribute('data-target');
-                tabs.forEach(b => b.classList.remove('is-active'));
-                tab.classList.add('is-active');
-                panels.forEach(p => p.id === target ? p.classList.remove('is-hidden') : p.classList.add('is-hidden'));
+        var tabs = document.querySelectorAll('[data-wcc-tab]');
+        tabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                var target = tab.getAttribute('data-wcc-tab');
+                tabs.forEach(function (b) { b.setAttribute('aria-pressed', b === tab ? 'true' : 'false'); });
+                document.querySelectorAll('[data-wcc-panel]').forEach(function (p) { p.hidden = p.id !== target; });
             });
         });
     })();
     </script>
+
+    <section class="wcc-sec" aria-labelledby="h-explore">
+        <h2 class="wcc-h2" id="h-explore">Explore each state</h2>
+        <div class="wcc-explore">
+            @foreach (var st in new[] { Model.StateA, Model.StateB })
+            {
+                <nav class="wcc-explore__col" aria-label="@st.Name pages">
+                    <a class="wcc-explore__head" href="/states/@st.Slug"><img class="wcc-flag" src="@Images.Thumb(st.FlagImageUrl)" onerror="this.style.visibility='hidden'" alt="" /><span>@st.Name symbols</span></a>
+                    <ul role="list">
+                        <li><a href="/states/@st.Slug/living">Living in @st.Name</a></li>
+                        <li><a href="/states/@st.Slug/abbreviation">@st.Name abbreviation</a></li>
+                    </ul>
+                </nav>
+            }
+        </div>
+        <p class="wcc-heromore"><a class="wcc-arrowlink" href="/compare-states">Compare other states <span aria-hidden="true">&rarr;</span></a></p>
+    </section>
 
     <script type="application/ld+json">
     {
@@ -1402,42 +1263,31 @@
     }
     </script>
 
-    <section class="cmp2-block">
-        <div class="cmp2-shell">
-            <div class="cmp2-method-card">
-                <div class="cmp2-method-head">
-                    <div>
-                        <h2 class="cmp2-title" style="margin-bottom:2px;font-size:18px;">Data source and freshness</h2>
-                    </div>
-                </div>
-                <div class="cmp2-method-grid">
-                    <div class="cmp2-method-item">
-                        <div class="cmp2-method-item-label">Primary source</div>
-                        <div class="cmp2-method-item-value">
-                            <a href="@Model.Metric.SourceUrl" style="color:var(--cmp-gold);font-weight:600;"
-                               rel="nofollow noopener" target="@(Model.Metric.SourceUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? "_blank" : null)">
-                                @Model.Metric.SourceName
-                            </a>
-                        </div>
-                    </div>
-                    <div class="cmp2-method-item"><div class="cmp2-method-item-label">Data period</div><div class="cmp2-method-item-value">@Model.Metric.DataYear</div></div>
-                    <div class="cmp2-method-item"><div class="cmp2-method-item-label">Dataset reviewed</div><div class="cmp2-method-item-value">@Model.Metric.UpdatedAt</div></div>
-                    <div class="cmp2-method-item"><div class="cmp2-method-item-label">Method note</div><div class="cmp2-method-item-value">@metricSource.Note</div></div>
-                </div>
+    <section class="wcc-sec" aria-labelledby="h-source">
+        <h2 class="wcc-h2 wcc-h2--sm" id="h-source">Data source and freshness</h2>
+        <dl class="wcc-method__grid">
+            <div>
+                <dt>Primary source</dt>
+                <dd><a class="wcc-textlink" href="@Model.Metric.SourceUrl" rel="nofollow noopener" target="@(Model.Metric.SourceUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? "_blank" : null)">@Model.Metric.SourceName</a></dd>
             </div>
-        </div>
+            <div><dt>Data period</dt><dd>@Model.Metric.DataYear</dd></div>
+            <div><dt>Dataset reviewed</dt><dd>@Model.Metric.UpdatedAt</dd></div>
+            <div><dt>Method note</dt><dd>@metricSource.Note</dd></div>
+        </dl>
     </section>
 
-    <div class="cmp2-shell mt-10 lg:hidden">
+    <div class="wcc-mobile-only">
         @await Html.PartialAsync("_CompareMetricSidebar", Model)
     </div>
 
-    </div>
-
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
-        <div class="sidebar-content">
-            @await Html.PartialAsync("_CompareMetricSidebar", Model)
-        </div>
-    </aside>
-    </article>
 </div>
+</article>
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
+    <div class="sidebar-content">
+        @await Html.PartialAsync("_CompareMetricSidebar", Model)
+    </div>
+</aside>
+</div>
+</div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Not sure which state fits?", Text = "Score all 50 states on what matters to you.", LinkText = "Start State Match", Href = "/state-match", HeadingId = "cmp-cta" })

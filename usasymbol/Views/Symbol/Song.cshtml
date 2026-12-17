@@ -2,11 +2,12 @@
 @using System.Globalization
 @using USASymbol.Extensions
 @using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
 @inject IImageUrlService Images
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebEnv
 
 @{
-    // Song page (2026-12 redesign, fp-* shell). Hero right = cover image if present, otherwise a wording card.
+    // Song page (2026-12 redesign, White Cube). Hero right = cover image if present, otherwise a wording card.
     // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky.
     ViewData["BodyClass"] = "song-detail-page";
 
@@ -81,91 +82,55 @@
     var leading = new List<(string Href, string Label)> { ("#overview", "Overview") };
     if (hasListen) { leading.Add(("#song-listen", "Listen")); }
     ViewData["FpLeading"] = leading;
+
+    // ---- White Cube shell (stage 6): exhibit + label hero, tail and rail partials ----
+    ViewData["Wc"] = true;
+    ViewData["WcSymYear"] = adoptedYear;
+    var wcNoun = WcSym.Noun(designation, "song");
+    var wcHero = new WcSymHero
+    {
+        Page = Model,
+        Crumbs = WcSym.Crumbs(Model, "Song"),
+        Tag = WcSym.Tag(Model.IsNationalSymbol ? "USA" : Model.State?.Abbreviation, wcNoun, adoptedYear),
+        Icon = WcSym.Icon(Model.Symbol?.Type ?? Model.SymbolTypeSlug),
+        Exhibit = "text",
+        Text = Model.SongContent?.Name ?? Model.Symbol?.Name ?? pageHeading,
+        TextLabel = string.IsNullOrWhiteSpace(stateName) ? designation : $"{stateName} {designation.ToLowerInvariant()}",
+        TextNote = string.Join(" · ", new[] {
+            string.IsNullOrWhiteSpace(Model.SongContent?.Lyricist) ? null : "Words: " + Model.SongContent!.Lyricist,
+            string.IsNullOrWhiteSpace(Model.SongContent?.Composer) ? null : "Music: " + Model.SongContent!.Composer }.Where(x => x != null)),
+        Eyebrow = string.Join(" · ", eyebrow),
+        H1 = pageHeading,
+        Lead = lead,
+        Facts = quickFacts.ToList(),
+        Tabs = WcSymTabs.FromSections(Model, ViewData["FpLeading"], ViewData["FpSkipSections"], ViewData["FpTrailing"])
+    };
+    var wcTail = new WcSymTail { Page = Model, Title = pageHeading, Noun = wcNoun, QuizUrl = ViewData["FpQuizUrl"] as string, QuizLabel = ViewData["FpQuizLabel"] as string, ShowAcross = !Model.IsNationalSymbol };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/symbol-text.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-symbol.css" asp-append-version="true" />
 }
 
-<div class="fp-page">
-    <header class="fp-head">
-        <div class="fp-wrap fp-head-grid">
-            <div class="fp-head-copy">
-                <nav class="fp-crumbs" aria-label="Breadcrumb">
-                    @if (Model.IsNationalSymbol)
-                    {
-                        <a href="/national-symbols">National symbols</a>
-                    }
-                    else
-                    {
-                        <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a><span> / </span><a href="/symbols/songs">Songs</a>
-                    }
-                </nav>
-                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
-                <h1>@pageHeading</h1>
-                @if (!string.IsNullOrWhiteSpace(lead))
-                {
-                    <p class="fp-lead">@lead</p>
-                }
+<div class="wc-sym">
+    @await Html.PartialAsync("Wc/Symbol/_WcSymHero", wcHero)
 
-                @if (quickFacts.Any())
-                {
-                    <dl class="fp-facts" aria-label="Key facts">
-                        @foreach (var fact in quickFacts)
-                        {
-                            <div>
-                                <dt>@fact.Label</dt>
-                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
-                            </div>
-                        }
-                    </dl>
-                }
-
-                @await Html.PartialAsync("_FpTextMeta", Model)
-            </div>
-
-            <div class="fp-hero-media">
-                @if (!string.IsNullOrWhiteSpace(heroImage))
-                {
-                    <figure class="fp-hero-figure">
-                        <img src="@Images.Hero(heroImage, 1200)"
-                             srcset="@Images.Hero(heroImage, 480) 480w, @Images.Hero(heroImage, 768) 768w, @Images.Hero(heroImage, 1200) 1200w"
-                             sizes="(max-width: 1023px) 100vw, 500px"
-                             alt="@heroAlt" width="1200" height="800"
-                             loading="eager" fetchpriority="high" />
-                    </figure>
-                }
-                else
-                {
-                    <div class="fpt-wording">
-                        <p class="fp-eyebrow">Official @designation.ToLowerInvariant() of @stateName</p>
-                        <p class="fpt-wording-text">@pageHeading</p>
-                    </div>
-                }
-            </div>
-        </div>
-
-        @await Html.PartialAsync("_FpTextTabs", Model)
-    </header>
-
-    <article class="fp-wrap fp-layout">
-        <div class="article-content">
+    <div class="wc-container wc-layout wc-sym-layout">
+        <article class="wc-main">
+            <div class="article-content wc-sym-body">
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
             <div id="top"></div>
 
-            <section id="overview" class="fp-brief">
-                <p class="fp-eyebrow">In brief</p>
-                <p>@overviewText.RenderAutoLinks()</p>
-            </section>
+            @await Html.PartialAsync("Wc/Symbol/_WcSymBrief", new WcSymBrief(overviewText))
 
             @if (hasListen)
             {
-                <section id="song-listen" class="fp-section" aria-labelledby="song-listen-title">
+                <section id="song-listen" class="wc-sym-section" aria-labelledby="song-listen-title">
                     <h2 id="song-listen-title">Listen to @pageHeading</h2>
 
                     @if (!string.IsNullOrWhiteSpace(audioUrl))
                     {
-                        <div class="fpt-listen">
+                        <div class="wc-sym-audio">
                             <audio controls preload="metadata">
                                 <source src="@audioUrl" type="@audioMimeType" />
                             </audio>
@@ -174,31 +139,47 @@
 
                     @if (!string.IsNullOrWhiteSpace(Model.YoutubeUrl))
                     {
-                        <div class="fpt-embed">
-                            @await Html.PartialAsync("Components/Widgets/_VideoEmbed", (Model.YoutubeUrl, Model.YoutubeTitle, Model.YoutubeCaption))
+                        <div class="wc-sym-embed">
+                            @await Html.PartialAsync("Wc/Symbol/_WcSymVideo", (Model.YoutubeUrl, Model.YoutubeTitle, Model.YoutubeCaption))
                         </div>
                     }
 
                     @if (!string.IsNullOrWhiteSpace(Model.SpotifyUrl))
                     {
-                        <div class="fpt-embed">
-                            @await Html.PartialAsync("Components/Widgets/_SpotifyEmbed", (Model.SpotifyUrl, Model.SpotifyCaption))
+                        <div class="wc-sym-embed">
+                            @await Html.PartialAsync("Wc/Symbol/_WcSymSpotify", (Model.SpotifyUrl, Model.SpotifyCaption))
                         </div>
                     }
                 </section>
             }
 
-            @await Html.PartialAsync("_SongSections", Model)
+            @{
+                var songVisuals = Model.SongContent?.VisualAssets ?? new List<VisualAsset>();
+                IHtmlContent? songLyrics = Model.SongContent != null ? await Html.PartialAsync("Wc/Symbol/_WcSymLyrics", Model.SongContent) : null;
+                IHtmlContent? songOthers = Model.SongContent?.SecondarySongs?.Any() == true ? await Html.PartialAsync("Wc/Symbol/_WcSymOtherSongs", Model.SongContent.SecondarySongs) : null;
+                var wcSlots = new List<WcSymSlot>();
+                if (Model.SongContent?.ExpertQuote != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymQuote", Model.SongContent.ExpertQuote)) { AfterId = Model.SongContent.ExpertQuoteAfterSectionId, AtEnd = false });
+                }
+            }
+            @await Html.PartialAsync("Wc/Symbol/_WcSymSections", new WcSymSections
+            {
+                Sections = (Model.SongContent?.Sections ?? new()).Cast<IContentSection>().ToList(),
+                Assets = songVisuals,
+                FactsAsListItems = true,
+                Configure = (s, i) => s.Extra = string.Equals(s.Section.Id, "lyrics", StringComparison.OrdinalIgnoreCase) ? songLyrics
+                    : string.Equals(s.Section.Id, "other-state-songs", StringComparison.OrdinalIgnoreCase) ? songOthers : null,
+                Slots = wcSlots,
+                EndAssets = songVisuals.Where(v => string.IsNullOrWhiteSpace(v.Section)).ToList(),
+                Empty = Model.EmptySectionsMessage
+            })
 
-            @await Html.PartialAsync("_FpTextTail", Model)
-        </div>
-
-        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-            <div class="sidebar-content">
-                @await Html.PartialAsync("_FpTextRail", Model)
+            @await Html.PartialAsync("Wc/Symbol/_WcSymTail", wcTail)
             </div>
-        </aside>
-    </article>
+        </article>
+        @await Html.PartialAsync("Wc/Symbol/_WcSymRail", wcTail)
+    </div>
 </div>
 
 @await Html.PartialAsync("_StructuredData", Model)

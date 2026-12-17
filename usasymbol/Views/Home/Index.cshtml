@@ -1,4 +1,5 @@
 @model USASymbol.Models.ViewModels.HomeViewModel
+@using USASymbol.Models.ViewModels.Wc
 @inject IImageUrlService Images
 @{
     ViewData["Title"] = "Explore the United States — States, Symbols & Guides";
@@ -6,66 +7,14 @@
     ViewData["Canonical"] = "/";
     ViewData["OgImage"] = "/images/usasymbol.png?v=20260429";
     ViewData["BodyClass"] = "home-page";
+    ViewData["Wc"] = true;
 
-    var states = Model.StateMapItems.ToDictionary(state => state.Abbreviation, StringComparer.OrdinalIgnoreCase);
-    var selectedState = states.GetValueOrDefault("CA") ?? Model.StateMapItems.FirstOrDefault();
-    var metric = Model.MapMetrics.FirstOrDefault();
-    var tiles = new[]
-    {
-        new[] { "AK", "", "", "", "", "", "", "", "", "", "ME" },
-        new[] { "", "", "", "", "", "", "", "", "", "VT", "NH" },
-        new[] { "WA", "ID", "MT", "ND", "MN", "WI", "IL", "MI", "NY", "RI", "MA" },
-        new[] { "OR", "NV", "WY", "SD", "IA", "IN", "OH", "PA", "NJ", "CT", "" },
-        new[] { "CA", "UT", "CO", "NE", "MO", "KY", "WV", "VA", "MD", "DE", "" },
-        new[] { "", "AZ", "NM", "KS", "AR", "TN", "NC", "SC", "", "", "" },
-        new[] { "", "", "OK", "LA", "MS", "AL", "GA", "", "", "", "" },
-        new[] { "HI", "", "TX", "", "", "", "", "", "FL", "", "" }
-    };
-
-    // 1 (lightest) .. 5 (darkest = #1 on the ranking page)
-    int Level(USASymbol.Models.ViewModels.HomeMapMetric? m, string abbr) =>
-        m != null && m.Total > 0 && m.Ranks.TryGetValue(abbr, out var r) ? 5 - Math.Min(4, (r.Rank - 1) * 5 / m.Total) : 0;
-
-    var mapJson = System.Text.Json.JsonSerializer.Serialize(Model.MapMetrics.Select(m => new
-    {
-        key = m.Key, label = m.Label, url = m.Url, top = m.TopLabel, bottom = m.BottomLabel, total = m.Total,
-        ranks = m.Ranks.ToDictionary(r => r.Key.ToUpperInvariant(), r => new object[] { r.Value.Rank, r.Value.Value })
-    }));
-    var stateJson = System.Text.Json.JsonSerializer.Serialize(Model.StateMapItems.ToDictionary(
-        s => s.Abbreviation.ToUpperInvariant(), s => new { n = s.Name, s = s.Slug, c = s.Capital }));
-    var selectedRank = metric != null && selectedState != null ? metric.Ranks.GetValueOrDefault(selectedState.Abbreviation) : null;
-    var rankText = metric != null && selectedRank != null
-        ? $" · #{selectedRank.Rank} of {metric.Total} in {metric.Label.ToLowerInvariant()}" + (string.IsNullOrEmpty(selectedRank.Value) ? "" : $" ({selectedRank.Value})")
-        : "";
-
-    var startCards = new[]
-    {
-        (Url: "/state-match", Img: "/icons/home/state-match.svg", Title: "State Match", Copy: "Find states that fit your lifestyle, budget and priorities.", Cta: "Find your state"),
-        (Url: "/rankings", Img: "/icons/home/rankings.svg", Title: "State Rankings", Copy: "See how states compare on cost, income, safety and more.", Cta: "Browse rankings"),
-        (Url: "/compare-states", Img: "/icons/home/compare.svg", Title: "Compare States", Copy: "Put two states side by side on the numbers that matter.", Cta: "Compare"),
-        (Url: "/national-parks", Img: "/icons/home/parks.svg", Title: "National Parks", Copy: "Hikes, entrance fees, maps and the best time to visit.", Cta: "Explore parks")
-    };
-    // Most-clicked rankings in Search Console (export of 2026-12-12). Refresh from GSC now and then.
-    var popular = new[]
-    {
-        (Url: "/rankings/geography/state-capitals-by-elevation", Title: "Highest state capitals by elevation", Copy: "From Santa Fe high in the Rockies down to sea level"),
-        (Url: "/rankings/economy/fortune-500-companies-by-state", Title: "Fortune 500 companies by state", Copy: "Where America's biggest companies are based"),
-        (Url: "/rankings/taxes/cigarette-prices-by-state", Title: "Cigarette prices by state", Copy: "Pack prices and the taxes behind them"),
-        (Url: "/rankings/law/alcohol-sales-laws", Title: "Alcohol sales laws by state", Copy: "Where and when you can buy beer, wine and liquor"),
-        (Url: "/rankings/sports/hunting-license-sales-by-state", Title: "Hunting license sales by state", Copy: "Where hunting is still a big part of life"),
-        (Url: "/rankings/geography/lighthouses-by-state", Title: "Lighthouses by state", Copy: "Coastal and Great Lakes states with the most lights")
-    };
-    var symbolTiles = new[]
-    {
-        (Slug: "birds", Name: "State Birds", Image: "/images/birds/eastern-bluebird.webp", Icon: "", Copy: "All 50 official birds"),
-        (Slug: "flowers", Name: "State Flowers", Image: "/images/flowers/sunflower.webp", Icon: "", Copy: "Official floral emblems"),
-        (Slug: "trees", Name: "State Trees", Image: "/images/trees/california-redwood.webp", Icon: "", Copy: "Trees of every state"),
-        (Slug: "flags", Name: "State Flags", Image: "/images/states/flags/large/ca.webp", Icon: "", Copy: "Colors and meaning"),
-        (Slug: "mottos", Name: "State Mottos", Image: "", Icon: "fa-scroll", Copy: "Phrases and translations"),
-        (Slug: "state-seals", Name: "State Seals", Image: "", Icon: "fa-stamp", Copy: "Great seals and emblems"),
-        (Slug: "coats-of-arms", Name: "Coats of Arms", Image: "", Icon: "fa-shield-halved", Copy: "Historic heraldry"),
-        (Slug: "nicknames", Name: "State Nicknames", Image: "", Icon: "fa-quote-left", Copy: "The story behind each name")
-    };
+    var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    var sod = Model.SymbolOfDay;
+    var stateJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.StateMapItems.Concat(Model.DistrictOfColumbia != null ? new[] { Model.DistrictOfColumbia } : Array.Empty<USASymbol.Models.ViewModels.HomeStateMapItem>())
+            .ToDictionary(s => s.Abbreviation.ToUpperInvariant(), s => new { n = s.Name, s = s.Slug }));
+    var typeGroups = new[] { ("all", "All"), ("nature", "Nature"), ("earth", "Earth & rocks"), ("food", "Food & drink"), ("gov", "Government & history") };
     var lookups = new[]
     {
         (Url: "/guides/state-abbreviations", Name: "State abbreviations"),
@@ -73,175 +22,283 @@
         (Url: "/tools/timezone-finder", Name: "Time zones"),
         (Url: "/tools/zip-code-lookup", Name: "ZIP code lookup"),
         (Url: "/tools/county-finder", Name: "County finder"),
-        (Url: "/guides/state-borders", Name: "State borders")
+        (Url: "/guides/state-borders", Name: "State borders"),
+        (Url: "/national-parks", Name: "National parks")
     };
+    var sodAria = sod == null ? "" :
+        $"Symbol of the day: {sod.Name}, {sod.StateName} state {sod.TypeLabel}" +
+        (sod.AdoptedYear.HasValue ? $" since {sod.AdoptedYear}" : "") +
+        (sod.MoreStates > 0 ? $", also chosen by {sod.MoreStates} more state{(sod.MoreStates == 1 ? "" : "s")}" : "");
+    var sodPill = sod == null ? "" :
+        sod.MoreStates > 0 ? $"{sod.Name} · {sod.StateName} + {sod.MoreStates} more state{(sod.MoreStates == 1 ? "" : "s")}"
+                           : $"{sod.Name} · {sod.StateName} state {sod.TypeLabel}";
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/home-hub.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-home.css" asp-append-version="true" />
 }
 
-<div class="home-hub">
-    <section class="hh-hero" aria-labelledby="home-title">
-        <div class="hh-wrap hh-hero-grid">
-            <div class="hh-hero-copy">
-                <p class="hh-eyebrow">50 states · Rankings · Symbols</p>
-                <h1 id="home-title">Explore the United States</h1>
-                <p class="hh-lead">Compare states, see how they rank, and discover the symbols behind each one.</p>
-                <form class="hh-search" action="/rankings" method="get" role="search" data-states='@Html.Raw(stateJson)'>
-                    <label class="hh-sr-only" for="hh-q">Search a state or ranking</label>
-                    <input id="hh-q" name="q" type="search" maxlength="200" placeholder="Search a state or ranking" autocomplete="off" />
-                    <button type="submit">Search</button>
-                </form>
-                <p class="hh-chips"><span>Popular:</span>
-                    <a href="/rankings/economy/states-by-cost-of-living">Cost of living</a>
-                    <a href="/rankings/crime/safest-states-in-the-us">Safest states</a>
-                    <a href="/symbols/flags">State flags</a>
-                    <a href="/tools/timezone-finder">Time zones</a>
-                </p>
+<div class="hm">
+    <section class="wc-container hm-hero" aria-labelledby="home-title">
+        <div class="hm-hero__copy">
+            <span class="wc-eyebrow">The state symbols encyclopedia</span>
+            <h1 id="home-title" class="hm-hero__title">Explore the United States</h1>
+            <p class="hm-hero__lead">Compare states, see how they rank, and discover the symbols behind each one.</p>
+            <form class="hm-search" action="/rankings" method="get" role="search" data-hm-search data-states='@Html.Raw(stateJson)'>
+                <label class="wc-sr" for="hm-q">Search states, symbols and rankings</label>
+                <input id="hm-q" name="q" type="search" maxlength="200" autocomplete="off" placeholder="Try “Texas state bird” or “birth rate by state”" />
+                <button type="submit">Search</button>
+            </form>
+            <div class="hm-popular">
+                <span id="hm-pop-l">Popular:</span>
+                <nav class="wc-chips" aria-labelledby="hm-pop-l">
+                    <a class="wc-chip" href="/symbols/birds">State birds</a>
+                    <a class="wc-chip" href="/symbols/flowers">State flowers</a>
+                    <a class="wc-chip" href="/symbols/flags">State flags</a>
+                    <a class="wc-chip" href="/rankings">State rankings</a>
+                </nav>
             </div>
-
-            @if (selectedState != null)
-            {
-                <div class="hh-map-card">
-                    @if (Model.MapMetrics.Count > 1)
-                    {
-                        <div class="hh-map-tabs" role="tablist" aria-label="Color the map by ranking">
-                            @foreach (var m in Model.MapMetrics)
-                            {
-                                <button type="button" role="tab" data-metric="@m.Key" aria-selected="@(m == metric ? "true" : "false")">@m.Label</button>
-                            }
-                        </div>
-                    }
-                    <nav class="hh-map" aria-label="All 50 states" data-metrics='@Html.Raw(mapJson)'>
-                        @foreach (var row in tiles)
-                        {
-                            @foreach (var abbreviation in row)
-                            {
-                                if (states.TryGetValue(abbreviation, out var state))
-                                {
-                                    <a class="hh-tile@(state.Abbreviation == selectedState.Abbreviation ? " is-selected" : "")" href="/states/@state.Slug" data-abbr="@state.Abbreviation" data-level="@Level(metric, state.Abbreviation)" aria-label="@state.Name">@state.Abbreviation</a>
-                                }
-                                else
-                                {
-                                    <span aria-hidden="true"></span>
-                                }
-                            }
-                        }
-                    </nav>
-                    @if (metric != null)
-                    {
-                        <div class="hh-legend" aria-hidden="true"><span data-legend="top">@metric.TopLabel</span><i></i><i></i><i></i><i></i><i></i><span data-legend="bottom">@metric.BottomLabel</span></div>
-                    }
-                    <div class="hh-state" aria-live="polite">
-                        <div>
-                            <h2 class="hh-state-name" data-state="name">@selectedState.Name</h2>
-                            <p class="hh-state-meta"><span data-state="capital">Capital: @selectedState.Capital</span><span data-state="rank">@rankText</span></p>
-                        </div>
-                        <div class="hh-state-actions">
-                            <a class="hh-btn hh-btn--dark" data-state="guide" href="/states/@selectedState.Slug">State guide</a>
-                            <a class="hh-btn" data-state="living" href="/states/@selectedState.Slug/living">Living guide</a>
-                            @if (metric != null)
-                            {
-                                <a class="hh-btn" data-state="ranking" href="@metric.Url">Full ranking</a>
-                            }
-                        </div>
-                    </div>
-                </div>
-            }
         </div>
+
+        @if (sod != null)
+        {
+            <a class="hm-sod" href="@sod.Url" aria-label="@sodAria">
+                <span class="hm-sod__label" aria-hidden="true">Symbol of the day</span>
+                <span class="hm-sod__art" aria-hidden="true">
+                    <span class="hm-sod__five">5</span>
+                    <span class="hm-sod__ring">
+                        @if (!string.IsNullOrEmpty(sod.ImageUrl))
+                        {
+                            <img src="@Images.Crop(sod.ImageUrl, 408, 432)" alt="" width="204" height="216" decoding="async" fetchpriority="high" />
+                        }
+                    </span>
+                    <svg class="hm-sod__stamp" width="96" height="96" viewBox="0 0 112 112" aria-hidden="true" focusable="false"><defs><path id="hm-stamp-path" d="M56,56 m-42,0 a42,42 0 1,1 84,0 a42,42 0 1,1 -84,0"></path></defs><circle cx="56" cy="56" r="55" fill="#1F3BB3"></circle><text font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500" letter-spacing="1.1" fill="#FFFFFF"><textPath href="#hm-stamp-path">SYMBOL OF THE DAY · CHANGES DAILY · </textPath></text><circle cx="56" cy="56" r="7" fill="#FFFFFF"></circle></svg>
+                </span>
+                <span class="hm-sod__pill" aria-hidden="true">@sodPill →</span>
+            </a>
+        }
     </section>
 
     <article>
     <div class="article-content">
-        <section class="hh-section" aria-labelledby="start-heading">
-            <div class="hh-wrap">
-                <p class="hh-eyebrow">Start here</p>
-                <h2 id="start-heading" class="hh-h2">Plan, compare and explore</h2>
-                <div class="hh-start">
-                    @foreach (var c in startCards)
+        <section class="hm-states" aria-labelledby="hm-h-states">
+            <div class="wc-container hm-states__inner">
+                <div class="hm-head">
+                    <h2 id="hm-h-states" class="hm-h2">Start with your state</h2>
+                    <a class="hm-more" href="/states">State map and guides<span class="wc-arrow" aria-hidden="true">→</span></a>
+                </div>
+                <ul class="hm-states__grid" role="list">
+                    @foreach (var s in Model.StateMapItems)
                     {
-                        <a class="hh-start-card" href="@c.Url">
-                            <img src="@c.Img" alt="" width="280" height="190" loading="lazy" decoding="async" />
-                            <span class="hh-start-body"><span class="hh-start-title">@c.Title</span><span class="hh-start-copy">@c.Copy</span><span class="hh-more">@c.Cta <span aria-hidden="true">→</span></span></span>
-                        </a>
+                        <li><a href="/states/@s.Slug"><span class="hm-code" aria-hidden="true">@s.Abbreviation</span>@s.Name</a></li>
                     }
+                    @if (Model.DistrictOfColumbia != null)
+                    {
+                        <li><a href="/states/@Model.DistrictOfColumbia.Slug" aria-label="Washington, D.C."><span class="hm-code" aria-hidden="true">DC</span>D.C.</a></li>
+                    }
+                </ul>
+                <details class="hm-states__m">
+                    <summary>Choose your state (A–Z)</summary>
+                    <ul role="list">
+                        @foreach (var s in Model.StateMapItems)
+                        {
+                            <li><a href="/states/@s.Slug">@s.Name</a></li>
+                        }
+                        @if (Model.DistrictOfColumbia != null)
+                        {
+                            <li><a href="/states/@Model.DistrictOfColumbia.Slug">Washington, D.C.</a></li>
+                        }
+                    </ul>
+                </details>
+                <p class="hm-states__also">Planning a move? Read the <a href="/states/living">state living guides</a>.</p>
+            </div>
+        </section>
+
+        <section class="wc-container hm-symbols" aria-labelledby="hm-h-sym">
+            <div class="hm-head">
+                <h2 id="hm-h-sym" class="hm-h2 hm-h2--lg">Browse by symbol</h2>
+                <a class="hm-more" href="/symbols">See all @(Model.SymbolTypeCount > 0 ? Model.SymbolTypeCount + " " : "")symbol types<span class="wc-arrow" aria-hidden="true">→</span></a>
+            </div>
+            <ul class="wc-cards" role="list">
+                @foreach (var t in Model.FeaturedSymbols)
+                {
+                    <li>
+                        @await Html.PartialAsync("Wc/_WcFeaturedCard", new WcFeaturedCard
+                        {
+                            Title = t.Name,
+                            Href = "/symbols/" + t.Slug,
+                            Sub = string.IsNullOrEmpty(t.CountText) ? null : t.CountText,
+                            ImageUrl = Images.Crop(t.ImageUrl, 600, 600),
+                            ImageAlt = "",
+                            Icon = t.Icon
+                        })
+                    </li>
+                }
+            </ul>
+            <div class="hm-types">
+                <div class="hm-types__bar">
+                    @await Html.PartialAsync("Wc/_WcChips", new WcChips
+                    {
+                        Label = "Filter symbol types",
+                        Target = "#hm-types-list",
+                        CountTarget = "#hm-types-count",
+                        Chips = typeGroups.Select(g => new WcChip(g.Item2, g.Item1, null, g.Item1 == "all")).ToList()
+                    })
+                    <p class="wc-count" aria-live="polite">Showing <span id="hm-types-count">@Model.SymbolTypes.Count</span> symbol types</p>
+                </div>
+                <ul id="hm-types-list" class="hm-types__list" role="list">
+                    @foreach (var t in Model.SymbolTypes)
+                    {
+                        <li data-wc-tags="@t.Group">
+                            <a href="/symbols/@t.Slug">
+                                <span class="hm-types__icon" aria-hidden="true"><i class="@t.Icon"></i></span>
+                                <span class="hm-types__body"><span class="hm-types__name">@t.Name</span>@if (!string.IsNullOrEmpty(t.CountText)) {<span class="hm-types__sub">@t.CountText</span>}</span>
+                                <span aria-hidden="true">→</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+                <a class="hm-national" href="/national-symbols">
+                    <span class="hm-types__icon" aria-hidden="true"><i class="fa-solid fa-flag-usa"></i></span>
+                    <span class="hm-types__body"><span class="hm-types__name">National symbols of the United States</span><span class="hm-types__sub">The flag, the bald eagle, the Great Seal, the anthem and the national motto</span></span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </div>
+        </section>
+
+        <div class="wc-container hm-slot">@await Html.PartialAsync("Wc/_WcSlot", "content")</div>
+
+        <section class="hm-rank" aria-labelledby="hm-h-rank">
+            <div class="wc-container hm-rank__inner">
+                <div class="hm-rank__fact">
+                    <h2 id="hm-h-rank" class="hm-h2 hm-h2--lg">@(Model.RankingCount > 0 ? Model.RankingCount.ToString("N0", us) + " state rankings" : "State rankings")</h2>
+                    @if (Model.Fact != null)
+                    {
+                        var f = Model.Fact;
+                        <div class="hm-fact">
+                            <span class="hm-fact__label">Fact of the week</span>
+                            <div class="hm-fact__lead"><span class="hm-fact__num">@f.Value</span><span class="hm-fact__text">@f.Sentence</span></div>
+                            <div class="hm-fact__bars" role="list" aria-label="Top 3 states">
+                                @foreach (var r in f.Top)
+                                {
+                                    <div role="listitem" class="hm-fact__row"><span>@r.State</span><span class="hm-fact__track" aria-hidden="true"><span class="hm-fact__bar" style="width:@(r.Percent.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></span><span class="hm-fact__v">@r.Value</span></div>
+                                }
+                            </div>
+                            <span class="hm-fact__foot">@(f.Year != null ? f.Year + " · " : "")@(f.ZeroStates > 0 ? $"{f.ZeroStates} state{(f.ZeroStates == 1 ? " has" : "s have")} none" : $"Lowest: {f.LowestState}, {f.LowestValue}") · <a href="@f.Url">Full ranking and sources</a></span>
+                        </div>
+                    }
+                </div>
+                <div class="hm-rank__list">
+                    <ol class="hm-rlist" role="list">
+                        @for (var i = 0; i < Model.Rankings.Count; i++)
+                        {
+                            var r = Model.Rankings[i];
+                            <li><a href="@r.Url"><span class="hm-rlist__n" aria-hidden="true">@((i + 1).ToString("00"))</span><span class="hm-rlist__t">@r.Title</span><span class="hm-rlist__c">@r.Category</span><span aria-hidden="true">→</span></a></li>
+                        }
+                    </ol>
+                    <div class="hm-topics">
+                        @if (Model.RankingTopics.Count > 0)
+                        {
+                            <span>Browse by topic:</span>
+                            @foreach (var t in Model.RankingTopics)
+                            {
+                                <a href="@t.Url">@t.Title</a>
+                            }
+                        }
+                        <a class="wc-btn wc-btn--primary hm-topics__all" href="/rankings">Explore all rankings →</a>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <section class="hh-section hh-section--white" aria-labelledby="popular-heading">
-            <div class="hh-wrap hh-popular-grid">
-                <div>
-                    <div class="hh-head"><h2 id="popular-heading" class="hh-h2">Popular State Rankings</h2><a class="hh-more" href="/rankings">All rankings <span aria-hidden="true">→</span></a></div>
-                    <ol class="hh-rank-list">
-                        @for (var i = 0; i < popular.Length; i++)
-                        {
-                            <li><a href="@popular[i].Url"><span class="hh-rank-num">@(i + 1)</span><span class="hh-rank-text"><b>@popular[i].Title</b><span>@popular[i].Copy</span></span><span class="hh-rank-arrow" aria-hidden="true">→</span></a></li>
-                        }
-                    </ol>
-                </div>
-                <form class="hh-compare" data-compare>
-                    <h2 class="hh-h3">Compare two states</h2>
-                    <p>Population, costs, taxes, schools and climate side by side.</p>
-                    <div class="hh-compare-row">
-                        <label class="hh-sr-only" for="hh-a">First state</label>
-                        <select id="hh-a" name="a">
+        <section class="wc-container hm-tools" aria-label="Tools">
+            <div class="hm-tool">
+                <span class="hm-label">State Match</span>
+                <h2 class="hm-tool__title">Find the state that fits you</h2>
+                <p>Pick what matters, from cost of living to climate, and see your best states.</p>
+                <a class="hm-btn52" href="/state-match">Start State Match →</a>
+            </div>
+            <form class="hm-tool" action="/compare-states" method="get" data-hm-compare>
+                <span class="hm-label">Compare</span>
+                <h2 class="hm-tool__title">Compare two states</h2>
+                <div class="hm-compare">
+                    <label>First state
+                        <select name="a">
                             @foreach (var s in Model.StateMapItems)
                             {
                                 <option value="@s.Slug" selected="@(s.Abbreviation == "TX")">@s.Name</option>
                             }
                         </select>
-                        <span class="hh-vs">vs</span>
-                        <label class="hh-sr-only" for="hh-b">Second state</label>
-                        <select id="hh-b" name="b">
+                    </label>
+                    <label>Second state
+                        <select name="b">
                             @foreach (var s in Model.StateMapItems)
                             {
                                 <option value="@s.Slug" selected="@(s.Abbreviation == "FL")">@s.Name</option>
                             }
                         </select>
+                    </label>
+                    <button type="submit" class="hm-btn52">Compare</button>
+                </div>
+                <p class="hm-tool__pop">Popular: <a href="/compare/florida-vs-texas">Texas vs Florida</a> · <a href="/compare/california-vs-texas">California vs Texas</a> · <a href="/compare/florida-vs-new-york">New York vs Florida</a> · <a href="/compare-states">All comparisons</a></p>
+            </form>
+            <nav class="hm-lookups" aria-labelledby="hm-h-lookups">
+                <h2 id="hm-h-lookups" class="hm-lookups__h">Quick lookups:</h2>
+                @foreach (var l in lookups)
+                {
+                    <a href="@l.Url">@l.Name</a>
+                }
+                <a href="/tools">All tools<span class="wc-arrow" aria-hidden="true">→</span></a>
+            </nav>
+        </section>
+
+        <section class="hm-col" aria-labelledby="hm-h-col">
+            <div class="wc-container hm-col__inner">
+                <div class="hm-col__head">
+                    <div>
+                        <h2 id="hm-h-col" class="hm-col__title">Collections</h2>
+                        <p>Hand-picked sets of state symbols, places and facts.</p>
                     </div>
-                    <button type="submit" class="hh-btn hh-btn--dark">Compare</button>
-                </form>
+                    <a class="hm-col__all" href="/collections">All collections →</a>
+                </div>
+                @if (Model.Collections.Count > 0)
+                {
+                    <ul class="hm-col__list" role="list">
+                        @foreach (var c in Model.Collections)
+                        {
+                            <li>
+                                <a href="@c.Url">
+                                    <span class="hm-col__cover"><img src="@Images.Card(c.ImageUrl, 800)" alt="@c.ImageAlt" loading="lazy" decoding="async" width="400" height="267" /></span>
+                                    <span class="hm-col__name">@c.Title<span class="wc-arrow" aria-hidden="true">→</span></span>
+                                    @if (!string.IsNullOrEmpty(c.Text))
+                                    {
+                                        <span class="hm-col__text">@c.Text</span>
+                                    }
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
             </div>
         </section>
 
-        <section class="hh-section" aria-labelledby="symbols-heading">
-            <div class="hh-wrap">
-                <div class="hh-head"><div><p class="hh-eyebrow">State symbols</p><h2 id="symbols-heading" class="hh-h2">State Symbols by Category</h2></div><a class="hh-more" href="/symbols">All symbols <span aria-hidden="true">→</span></a></div>
-                <div class="hh-symbols">
-                    @foreach (var t in symbolTiles)
-                    {
-                        <a class="hh-symbol" href="/symbols/@t.Slug">
-                            <span class="hh-symbol-thumb">
-                                @if (!string.IsNullOrEmpty(t.Image))
-                                {
-                                    <img src="@Images.Crop(t.Image, 112, 112)" alt="" width="56" height="56" loading="lazy" decoding="async" />
-                                }
-                                else
-                                {
-                                    <i class="fa-solid @t.Icon" aria-hidden="true"></i>
-                                }
-                            </span>
-                            <span class="hh-symbol-text"><b>@t.Name</b><span>@t.Copy</span></span>
-                        </a>
-                    }
+        <section class="wc-container hm-app" aria-labelledby="hm-h-app">
+            <div class="hm-app__art" aria-hidden="true">
+                <div class="hm-app__phone">
+                    <img src="~/icons/home/app-icon.png" alt="" width="96" height="96" loading="lazy" decoding="async" />
+                    <span>USA Symbols</span>
+                    <small>50 States Quiz</small>
                 </div>
             </div>
-        </section>
-
-        <section class="hh-lookups" aria-labelledby="lookups-heading">
-            <div class="hh-wrap hh-lookups-row">
-                <h2 id="lookups-heading" class="hh-h3">Quick lookups</h2>
-                <nav aria-labelledby="lookups-heading">
-                    @foreach (var l in lookups)
-                    {
-                        <a href="@l.Url">@l.Name</a>
-                    }
-                    <a class="hh-lookups-all" href="/tools">All tools <span aria-hidden="true">→</span></a>
-                </nav>
+            <div class="hm-app__copy">
+                <span class="hm-label">iPhone app</span>
+                <h2 id="hm-h-app" class="hm-col__title hm-app__title">Collect all 50 on your iPhone.</h2>
+                <p>USA Symbols for iPhone: quick state games, stickers and a map to color in.</p>
+                <a class="hm-btn52" href="@WcSite.AppStoreUrl" target="_blank" rel="noopener">Get the iPhone app</a>
             </div>
         </section>
+
+        <div class="wc-container hm-slot">@await Html.PartialAsync("Wc/_WcSlot", "content")</div>
     </div>
     </article>
 </div>
@@ -286,5 +343,5 @@
         ]
     }
     </script>
-    <script defer src="~/js/home-hub.js" asp-append-version="true"></script>
+    <script defer src="~/js/wc-home.js" asp-append-version="true"></script>
 }

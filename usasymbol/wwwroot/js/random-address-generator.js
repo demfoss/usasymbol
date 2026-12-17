@@ -29,11 +29,11 @@
     function render(addr) {
         current = addr;
         resultEl.innerHTML =
-            '<div class="tl-result">' +
-                '<img class="tl-result-flag" src="' + escapeHtml(addr.flagUrl) + '" alt="' + escapeHtml(addr.stateName) + ' flag" loading="lazy" />' +
-                '<div class="tl-result-body">' +
-                    '<div class="tl-result-title">' + escapeHtml(addr.street) + '</div>' +
-                    '<div class="tl-result-sub">' + escapeHtml(addr.city) + ', ' + escapeHtml(addr.stateCode) + ' ' + escapeHtml(addr.zip) + ' &middot; <a href="/states/' + escapeHtml(addr.stateSlug) + '">' + escapeHtml(addr.stateName) + '</a></div>' +
+            '<div class="wt-result">' +
+                '<img class="wt-result-flag" src="' + escapeHtml(addr.flagUrl) + '" alt="' + escapeHtml(addr.stateName) + ' flag" loading="lazy" />' +
+                '<div class="wt-result-body">' +
+                    '<div class="wt-result-title">' + escapeHtml(addr.street) + '</div>' +
+                    '<div class="wt-result-sub">' + escapeHtml(addr.city) + ', ' + escapeHtml(addr.stateCode) + ' ' + escapeHtml(addr.zip) + ' &middot; <a href="/states/' + escapeHtml(addr.stateSlug) + '">' + escapeHtml(addr.stateName) + '</a></div>' +
                 '</div>' +
             '</div>';
     }

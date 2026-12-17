@@ -131,6 +131,7 @@ TABLE & MAP — hard rules
 - Do not add "notes" just to label the #1 and last-place rows ("Highest X of any state"). That duplicates the rank and quick_answer. Only use "notes" for a genuinely per-row fact: ties, a real anomaly specific to that row, a data caveat. Never put the "why it ranks that way" explanation in notes.
 - Never mix "None"/"N/A"/0 placeholders into any column. Omit the key entirely for states without data, and name the exclusion in methodology.
 - Every ranking MUST have a map block: metric_key pointing at the main numeric column, a metric_label, and a non-blue color_scheme (green, teal, orange, amber, purple, red, red-green). Use color_scale: log when the top value is 20x+ the bottom.
+- The map colours come only from `color_scheme` / `color_scale` in the YAML (the same ramp is used by the legend, group chips, small-states key and the "Where does your state rank?" strip). Pick the scheme by meaning: green for nature, farming, environment and positive outcomes; red or orange for crime, deaths, disasters and risks; amber for prices and costs; teal for water, health access and infrastructure; purple for culture, people and demographics; red-green only for a true good↔bad scale with a meaningful middle. Never leave it unset.
 - Each key data angle (per capita, largest X, oldest X, prices) gets its own section with a small top-10 table under a searchable H2. Never extra columns in the main table.
 
 YAML SAFETY — mistakes that broke live pages (all hard rules)
@@ -172,6 +173,14 @@ CATEGORICAL TOPICS (legal status, yes/no, allowed/banned)
 - When the topic is a status rather than a quantity, show the status as a text column ("Legal", "Restricted", "Illegal").
 - The map still needs a numeric metric_key. Use a numeric column the payload provides (minimum age, fine amount, year enacted, or a status code the payload defines). Never invent a numeric encoding yourself.
 - Sections group states by status ("States Where X Is Illegal") with a short list or small table, not a regional narrative.
+- Status rankings render every status as swatch + icon + label (table cells, legend, filter chips, map, small-states key). The icon is picked from the WORDS of the status label (Helpers/WcStatusPalette.cs), so write labels that carry the meaning:
+  - Use 2–9 statuses. More than 9 means it is a name list, not a status: no swatches, no icons.
+  - Short (1–4 words), sentence case, one meaning each: "Banned", "Legal", "Restricted", "Permit required", "Sales limited", "Banned for some felons", "Extra penalty in crimes", "Local rules", "Medical only", "Decriminalized", "Repealed", "No state law".
+  - The "nothing here" status must read "No state law" (or "Federal law only", "None", "No") so it gets the white swatch and the dash icon.
+  - Avoid vague labels ("Other", "Category B", "Type 2", "Mixed approach"): they fall back to a generic tag icon. If a status has no matching keyword, reword it so it does (ban/illegal/prohibit, legal/allowed, permit/license/required, restrict/limit/only, penalty/felony/crime, local/county/varies, medical, decriminal, repealed/moratorium, tax).
+  - Set `map.color_scheme: categorical` and list the statuses in `map.color_map` from strongest restriction to none ("No state law" last). That order drives the swatch order in the legend and the table.
+  - Use exactly the same label text in the table status column, map.color_map and the section headings.
+- After writing a status ranking, open it locally and check that no status shows the generic tag icon and that the legend reads strongest → none.
 
 JOBS / SALARY PAGES (category: jobs)
 - Data comes from one official source per page (BLS OEWS for wages, BEA Regional Price Parities for cost of living). Never mix in Indeed, ZipRecruiter, Glassdoor, or any job-board figure.

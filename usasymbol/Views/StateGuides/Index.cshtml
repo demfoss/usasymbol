@@ -1,4 +1,6 @@
+@using USASymbol.Models.ViewModels.Wc
 @{
+    ViewData["Wc"] = true;
     ViewData["Title"] = "State Guides — Geography, Demographics & More";
     ViewData["Description"] = "Comprehensive guides about U.S. states — state borders, abbreviations, most common last names, and more. All 50 states.";
 
@@ -17,65 +19,54 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
 }
 
-<div class="sl-page">
-    <header class="sl-hero">
-        <div class="sl-wrap sl-hero-grid" style="grid-template-columns:minmax(0,1fr)">
-            <div class="sl-hero-copy">
-                <nav class="sl-crumbs" aria-label="Breadcrumb">
-                    <a href="/">Home</a><span aria-hidden="true"> / </span><span aria-current="page">Guides</span>
-                </nav>
-                <p class="sl-eyebrow">States · Guides</p>
-                <h1>U.S. State Guides</h1>
-                <p class="sl-lead">Reference guides that work for every state: abbreviations, borders and the most common last names, with maps and sources.</p>
-            </div>
-        </div>
-    </header>
-
-    <div class="sl-wrap">
-        <article class="sl-layout">
-            <div class="article-content">
-                <ul class="gd-list">
-                    @foreach (var g in guides)
-                    {
-                        <li>
-                            <a class="gd-card" href="@g.Href">
-                                <span class="sl-eyebrow">@g.Tag</span>
-                                <h2>@g.Title</h2>
-                                <p>@g.Text</p>
-                                <ul class="gd-points">
-                                    @foreach (var p in g.Points)
-                                    {
-                                        <li>@p</li>
-                                    }
-                                </ul>
-                                <span class="gd-go">Open guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                            </a>
-                        </li>
-                    }
-                </ul>
-
-                <p class="sl-back"><a href="/states">Browse all 50 states <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></p>
-            </div>
-
-            <aside class="article-sidebar hidden lg:block" aria-label="Related">
-                <div class="sidebar-content">
-                    @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-                </div>
-            </aside>
-        </article>
-    </div>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Guides") })
 </div>
 
-<style>
-    .gd-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-    .gd-card { display: block; padding: 20px 22px; border: 1px solid var(--sl-line); border-radius: 12px; background: #fff; color: var(--sl-ink); text-decoration: none; }
-    .gd-card:hover { border-color: var(--sl-ink); }
-    .gd-card h2 { margin: 4px 0 6px; font-family: var(--font-serif); font-size: 1.45rem; font-weight: 700; }
-    .gd-card p { max-width: 62ch; margin: 0; color: #3d4a61; font-size: .98rem; line-height: 1.6; }
-    .gd-points { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--sl-muted); font-size: .84rem; }
-    .gd-points li::before { content: "✓ "; color: #8a5a0f; }
-    .gd-go { display: inline-block; margin-top: 14px; color: #8a5a0f; font-size: .88rem; font-weight: 700; }
-</style>
+<section class="wc-container wc-sp-hero" aria-labelledby="gd-h1">
+    <h1 id="gd-h1">U.S. State Guides</h1>
+    <p class="wc-lead">Reference guides that work for every state: abbreviations, borders and the most common last names, with maps and sources.</p>
+</section>
+
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+    <ul role="list" class="wc-sp-guides">
+        @foreach (var g in guides)
+        {
+            <li>
+                <a class="wc-sp-guide" href="@g.Href">
+                    <span class="wc-sp-tag">@g.Tag</span>
+                    <h2>@g.Title</h2>
+                    <p>@g.Text</p>
+                    <ul class="wc-sp-guide__pts">
+                        @foreach (var p in g.Points)
+                        {
+                            <li><i class="fa-solid fa-check" aria-hidden="true"></i>@p</li>
+                        }
+                    </ul>
+                    <span class="wc-sp-sec__more">Open guide <span aria-hidden="true">→</span></span>
+                </a>
+            </li>
+        }
+    </ul>
+
+    <p><a class="wc-link" href="/states">Browse all 50 states</a></p>
+
+    <div class="wc-sp-mobile-related">
+        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+    </div>
+</div>
+</article>
+
+<aside class="article-sidebar wc-rail" aria-label="Related">
+    <div class="sidebar-content">
+        <div class="wc-sp-rail">
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
+    </div>
+</aside>
+</div>

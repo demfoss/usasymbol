@@ -2,6 +2,7 @@
 @using System.Globalization
 @using USASymbol.Extensions
 @using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
 @inject IImageUrlService Images
 
 @{
@@ -76,7 +77,7 @@
     var extraTabs = new List<(string Href, string Label)>();
     var subLine = "";
 
-    // ---- Redesign 2026-12: shared "plants & objects" detail layout (fp-* system, see flag-page.css) ----
+    // ---- Redesign 2026-12: shared "plants & objects" detail layout (White Cube body: Wc/Symbol/_WcSym* partials) ----
     // Removed vs the old template: left TOC rail, symbolic-meaning quote box, inline "more symbols" strip,
     // inline quiz, latest-content rail, duplicate author box. Ad layout contract: one article > .article-content,
     // one full-height .article-sidebar .sidebar-content, nothing sticky.
@@ -136,107 +137,50 @@
     if (showMeaning) { tabs.Add(("#meaning", "Meaning")); }
     if (Model.HasFaq) { tabs.Add(("#faq", "Quick answers")); }
     if (Model.HasSources) { tabs.Add(("#sources", "Sources")); }
+
+    // ---- White Cube shell (stage 6): exhibit + label hero, tail and rail partials ----
+    ViewData["Wc"] = true;
+    ViewData["WcSymYear"] = adoptedYear;
+    var wcNoun = WcSym.Noun(designation, Model.SymbolTypeName);
+    var wcHero = new WcSymHero
+    {
+        Page = Model,
+        Crumbs = WcSym.Crumbs(Model, WcSym.Title(wcNoun)),
+        Tag = WcSym.Tag(Model.IsNationalSymbol ? "USA" : Model.State?.Abbreviation, wcNoun, adoptedYear),
+        Icon = WcSym.Icon(Model.Symbol?.Type),
+        Exhibit = heroContain ? "contain" : "photo",
+        ImageUrl = heroImage,
+        ImageAlt = heroAlt,
+        Credit = heroCaption,
+        Text = Model.Symbol?.Name ?? pageHeading,
+        TextQuoted = false,
+        Eyebrow = string.Join(" · ", eyebrow),
+        H1 = pageHeading,
+        H1Note = sciName,
+        H1Sub = subLine,
+        Lead = lead,
+        Facts = heroFacts.ToList(),
+        Tabs = tabs.Select(t => new WcSymTab(t.Href, t.Label == "FAQ" ? "Quick answers" : t.Label)).ToList()
+    };
+    var wcTail = new WcSymTail { Page = Model, Title = pageHeading, Noun = wcNoun, ShowAcross = !Model.IsNationalSymbol };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/symbol-plants.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-symbol.css" asp-append-version="true" />
 }
 
-<div class="fp-page">
-    <header class="fp-head">
-        <div class="fp-wrap fp-head-grid @(hasHero ? "" : "sp-head-solo")">
-            <div class="fp-head-copy">
-                <nav class="fp-crumbs" aria-label="Breadcrumb">
-                    @if (Model.IsNationalSymbol)
-                    {
-                        <a href="/national-symbols">National symbols</a>
-                    }
-                    else
-                    {
-                        <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a>
-                        @if (!string.IsNullOrWhiteSpace(typePlural))
-                        {
-                            <span> / </span><a href="/symbols/@typePlural">@typePluralLabel</a>
-                        }
-                    }
-                </nav>
-                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
-                <h1>@pageHeading</h1>
-                @if (hasSci)
-                {
-                    <p class="sp-sci">@sciName</p>
-                }
-                @if (!string.IsNullOrWhiteSpace(subLine))
-                {
-                    <p class="sp-sub">@subLine</p>
-                }
-                <p class="fp-lead">@lead</p>
+<div class="wc-sym">
+    @await Html.PartialAsync("Wc/Symbol/_WcSymHero", wcHero)
 
-                @if (heroFacts.Any())
-                {
-                    <dl class="fp-facts" aria-label="Key facts">
-                        @foreach (var fact in heroFacts)
-                        {
-                            <div>
-                                <dt>@fact.Label</dt>
-                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
-                            </div>
-                        }
-                    </dl>
-                }
-
-                <div class="fp-meta" data-nosnippet>
-                    <a href="/about/artsiom-dusau">Reviewed by Artsiom Dusau</a>
-                    @if (Model.DateModified.HasValue)
-                    {
-                        <span aria-hidden="true">·</span>
-                        <time datetime="@Model.DateModified.Value.ToString("yyyy-MM-dd")">Updated @Model.DateModified.Value.ToString("MMM d, yyyy", us)</time>
-                    }
-                    <span aria-hidden="true">·</span>
-                    @await Html.PartialAsync("_CiteButton", Model)
-                </div>
-            </div>
-
-            @if (hasHero)
-            {
-                <div class="fp-hero-media">
-                    <figure class="sp-hero">
-                        <div class="sp-hero-photo @(heroContain ? "sp-hero-photo--contain" : "")">
-                            <img src="@Images.Hero(heroImage, 1200)" srcset="@heroSrcSet"
-                                 sizes="(max-width: 1023px) 100vw, 500px"
-                                 alt="@heroAlt" width="1200" height="900"
-                                 loading="eager" fetchpriority="high" />
-                        </div>
-                        <figcaption>@heroCaption</figcaption>
-                    </figure>
-                </div>
-            }
-        </div>
-
-        @if (tabs.Count > 1)
-        {
-            <nav class="fp-tabs" aria-label="On this page">
-                <div class="fp-wrap">
-                    @foreach (var tab in tabs)
-                    {
-                        <a href="@tab.Href">@tab.Label</a>
-                    }
-                </div>
-            </nav>
-        }
-    </header>
-
-    <article class="fp-wrap fp-layout">
-        <div class="article-content">
+    <div class="wc-container wc-layout wc-sym-layout">
+        <article class="wc-main">
+            <div class="article-content wc-sym-body">
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
             <div id="top"></div>
 
             @if (!string.IsNullOrWhiteSpace(introText))
             {
-                <section id="overview" class="fp-brief">
-                    <p class="fp-eyebrow">In brief</p>
-                    <p>@introText.RenderAutoLinks()</p>
-                </section>
+                @await Html.PartialAsync("Wc/Symbol/_WcSymBrief", new WcSymBrief(introText))
             }
             else
             {
@@ -245,90 +189,47 @@
 
             @if (showGlance)
             {
-                <section id="glance" class="fp-section">
-                    <h2>@shortName at a glance</h2>
-                    <dl class="fp-facts sp-glance">
-                        @foreach (var row in glance)
-                        {
-                            <div>
-                                <dt>@row.Label</dt>
-                                <dd>@if (!string.IsNullOrWhiteSpace(row.Url)) { <a href="@row.Url">@row.Value</a> } else { @row.Value.RenderAutoLinks() }</dd>
-                            </div>
-                        }
-                    </dl>
-                </section>
+                @await Html.PartialAsync("Wc/Symbol/_WcSymGlance", new WcSymGlance { Id = "glance", Title = $"{shortName} at a glance", Facts = glance.Select(x => new QuickFactItem { Label = x.Label, Value = x.Value, Url = x.Url }).ToList(), Wide = true })
             }
 
-            @await Html.PartialAsync("_TreeSections", Model)
+            @{
+                var wcStory = Model.TreeContent;
+                var wcSlots = new List<WcSymSlot>();
+                if (wcStory?.BigStat != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymStat", wcStory.BigStat)) { AfterId = wcStory.BigStatAfterSectionId, FallbackIds = new[] { "what-is" } });
+                }
+                if (wcStory?.Timeline?.Any() == true)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymTimeline", wcStory.Timeline)) { AfterId = wcStory.TimelineAfterSectionId, FallbackIds = new[] { "history" }, FallbackIndex = -1 });
+                }
+                if (wcStory?.ExpertQuote != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymQuote", wcStory.ExpertQuote)) { AfterId = wcStory.ExpertQuoteAfterSectionId, FallbackIds = new[] { "symbolism" } });
+                }
+            }
+            @await Html.PartialAsync("Wc/Symbol/_WcSymSections", new WcSymSections
+            {
+                Sections = (wcStory?.Sections ?? new()).Cast<IContentSection>().ToList(),
+                Assets = Model.VisualAssets ?? new List<VisualAsset>(),
+                H1 = pageHeading,
+                Configure = (s, i) => s.RawHtml = (s.Section as TreeSection)?.Content,
+                Slots = wcSlots,
+                EndAssets = (Model.VisualAssets ?? new List<VisualAsset>()).Where(v => v != null && string.IsNullOrWhiteSpace(v.Section) && !string.Equals(v.Layout, "full-width", StringComparison.OrdinalIgnoreCase))
+                    .Concat((Model.VisualAssets ?? new List<VisualAsset>()).Where(v => v != null && !string.IsNullOrWhiteSpace(v.Src) && string.IsNullOrWhiteSpace(v.Section) && string.Equals(v.Layout, "full-width", StringComparison.OrdinalIgnoreCase)).Take(1)).ToList(),
+                Empty = "No sections rendered yet for this tree."
+            })
 
             @if (showMeaning)
             {
-                <aside id="meaning" class="fp-callout">
-                    <p class="fp-eyebrow">What it stands for</p>
-                    <p>@Model.Meaning.RenderAutoLinks()</p>
-                </aside>
+                @await Html.PartialAsync("Wc/Symbol/_WcSymCallout", new WcSymCallout("What it stands for", Model.Meaning!, "meaning"))
             }
 
-            @if (Model.HasFaq)
-            {
-                <section id="faq" class="fp-section">
-                    <h2>Quick answers</h2>
-                    <div class="fp-faq">
-                        @{ var faqIndex = 0; }
-                        @foreach (var item in Model.Faq!)
-                        {
-                            <details open="@(faqIndex++ == 0)">
-                                <summary>@item.Question</summary>
-                                <p>@item.Answer.RenderAutoLinks()</p>
-                            </details>
-                        }
-                    </div>
-                </section>
-            }
-
-            @if (Model.HasSources)
-            {
-                <section id="sources" class="fp-section">
-                    <h2>Sources</h2>
-                    <ul class="fp-sources">
-                        @foreach (var src in Model.Sources!)
-                        {
-                            <li>
-                                @if (!string.IsNullOrWhiteSpace(src.Url))
-                                {
-                                    <a href="@src.Url" target="_blank" rel="noopener">@src.Name</a>
-                                }
-                                else
-                                {
-                                    <span>@src.Name</span>
-                                }
-                            </li>
-                        }
-                    </ul>
-                    <p class="fp-note">Found an error? <a href="/contact">Report it here</a>.</p>
-                </section>
-            }
-
-            @if (!Model.IsNationalSymbol)
-            {
-                <div class="sp-prevnext">
-                    @await Component.InvokeAsync("SymbolContext", new { model = Model, part = "prevnext" })
-                </div>
-            }
-
-            <div class="fp-mobile-extras">
-                @await Html.PartialAsync("_RelatedSymbols", Model)
-                @await Html.PartialAsync("_RelatedStatesSidebar", Model)
+            @await Html.PartialAsync("Wc/Symbol/_WcSymTail", wcTail)
             </div>
-        </div>
-
-        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-            <div class="sidebar-content space-y-10">
-                @await Html.PartialAsync("_RelatedSymbols", Model)
-                @await Html.PartialAsync("_RelatedStatesSidebar", Model)
-            </div>
-        </aside>
-    </article>
+        </article>
+        @await Html.PartialAsync("Wc/Symbol/_WcSymRail", wcTail)
+    </div>
 </div>
 
 @await Html.PartialAsync("_StructuredData", Model)

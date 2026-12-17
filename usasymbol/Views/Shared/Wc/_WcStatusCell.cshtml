@@ -1,0 +1,12 @@
+@model USASymbol.Models.ViewModels.Wc.WcStatusCell
+@*
+    Shared status cell (law / yes-no / category rankings, collections...). Styles: wwwroot/css/wc-status.css.
+    Swatch (fill or hatch) + Font Awesome icon + label: colour, pattern and icon all carry the meaning.
+    Contract: <span class="wc-status wc-status--{variant}"><span class="wc-status__swatch"></span><i class="fa-solid fa-… wc-status__icon"></i><span class="wc-status__label">…</span></span>
+    Variants: 1..5 (map scale), hatch, hatch-2, dots, none. Build a WcStatus with Helpers/WcStatusPalette.
+*@
+@{
+    var s = Model.Status;
+    var text = Model.Text ?? s.Label;
+}
+<span class="wc-status wc-status--@s.Variant" data-status="@s.Value"><span class="wc-status__swatch" aria-hidden="true"></span>@if (Model.ShowIcon && !string.IsNullOrWhiteSpace(s.Icon)) {<i class="fa-solid @s.Icon wc-status__icon" aria-hidden="true"></i>}@if (Model.ShowLabel) {<span class="wc-status__label">@text</span>} else {<span class="wc-sr">@text</span>}</span>

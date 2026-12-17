@@ -1,0 +1,74 @@
+@model USASymbol.Models.ViewModels.Wc.WcSymTail
+@using USASymbol.Helpers
+@using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
+@inject USASymbol.Services.SymbolContextService SymbolContext
+@*
+    Cross-links of a symbol page: this state's other symbols + the same symbol in other states + quiz.
+    Used twice: in the desktop rail (_WcSymRail) and at the end of the main column below 1024px.
+*@
+@{
+    var pg = Model.Page;
+    SymbolPageContext? ctx = Context.Items["wc-sym-ctx"] as SymbolPageContext;
+    if (ctx == null && !pg.IsNationalSymbol && !Context.Items.ContainsKey("wc-sym-ctx"))
+    {
+        try { ctx = await SymbolContext.BuildAsync(pg); } catch { ctx = null; }
+        Context.Items["wc-sym-ctx"] = ctx;
+    }
+    var stateName = pg.State?.Name ?? "";
+    var stateSlug = pg.State?.Slug ?? "";
+    var n = (Context.Items["wc-sym-lists"] as int? ?? 0) + 1;
+    Context.Items["wc-sym-lists"] = n;
+    var uid = "wc-sym-l" + n;
+    var related = (pg.RelatedSymbols ?? new List<USASymbol.Models.Symbol>()).ToList(); // all of them (controller sends up to 8): related links are SEO cross-links
+}
+
+<div class="wc-sym-lists">
+    @if (related.Count > 0 && !pg.IsNationalSymbol)
+    {
+        <section class="wc-sym-list" aria-labelledby="@uid-st">
+            <h2 class="wc-sym-list__h" id="@uid-st">@stateName state symbols</h2>
+            <ul role="list">
+                @foreach (var s in related)
+                {
+                    <li>
+                        <a class="wc-sym-list__item" href="@s.ToSymbolUrl(stateSlug)">
+                            <span class="wc-sym-list__icon" aria-hidden="true"><i class="fa-solid @WcSym.Icon(s.Type)"></i></span>
+                            <span class="wc-sym-list__text">
+                                <span class="wc-sym-list__name">@s.Name</span>
+                                <span class="wc-sym-list__sub">@SymbolTypeInfo.Label(s.Type, s.Designation)</span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+            <a class="wc-sym-list__all" href="/states/@stateSlug">All @stateName symbols →</a>
+        </section>
+    }
+
+    @if (ctx != null && ctx.Peers.Count > 0)
+    {
+        <section class="wc-sym-list" aria-labelledby="@uid-pe">
+            <h2 class="wc-sym-list__h" id="@uid-pe">@ctx.PeersHeading</h2>
+            <ul role="list">
+                @foreach (var p in ctx.Peers)
+                {
+                    <li>
+                        <a class="wc-sym-list__item wc-sym-list__item--text" href="@p.Url">
+                            <span class="wc-sym-list__text">
+                                <span class="wc-sym-list__name">@p.StateName</span>
+                                <span class="wc-sym-list__sub">@p.SymbolName@(p.Year.HasValue ? $", {p.Year}" : "")</span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+            <a class="wc-sym-list__all" href="@ctx.HubUrl">@ctx.HubLabel →</a>
+        </section>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.QuizUrl) && !string.IsNullOrWhiteSpace(Model.QuizLabel))
+    {
+        <a class="wc-sym-quiz" href="@Model.QuizUrl"><i class="fa-solid fa-circle-question" aria-hidden="true"></i><span>@Model.QuizLabel</span><span aria-hidden="true">→</span></a>
+    }
+</div>

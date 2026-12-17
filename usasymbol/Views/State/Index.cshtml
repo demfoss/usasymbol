@@ -1,11 +1,14 @@
 @model USASymbol.Models.ViewModels.StateViewModel
 @inject IImageUrlService Images
 @inject IWebHostEnvironment Env
+@inject USASymbol.Services.StateRankIndexService RankIndex
 @using Microsoft.AspNetCore.Mvc.ViewFeatures
 @using USASymbol.Extensions
+@using USASymbol.Models.ViewModels.Wc
 
 @{
-    // State page (2026-12 redesign, mockup docs/design/state-page-redesign-mockup-2026-12.png).
+    // State page, White Cube (2026-12). Exhibit hero after SymbolDetail, hub sections after StatesHub/CompareResult.
+    ViewData["Wc"] = true;
     var isFederalDistrict = string.Equals(Model.State.Abbreviation, "DC", StringComparison.OrdinalIgnoreCase);
     var symbolsHeading = isFederalDistrict
         ? $"{Model.State.Name} Symbols"
@@ -32,164 +35,233 @@
         .Where(s => s != null).Cast<USASymbol.Models.Symbol>().ToList();
     var usedGroups = orderedSymbols.Select(s => GetSymbolGroup(s.Type)).Distinct().ToHashSet();
     var hasNameMeaning = Model.HubContent?.NameMeaning?.Paragraphs.Any() == true;
-    var stateAbbr = (Model.State.Abbreviation ?? "").ToLowerInvariant();
-    var locatorSvg = isFederalDistrict ? "" : GetLocatorSvg(Env.WebRootPath);
+    var stateAbbr = (Model.State.Abbreviation ?? "").ToUpperInvariant();
+    var slug = Model.State.Slug;
+    var name = Model.State.Name;
+
+    // Ranking highlights: rankings where the state is first or last (same index as the press pack).
+    var rankEntries = isFederalDistrict ? new List<USASymbol.Services.StateRankEntry>()
+        : (await RankIndex.GetStateEntriesAsync(slug)).ToList();
+    var rankHigh = rankEntries.Where(e => !e.IsLowest).Take(6).ToList();
+    var rankLow = rankEntries.Where(e => e.IsLowest).Take(4).ToList();
+    var rankShown = rankHigh.Concat(rankLow).ToList();
+
+    var groupOrder = new[] { "Nature", "Geology", "Food", "Culture" }.Where(usedGroups.Contains).ToList();
+    var chipItems = new List<WcChip> { new WcChip("All", "all", orderedSymbols.Count, true) };
+    chipItems.AddRange(groupOrder.Select(g => new WcChip(g, g.ToLowerInvariant(), orderedSymbols.Count(s => GetSymbolGroup(s.Type) == g))));
+
+    var guideTiles = new List<WcLinkTile>
+    {
+        new WcLinkTile("Cost of living & moving guide", $"/states/{slug}/living", $"Living in {name}", "fa-solid fa-house-chimney"),
+    };
+    if (!isFederalDistrict)
+    {
+        guideTiles.Add(new WcLinkTile("Counties & population", $"/states/{slug}/counties", $"{name} counties", "fa-solid fa-table-cells"));
+        guideTiles.Add(new WcLinkTile($"States that border {name}", $"/states/{slug}/borders", "Borders guide", "fa-solid fa-border-all"));
+        guideTiles.Add(new WcLinkTile($"Common last names in {name}", $"/states/{slug}/surnames", "Surnames guide", "fa-solid fa-signature"));
+        guideTiles.Add(new WcLinkTile($"{name} abbreviation", $"/states/{slug}/abbreviation", stateAbbr, "fa-solid fa-font"));
+    }
+    guideTiles.Add(new WcLinkTile("Interactive county map", $"/states/{slug}/map", $"Map of {name}", "fa-solid fa-map-location-dot"));
+
+    var mapModel = isFederalDistrict ? null : new WcHighlightMap
+    {
+        Id = "st-locator",
+        AriaLabel = $"Map of the United States with {name} highlighted.",
+        Labels = false,
+        Fills = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [stateAbbr] = "#1F3BB3" },
+    };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/state-page.css" asp-append-version="true" />
-    @if (!string.IsNullOrEmpty(locatorSvg))
-    {
-        <style>.st-locator svg path.@stateAbbr { fill: #0f1f3d; }</style>
-    }
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
 }
 
-<div class="st-page">
-    <header class="st-head">
-        <div class="st-wrap st-head-grid">
-            @if (!string.IsNullOrEmpty(Model.State.FlagImageUrl))
-            {
-                <img class="st-flag" src="@Images.Card(Model.State.FlagImageUrl, 320)" alt="@Model.State.Name flag" width="200" height="133" />
-            }
-            <div class="st-head-copy">
-                <nav class="st-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/states">States</a> / <span aria-current="page">@Model.State.Name</span></nav>
-                <h1>@symbolsHeading</h1>
-                <p class="st-lead">@GetHeroSubtitle(Model)</p>
-                <dl class="st-facts">
-                    <div><dt>@(isFederalDistrict ? "Federal capital" : "Capital")</dt><dd>@Model.State.Capital</dd></div>
-                    @if (Model.State.StateHoodDate.HasValue)
-                    {
-                        <div><dt>Statehood</dt><dd>@Model.State.StateHoodDate.Value.ToString("MMM d, yyyy", us)</dd></div>
-                    }
-                    @if (Model.State.Population.HasValue)
-                    {
-                        <div><dt>Population</dt><dd>@Model.State.Population.Value.ToString("N0", us)</dd></div>
-                    }
-                    @if (!string.IsNullOrEmpty(Model.State.Region))
-                    {
-                        <div><dt>Region</dt><dd>@Model.State.Region</dd></div>
-                    }
-                    <div><dt>Abbr.</dt><dd>@if (isFederalDistrict) { @Model.State.Abbreviation } else { <a href="/states/@Model.State.Slug/abbreviation">@Model.State.Abbreviation</a> }</dd></div>
-                </dl>
-            </div>
-        </div>
-        <nav class="st-tabs" aria-label="On this page">
-            <div class="st-wrap">
-                <a href="#symbols">Symbols</a>
-                <a href="/states/@Model.State.Slug/map">Map</a>
-                @if (hasNameMeaning)
-                {
-                    <a href="#name-meaning">Name meaning</a>
-                }
-                <a href="#state-faq">FAQ</a>
-                @if (!isFederalDistrict)
-                {
-                    <a href="/states/@Model.State.Slug/living">Cost of living</a>
-                    <a href="/states/@Model.State.Slug/counties">Counties</a>
-                    <a href="/states/@Model.State.Slug/borders">Borders</a>
-                }
-            </div>
-        </nav>
-    </header>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("States", "/states"), new WcCrumb(name) })
+</div>
 
-    <div class="st-wrap">
-    <article class="st-layout">
-        <div class="article-content">
+<section class="wc-container wc-sp-exhibit" aria-labelledby="st-h1">
+    <div class="wc-sp-exhibit__stage">
+        <span class="wc-sp-exhibit__tag">@stateAbbr@(Model.State.StateHoodDate.HasValue ? $" · Statehood {Model.State.StateHoodDate.Value.Year}" : (isFederalDistrict ? " · Federal district" : ""))</span>
+        @if (!string.IsNullOrEmpty(Model.State.FlagImageUrl))
+        {
+            <div class="wc-sp-exhibit__frame">
+                <img src="@Images.Card(Model.State.FlagImageUrl, 640)" alt="@name flag" width="520" height="347" fetchpriority="high" />
+            </div>
+        }
+        <span class="wc-sp-exhibit__badge" aria-hidden="true"><i class="fa-solid fa-location-dot"></i></span>
+    </div>
+    <div class="wc-sp-exhibit__label">
+        @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Updated = Model.HubContent?.DateModified, CiteHref = null })
+        <h1 id="st-h1" class="wc-h1--symbol">@symbolsHeading</h1>
+        <p class="wc-lead">@GetHeroSubtitle(Model)</p>
+        <dl class="wc-sp-facts">
+            <div><dt>@(isFederalDistrict ? "Federal capital" : "Capital")</dt><dd>@Model.State.Capital</dd></div>
+            @if (Model.State.StateHoodDate.HasValue)
+            {
+                <div><dt>Statehood</dt><dd>@Model.State.StateHoodDate.Value.ToString("MMM d, yyyy", us)</dd></div>
+            }
+            @if (Model.State.Population.HasValue)
+            {
+                <div><dt>Population</dt><dd>@Model.State.Population.Value.ToString("N0", us)</dd></div>
+            }
+            @if (!string.IsNullOrEmpty(Model.State.Region))
+            {
+                <div><dt>Region</dt><dd>@Model.State.Region</dd></div>
+            }
+            <div><dt>Abbr.</dt><dd>@if (isFederalDistrict) { @Model.State.Abbreviation } else { <a href="/states/@slug/abbreviation">@Model.State.Abbreviation</a> }</dd></div>
+        </dl>
+        <div class="wc-sp-actions">
+            <a class="wc-btn wc-btn--primary" href="#symbols">All @Model.Symbols.Count symbols</a>
+            <a class="wc-btn" href="/states/@slug/map"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> County map</a>
+        </div>
+    </div>
+</section>
+
+<nav class="wc-sp-toc" aria-label="On this page">
+    <ul role="list" class="wc-container">
+        <li><a href="#symbols">Symbols</a></li>
+        <li><a href="/states/@slug/map">Map</a></li>
+        @if (hasNameMeaning)
+        {
+            <li><a href="#name-meaning">Name meaning</a></li>
+        }
+        @if (rankShown.Any())
+        {
+            <li><a href="#rankings">Rankings</a></li>
+        }
+        <li><a href="#state-faq">FAQ</a></li>
+        @if (!isFederalDistrict)
+        {
+            <li><a href="/states/@slug/living">Cost of living</a></li>
+            <li><a href="/states/@slug/counties">Counties</a></li>
+            <li><a href="/states/@slug/borders">Borders</a></li>
+        }
+    </ul>
+</nav>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wc-flow">
             @if (featured.Count > 0)
             {
-                <div class="st-featured">
-                    @foreach (var symbol in featured)
-                    {
-                        var thumb = ResolveStateSymbolThumb(symbol, Model.State.Slug);
-                        <a class="st-feature" href="@symbol.ToSymbolUrl(Model.State.Slug)">
-                            <span class="st-feature-photo">
-                                @if (!string.IsNullOrEmpty(thumb))
+                <section class="wc-sp-sec" aria-labelledby="st-featured-h">
+                    <h2 id="st-featured-h" class="wc-sr">Best-known @name symbols</h2>
+                    <ul role="list" class="wc-cards wc-sp-cards4">
+                        @foreach (var symbol in featured)
+                        {
+                            var thumb = ResolveStateSymbolThumb(symbol, slug);
+                            var isFlagCard = symbol.Type.Equals("flag", StringComparison.OrdinalIgnoreCase);
+                            <li class="@(isFlagCard ? "is-flag" : null)">@await Html.PartialAsync("Wc/_WcFeaturedCard", new WcFeaturedCard
                                 {
-                                    <img src="@Images.Crop(thumb, 400, 300)" alt="@symbol.Name" width="400" height="300" loading="lazy" decoding="async" />
-                                }
-                                else
-                                {
-                                    <i class="fa-solid @GetSymbolFaIcon(symbol.Type)" aria-hidden="true"></i>
-                                }
-                            </span>
-                            <span class="st-feature-body"><span class="st-eyebrow">@symbol.Type</span><span class="st-feature-name">@symbol.Name</span></span>
-                        </a>
-                    }
-                </div>
+                                    Title = symbol.Name,
+                                    Href = symbol.ToSymbolUrl(slug),
+                                    Sub = GetSymbolTypeName(symbol),
+                                    ImageUrl = string.IsNullOrEmpty(thumb) ? null : (isFlagCard ? Images.Card(thumb, 480) : Images.Crop(thumb, 400, 400)),
+                                    ImageAlt = symbol.Name,
+                                    Icon = "fa-solid " + GetSymbolFaIcon(symbol.Type),
+                                })</li>
+                        }
+                    </ul>
+                </section>
             }
 
             @if (Model.Symbols.Any())
             {
-                <section class="st-section" id="symbols" aria-labelledby="symbols-heading">
-                    <div class="st-section-head">
-                        <h2 id="symbols-heading">All @Model.State.Name Symbols</h2>
-                        <span class="st-shown"><b data-st-shown>@Model.Symbols.Count</b> shown</span>
+                <section class="wc-sp-sec" id="symbols" aria-labelledby="symbols-heading">
+                    <div class="wc-sp-sec__head">
+                        <h2 id="symbols-heading">All @name Symbols</h2>
+                        <p class="wc-count" aria-live="polite"><b id="st-shown">@orderedSymbols.Count</b> symbols</p>
                     </div>
-                    <p class="st-note">This table covers @Model.Symbols.Count official @(Model.Symbols.Count == 1 ? "designation" : "designations") documented on this site. @Model.State.Name may recognize more by statute; we add new ones as we verify them.</p>
-                    @if (usedGroups.Count > 1)
+                    <p class="wc-sp-sec__intro">This table covers @Model.Symbols.Count official @(Model.Symbols.Count == 1 ? "designation" : "designations") documented on this site. @name may recognize more by statute; we add new ones as we verify them.</p>
+                    @if (groupOrder.Count > 1)
                     {
-                        <div class="st-chips" role="group" aria-label="Filter symbols">
-                            <button type="button" data-st-group="" aria-pressed="true">All</button>
-                            @foreach (var g in new[] { "Nature", "Geology", "Food", "Culture" }.Where(usedGroups.Contains))
-                            {
-                                <button type="button" data-st-group="@g" aria-pressed="false">@g</button>
-                            }
-                        </div>
+                        @await Html.PartialAsync("Wc/_WcChips", new WcChips { Label = "Filter symbols", Chips = chipItems, Target = "#st-symbol-rows", CountTarget = "#st-shown" })
                     }
-                    <div class="st-table-wrap">
-                        <table class="st-table">
-                            <thead><tr><th scope="col"><span class="st-sr-only">Image</span></th><th scope="col">Category</th><th scope="col">Official symbol</th><th scope="col" class="st-num">Adopted</th></tr></thead>
-                            <tbody>
-                                @foreach (var symbol in orderedSymbols)
-                                {
-                                    var symbolUrl = symbol.ToSymbolUrl(Model.State.Slug);
-                                    var symbolThumb = ResolveStateSymbolThumb(symbol, Model.State.Slug);
-                                    var isSeal = string.Equals(symbol.Type, "state-seal", StringComparison.OrdinalIgnoreCase) || string.Equals(symbol.Type, "coat-of-arms", StringComparison.OrdinalIgnoreCase);
-                                    var fallbackThumb = string.Equals(symbol.Type, "state-seal", StringComparison.OrdinalIgnoreCase)
-                                        ? $"/images/seals/{Model.State.Slug}/seal.webp"
-                                        : string.Equals(symbol.Type, "coat-of-arms", StringComparison.OrdinalIgnoreCase)
-                                            ? $"/images/coats-of-arms/{Model.State.Slug}/coat-of-arms.webp"
-                                            : $"/images/regions/{regionKey}.webp";
-                                    <tr data-st-row data-group="@GetSymbolGroup(symbol.Type)" data-href="@symbolUrl">
-                                        <td class="st-thumb-cell">
-                                            <span class="st-thumb@(isSeal ? " is-seal" : "")">
-                                                @if (!string.IsNullOrEmpty(symbolThumb))
-                                                {
-                                                    <img src="@Images.Thumb(symbolThumb)" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='@fallbackThumb'" />
-                                                }
-                                                else
-                                                {
-                                                    <i class="fa-solid @GetSymbolFaIcon(symbol.Type)" aria-hidden="true"></i>
-                                                }
-                                            </span>
-                                        </td>
-                                        <td class="st-cat">@GetSymbolTypeName(symbol)</td>
-                                        <td><a href="@symbolUrl" class="st-sym">@symbol.Name</a>@if (!string.IsNullOrWhiteSpace(symbol.ScientificName))
-                                            {<span class="st-sci">@symbol.ScientificName</span>}</td>
-                                        <td class="st-num">@(symbol.AdoptedYear?.ToString() ?? "—")</td>
+                    <div class="wc-table-block">
+                        <p id="st-symbols-live" class="wc-sr" aria-live="polite"></p>
+                        <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@name symbols table">
+                            <table id="st-symbols" class="wc-table" data-wc-sort="">
+                                <caption>Official @name symbols, with the year each was adopted</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col" style="width:60px"><span class="wc-sr">Image</span></th>
+                                        <th scope="col" aria-sort="none"><button type="button" class="wc-sort" data-type="text">Category <span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                                        <th scope="col" aria-sort="none"><button type="button" class="wc-sort" data-type="text">Official symbol <span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                                        <th scope="col" class="is-right" aria-sort="none" style="width:110px"><button type="button" class="wc-sort" data-type="num">Adopted <span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
                                     </tr>
-                                }
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody id="st-symbol-rows">
+                                    @foreach (var symbol in orderedSymbols)
+                                    {
+                                        var symbolUrl = symbol.ToSymbolUrl(slug);
+                                        var symbolThumb = ResolveStateSymbolThumb(symbol, slug);
+                                        var isSeal = string.Equals(symbol.Type, "state-seal", StringComparison.OrdinalIgnoreCase) || string.Equals(symbol.Type, "coat-of-arms", StringComparison.OrdinalIgnoreCase);
+                                        var fallbackThumb = string.Equals(symbol.Type, "state-seal", StringComparison.OrdinalIgnoreCase)
+                                            ? $"/images/seals/{slug}/seal.webp"
+                                            : string.Equals(symbol.Type, "coat-of-arms", StringComparison.OrdinalIgnoreCase)
+                                                ? $"/images/coats-of-arms/{slug}/coat-of-arms.webp"
+                                                : $"/images/regions/{regionKey}.webp";
+                                        var typeName = GetSymbolTypeName(symbol);
+                                        <tr data-wc-tags="@GetSymbolGroup(symbol.Type).ToLowerInvariant()" data-href="@symbolUrl">
+                                            <td class="wc-sp-tdthumb">
+                                                <span class="wc-sp-thumb@(isSeal ? " is-contain" : "")">
+                                                    @if (!string.IsNullOrEmpty(symbolThumb))
+                                                    {
+                                                        <img src="@Images.Thumb(symbolThumb)" alt="" loading="lazy" decoding="async" width="44" height="44" onerror="this.onerror=null;this.src='@fallbackThumb'" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <i class="fa-solid @GetSymbolFaIcon(symbol.Type)" aria-hidden="true"></i>
+                                                    }
+                                                </span>
+                                            </td>
+                                            <td data-v="@typeName" class="wc-muted">@typeName</td>
+                                            <th scope="row" data-v="@symbol.Name"><a href="@symbolUrl">@symbol.Name</a>@if (!string.IsNullOrWhiteSpace(symbol.ScientificName))
+                                                {<span class="wc-sp-sci">@symbol.ScientificName</span>}</th>
+                                            <td class="wc-num is-right" data-v="@(symbol.AdoptedYear?.ToString() ?? "")">@(symbol.AdoptedYear?.ToString() ?? "—")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
 
+                @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+                @if (oldestSymbol != null)
+                {
+                    <section class="wc-sp-sec" aria-labelledby="st-oldnew-h">
+                        <h2 id="st-oldnew-h">Oldest and Newest Symbols</h2>
+                        <div class="wc-stats">
+                            <div class="wc-stat"><span class="wc-stat__label">Oldest listed</span><span class="wc-stat__value wc-stat__value--accent">@oldestSymbol.AdoptedYear</span><a class="wc-stat__sub" href="@oldestSymbol.ToSymbolUrl(slug)">@oldestSymbol.Name</a></div>
+                            @foreach (var ns in newestSymbols)
+                            {
+                                <div class="wc-stat"><span class="wc-stat__label">Newest listed</span><span class="wc-stat__value">@ns.AdoptedYear</span><a class="wc-stat__sub" href="@ns.ToSymbolUrl(slug)">@ns.Name</a></div>
+                            }
+                        </div>
+                    </section>
+                }
+
                 @if (hasNameMeaning)
                 {
-                    <section class="st-section" id="name-meaning">
-                        <h2>@(string.IsNullOrWhiteSpace(Model.HubContent!.NameMeaning!.Heading) ? $"What Does {Model.State.Name} Mean?" : Model.HubContent.NameMeaning.Heading)</h2>
-                        @foreach (var paragraph in Model.HubContent.NameMeaning.Paragraphs)
-                        {
-                            <p class="st-body">@Html.Raw(paragraph.RenderAutoLinks())</p>
-                        }
+                    <section class="wc-sp-sec" id="name-meaning" aria-labelledby="st-name-h">
+                        <h2 id="st-name-h">@(string.IsNullOrWhiteSpace(Model.HubContent!.NameMeaning!.Heading) ? $"What Does {name} Mean?" : Model.HubContent.NameMeaning.Heading)</h2>
+                        <div class="wc-prose wc-sp-prose">
+                            @foreach (var paragraph in Model.HubContent.NameMeaning.Paragraphs)
+                            {
+                                <p>@Html.Raw(paragraph.RenderAutoLinks())</p>
+                            }
+                        </div>
                         @if (Model.HubContent.NameMeaning.InfoGroups.Any())
                         {
-                            <div class="st-meaning">
+                            <div class="wc-sp-cards wc-sp-cards--2">
                                 @foreach (var group in Model.HubContent.NameMeaning.InfoGroups)
                                 {
-                                    <div class="st-meaning-card">
-                                        <h3 class="st-eyebrow">@group.Heading</h3>
-                                        <dl>
+                                    <div class="wc-sp-card">
+                                        <h3 class="wc-sp-rail__title" style="margin:0">@group.Heading</h3>
+                                        <dl class="wc-sp-facts">
                                             @foreach (var item in group.Items)
                                             {
                                                 <div><dt>@item.Label</dt><dd>@Html.Raw(item.Text.RenderAutoLinks())</dd></div>
@@ -202,100 +274,129 @@
                     </section>
                 }
 
-                @if (oldestSymbol != null)
+                @if (rankShown.Any())
                 {
-                    <section class="st-section">
-                        <h2>Oldest and Newest Symbols</h2>
-                        <div class="st-timeline">
-                            <div><span class="st-eyebrow">Oldest listed</span><a href="@oldestSymbol.ToSymbolUrl(Model.State.Slug)">@oldestSymbol.Name</a> <span>(@oldestSymbol.AdoptedYear)</span></div>
-                            @if (newestSymbols.Any())
-                            {
-                                <div><span class="st-eyebrow">Newest listed</span>@for (var i = 0; i < newestSymbols.Count; i++)
-                                    {<a href="@newestSymbols[i].ToSymbolUrl(Model.State.Slug)">@newestSymbols[i].Name</a> <span>(@newestSymbols[i].AdoptedYear)</span>@(i < newestSymbols.Count - 1 ? ", " : "")}</div>
-                            }
+                    <section class="wc-sp-sec" id="rankings" aria-labelledby="st-rank-h">
+                        <div class="wc-sp-sec__head">
+                            <h2 id="st-rank-h">Where @name ranks first and last</h2>
+                            <a class="wc-sp-sec__more" href="/rankings">All state rankings →</a>
+                        </div>
+                        <div class="wc-table-block">
+                            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@name ranking highlights">
+                                <table class="wc-table wc-table--roomy" style="min-width:520px">
+                                    <caption>State rankings where @name is highest or lowest of all states</caption>
+                                    <thead><tr><th scope="col">Ranking</th><th scope="col" style="width:170px">@name</th><th scope="col" class="is-right" style="width:160px">Value</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var e in rankShown)
+                                        {
+                                            <tr>
+                                                <th scope="row"><a href="@e.Url">@e.Title</a></th>
+                                                <td><span class="wc-sp-rankcell">@(e.IsLowest ? $"{e.Rank} of {e.Total}" : $"#{e.Rank} of {e.Total}") <span class="wc-sp-tag @(e.IsLowest ? "" : "wc-sp-tag--cobalt")">@(e.IsLowest ? "Lowest" : e.Rank == 1 ? "Highest" : "Top 3")</span></span></td>
+                                                <td class="wc-num is-right">@FormatRankValue(e.Value)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="wc-table-note">Highest or lowest means the value, not better or worse. Open a ranking for its source and the full list.</p>
                         </div>
                     </section>
                 }
 
-                <section class="st-section st-faq">
+                <section class="wc-sp-sec" aria-labelledby="st-guides-h">
+                    <h2 id="st-guides-h">More on @name</h2>
+                    @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles { Label = $"{name} guides", Items = guideTiles })
+                </section>
+
+                @if (Model.CompareStates.Any())
+                {
+                    <section class="wc-sp-sec" aria-labelledby="st-compare-h">
+                        <h2 id="st-compare-h">Compare @name with…</h2>
+                        @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles
+                        {
+                            Label = $"Compare {name}",
+                            Items = Model.CompareStates.Take(6).Select(rs => new WcLinkTile($"{name} vs {rs.Name}", "/compare/" + (string.Compare(slug, rs.Slug, StringComparison.Ordinal) < 0 ? $"{slug}-vs-{rs.Slug}" : $"{rs.Slug}-vs-{slug}")))
+                                .Append(new WcLinkTile("Pick any state", "/compare-states", Accent: true)).ToList()
+                        })
+                    </section>
+                }
+
+                @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+                <section class="wc-sp-across" aria-labelledby="st-across-h">
+                    <div class="wc-sp-across__copy">
+                        <h2 id="st-across-h">Symbols in other states</h2>
+                        <p class="wc-sp-sec__intro">Every state and D.C. has its own official symbols. Pick a state to see its list.</p>
+                        <a class="wc-link" href="/states">All states →</a>
+                    </div>
+                    @await Html.PartialAsync("Wc/_WcTileMap", new WcTileMap
+                    {
+                        Size = WcTileSize.Map,
+                        Label = "State symbols by state",
+                        IncludeDc = true,
+                        Tiles = USASymbol.Helpers.WcGeo.Names.Keys.ToDictionary(c => c, c => new WcTile("/states/" + (c == "DC" ? "district-of-columbia" : USASymbol.Helpers.WcGeo.Names[c].ToLowerInvariant().Replace(" ", "-")), USASymbol.Helpers.WcGeo.Names[c], c == stateAbbr ? "on" : "line"))
+                    })
+                </section>
+
+                <section class="wc-sp-sec" id="state-faq">
                     @await Html.PartialAsync("_Faq", Model, faqViewData)
                 </section>
 
                 @if (Model.HubContent?.Sources.Any() == true)
                 {
-                    <section class="st-section" id="sources">
-                        <h2>Sources</h2>
-                        <ul class="st-sources">
+                    <section class="wc-sp-sources" id="sources" aria-labelledby="st-sources-h">
+                        <h2 id="st-sources-h">Sources</h2>
+                        <ul>
                             @foreach (var source in Model.HubContent.Sources.Where(source => !source.Url.IsSuppressedSourceUrl()))
                             {
-                                <li><a href="@source.Url" target="_blank" rel="nofollow noopener noreferrer">@source.Name <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></li>
+                                <li><a href="@source.Url" target="_blank" rel="nofollow noopener noreferrer">@source.Name <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" style="font-size:12px"></i></a></li>
                             }
                         </ul>
-                        <p class="st-note">Information is cross-referenced with official state archives. Found an error? <a href="/contact">Report it here</a>.</p>
+                        <p>Information is cross-referenced with official state archives. Found an error? <a href="/contact">Report it here</a>.</p>
                     </section>
                 }
 
-                <div class="st-section">
-                    @await Html.PartialAsync("_AuthorBox", new USASymbol.Models.ViewModels.AuthorBox { DateModified = Model.HubContent?.DateModified })
-                </div>
+                @await Html.PartialAsync("_AuthorBox", new USASymbol.Models.ViewModels.AuthorBox { DateModified = Model.HubContent?.DateModified })
             }
             else
             {
-                <p class="st-note st-empty">No symbols available yet. New content coming soon.</p>
+                <p class="wc-sp-sec__intro">No symbols available yet. New content coming soon.</p>
             }
 
-            @* Phones and tablets have no sidebar: the same links and compare pills live here. *@
-            <div class="st-mobile-extras">
-                @await Html.PartialAsync("_StateMoreLinks", Model)
-            </div>
-
-            <nav class="st-pager" aria-label="More states">
-                <a href="/states"><span aria-hidden="true">←</span> All states</a>
+            <nav class="wc-sp-pager" aria-label="More states">
+                <a href="/states"><span class="wc-sp-pager__k">← Back</span><span class="wc-sp-pager__v">All states</span></a>
                 @if (Model.NextState != null && !isFederalDistrict)
                 {
-                    <a href="/states/@Model.NextState.Slug">@Model.NextState.Name state symbols <span aria-hidden="true">→</span></a>
+                    <a class="is-next" href="/states/@Model.NextState.Slug"><span class="wc-sp-pager__k">Next →</span><span class="wc-sp-pager__v">@Model.NextState.Name state symbols</span></a>
                 }
             </nav>
         </div>
+    </article>
 
-        <aside class="article-sidebar hidden lg:block" aria-label="State sidebar">
-            <div class="sidebar-content">
-                @if (!string.IsNullOrEmpty(locatorSvg))
+    <aside class="article-sidebar wc-rail" aria-label="State sidebar">
+        <div class="sidebar-content">
+            <div class="wc-sp-rail">
+                @if (mapModel != null)
                 {
-                    <a class="st-side-card st-locator" href="/states/@Model.State.Slug/map" aria-label="Interactive county map of @Model.State.Name">
-                        @Html.Raw(locatorSvg)
-                        <span class="st-more-link">Interactive county map <span aria-hidden="true">→</span></span>
-                    </a>
+                    <section class="wc-sp-rail__sec">
+                        <h2 class="wc-sp-rail__title">Where is @name</h2>
+                        @await Html.PartialAsync("Wc/State/_WcHighlightMap", mapModel)
+                        <a class="wc-sp-rail__more" href="/states/@slug/map">Interactive county map →</a>
+                    </section>
                 }
                 @await Html.PartialAsync("_StateMoreLinks", Model)
             </div>
-        </aside>
-    </article>
-    </div>
+        </div>
+    </aside>
 </div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Not sure which state fits?", Text = "Score all 50 states on what matters to you.", LinkText = "Start State Match", Href = "/state-match", HeadingId = "st-cta" })
 
 <script>
     (function () {
-        var rows = document.querySelectorAll('[data-st-row]');
-        var shown = document.querySelector('[data-st-shown]');
-        document.querySelectorAll('[data-st-group]').forEach(function (btn, _, all) {
-            btn.addEventListener('click', function () {
-                var g = btn.getAttribute('data-st-group');
-                var n = 0;
-                rows.forEach(function (r) { var hit = !g || r.getAttribute('data-group') === g; r.hidden = !hit; if (hit) n++; });
-                all.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
-                if (shown) shown.textContent = n;
-            });
-        });
         // Whole row opens the symbol page; the name stays a real link for crawlers and keyboards.
-        rows.forEach(function (r) {
+        document.querySelectorAll('#st-symbol-rows tr[data-href]').forEach(function (r) {
             r.addEventListener('click', function (e) { if (!e.target.closest('a')) window.location.href = r.getAttribute('data-href'); });
-        });
-        var slug = '@Model.State.Slug';
-        document.querySelectorAll('[data-st-compare]').forEach(function (sel) {
-            sel.addEventListener('change', function () {
-                if (sel.value) window.location.href = '/compare/' + [slug, sel.value].sort().join('-vs-');
-            });
         });
     })();
 </script>
@@ -304,6 +405,13 @@
 
 
 @functions {
+    static string FormatRankValue(string v)
+    {
+        if (double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && Math.Abs(d) >= 1000 && !v.Contains(','))
+            return d.ToString(d % 1 == 0 ? "N0" : "N1", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+        return v;
+    }
+
     string GetHeroSubtitle(StateViewModel model)
     {
         if (!string.IsNullOrWhiteSpace(model.HubContent?.SeoDescription))

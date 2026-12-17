@@ -1,0 +1,9 @@
+@model USASymbol.Models.ViewModels.Wc.WcChips
+@* Single-select chip filter (aria-pressed + optional count). wc.js hides children of Target whose
+   data-wc-tags do not contain the chip value ("all" shows everything) and fires "wc:chip". *@
+<div class="wc-chips" role="group" aria-label="@Model.Label" data-wc-chips data-target="@Model.Target" data-count="@Model.CountTarget">
+    @foreach (var c in Model.Chips)
+    {
+        <button type="button" class="wc-chip" aria-pressed="@(c.Pressed ? "true" : "false")" data-value="@c.Value">@c.Label@if (c.Count.HasValue) {<span class="wc-chip__count">@c.Count</span>}</button>
+    }
+</div>

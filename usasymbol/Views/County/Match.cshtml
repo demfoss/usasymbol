@@ -1,42 +1,41 @@
 @model CountyMatchPageViewModel
 @using System.Text.Json
+@using USASymbol.Models.ViewModels.Wc
 @{
+    ViewData["Wc"] = true;
     var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/county-explore.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
 }
 
-<nav class="cx-breadcrumb" aria-label="Breadcrumb">
-    <div class="cx-container"><a href="/">Home</a><span>/</span><strong>County Match</strong></div>
-</nav>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("County Match") })
+</div>
 
-<div class="cx-page">
-    <section class="cx-hero">
-        <div class="cx-container">
-            <p class="cx-kicker">3,143 counties · Your priorities</p>
-            <h1>Find your county match</h1>
-            <p>Set what matters, choose a state or search nationwide, and see which counties fit. Missing fields are excluded county by county and the remaining weights rebalance automatically.</p>
-            <div class="cx-hero-links">
-                <a href="/county-rankings">Browse county rankings</a>
-                <a href="/state-match">Start with State Match</a>
-            </div>
-        </div>
-    </section>
+<section class="wc-container wc-sp-hero" aria-labelledby="cm-h1">
+    <p class="wc-meta" style="margin:0">3,143 counties · Your priorities</p>
+    <h1 id="cm-h1">Find your county match</h1>
+    <p class="wc-lead">Set what matters, choose a state or search nationwide, and see which counties fit. Missing fields are excluded county by county and the remaining weights rebalance automatically.</p>
+    <div class="wc-sp-actions">
+        <a class="wc-btn" href="/county-rankings">Browse county rankings</a>
+        <a class="wc-btn" href="/state-match">Start with State Match</a>
+    </div>
+</section>
 
-    <article class="page-shell-2col" style="width:min(1440px, calc(100% - 2rem)); margin-inline:auto">
-    <div class="article-content min-w-0">
-    <div class="cx-match-layout">
-        <aside class="cx-panel">
-            <div class="cx-panel-head">
-                <div><span>01</span><h2>Set priorities</h2></div>
-                <button id="cm-reset" type="button">Reset</button>
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+    <div class="wc-sp-cm">
+        <div class="wc-sp-cm__panel">
+            <div class="wc-sp-cm__phead">
+                <h2><span class="wc-meta">01</span> Set priorities</h2>
+                <button id="cm-reset" class="wc-btn wc-btn--sm" type="button">Reset</button>
             </div>
 
-            <label class="cx-field">
-                <span>State filter</span>
-                <select id="cm-state">
+            <label class="wc-field">State filter
+                <select id="cm-state" class="wc-select">
                     <option value="">All 50 states</option>
                     @foreach (var state in Model.States)
                     {
@@ -45,70 +44,73 @@
                 </select>
             </label>
 
-            <fieldset class="cx-frame">
+            <fieldset class="wc-sp-cm__frame">
                 <legend>Comparison frame</legend>
                 <label><input type="radio" name="frame" value="national" checked /><span>National range</span></label>
                 <label><input type="radio" name="frame" value="state" /><span>Within selected state</span></label>
             </fieldset>
 
-            <div class="cx-sliders">
+            <div class="wc-sp-cm__sliders">
                 @foreach (var option in Model.MetricOptions)
                 {
-                    <label class="cx-slider">
-                        <span class="cx-slider-icon"><i class="@option.Icon" aria-hidden="true"></i></span>
-                        <span class="cx-slider-copy"><strong>@option.Name</strong><small>@option.Hint</small></span>
+                    <label class="wc-sp-cm__slider">
+                        <span class="wc-sp-cm__sico" aria-hidden="true"><i class="@option.Icon"></i></span>
+                        <span class="wc-sp-cm__scopy"><strong>@option.Name</strong><small>@option.Hint</small></span>
                         <output for="weight-@option.Key">@option.DefaultWeight</output>
                         <input id="weight-@option.Key" data-axis="@option.Key" type="range" min="0" max="100" step="5" value="@option.DefaultWeight" />
                     </label>
                 }
             </div>
-            <p class="cx-panel-note">A zero weight turns an axis off. A county is ranked when at least two active axes have data.</p>
-        </aside>
+            <p class="wc-sp-metric__d" style="margin:0">A zero weight turns an axis off. A county is ranked when at least two active axes have data.</p>
+        </div>
 
-        <section class="cx-results">
-            <div class="cx-results-head">
+        <section class="wc-sp-cm__results" aria-labelledby="cm-res-h">
+            <div class="wc-sp-cm__rhead">
                 <div>
-                    <p class="cx-eyebrow">Live results</p>
-                    <h2>Your best matches</h2>
+                    <p class="wc-eyebrow" style="margin:0">Live results</p>
+                    <h2 id="cm-res-h">Your best matches</h2>
                 </div>
-                <label class="cx-search"><i class="fa-solid fa-magnifying-glass"></i><input id="cm-search" type="search" placeholder="Filter result names…" /></label>
+                <label class="wc-field">Filter results<input id="cm-search" class="wc-input" type="search" placeholder="Filter result names…" /></label>
             </div>
-            <div class="cx-result-meta">
-                <strong id="cm-count">Calculating…</strong>
-                <span id="cm-frame-label">Normalized across all U.S. counties</span>
-            </div>
-            <div id="cm-results" class="cx-match-results" aria-live="polite"></div>
-            <div id="cm-empty" class="cx-empty" hidden>
-                <h3>No counties have enough data for these settings</h3>
-                <p>Turn on another priority or broaden the state filter.</p>
+            <p class="wc-sp-resultline"><strong id="cm-count">Calculating…</strong> <span id="cm-frame-label">Normalized across all U.S. counties</span></p>
+            <div id="cm-results" class="wc-sp-cm__list" aria-live="polite"></div>
+            <div id="cm-empty" class="wc-panel" hidden>
+                <h3 style="margin:0 0 6px">No counties have enough data for these settings</h3>
+                <p class="wc-muted" style="margin:0">Turn on another priority or broaden the state filter.</p>
             </div>
         </section>
     </div>
 
-    <section class="cx-method">
-        <div class="cx-container">
-            <div>
-                <p class="cx-eyebrow">How scoring works</p>
-                <h2>Transparent normalization, no invented county facts</h2>
-                <p>Each raw metric is scaled from 0 to 100 inside the selected frame. Affordability averages home value and rent; health averages available life expectancy, poor-or-fair health, and uninsured rate. The weighted mean uses only axes available for that county.</p>
-            </div>
-            <div class="cx-source-chips">
-                @foreach (var source in Model.Sources)
-                {
-                    <a href="@source.Url" rel="noopener noreferrer"><strong>@source.Name</strong><span>@source.Period</span></a>
-                }
-            </div>
-        </div>
-    </section>
-    </div>
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
 
-    <aside class="article-sidebar hidden lg:block" style="padding-top:3rem" aria-label="Explore more">
-        <div class="sidebar-content">
+    <section class="wc-sp-sources" aria-labelledby="cm-method-h" style="max-width:none">
+        <p class="wc-eyebrow" style="margin:0">How scoring works</p>
+        <h2 id="cm-method-h">Transparent normalization, no invented county facts</h2>
+        <p style="font-size:16px;color:var(--wc-body)">Each raw metric is scaled from 0 to 100 inside the selected frame. Affordability averages home value and rent; health averages available life expectancy, poor-or-fair health, and uninsured rate. The weighted mean uses only axes available for that county.</p>
+        <ul>
+            @foreach (var source in Model.Sources)
+            {
+                <li><a href="@source.Url" rel="noopener noreferrer">@source.Name</a> <small>@source.Period</small></li>
+            }
+        </ul>
+    </section>
+
+    <div class="wc-sp-mobile-related">
+        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+    </div>
+</div>
+</article>
+
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
+    <div class="sidebar-content">
+        <div class="wc-sp-rail">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
-    </aside>
-    </article>
+    </div>
+</aside>
 </div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Not sure which state yet?", Text = "Start with State Match, then narrow it down to a county.", LinkText = "Try State Match", Href = "/state-match", HeadingId = "cm-cta" })
 
 <script id="county-match-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(Model.Counties, jsonOptions))</script>
 <script>
@@ -192,19 +194,19 @@
             const href = row.published
                 ? `/states/${row.stateSlug}/counties/${row.slug}`
                 : `/states/${row.stateSlug}/counties`;
-            return `<article class="cx-result-card">
-                <div class="cx-result-rank">${index + 1}</div>
-                <div class="cx-result-main">
+            return `<article class="wc-sp-cm__card">
+                <div class="wc-sp-cm__rank">${index + 1}</div>
+                <div class="wc-sp-cm__main">
                     <span>${row.stateName} · FIPS ${row.fips}</span>
                     <h3><a href="${href}">${row.name}</a></h3>
-                    <div class="cx-result-facts">
+                    <div class="wc-sp-cm__facts">
                         <span>Income <b>${fmt(row.metrics.income,'money')}</b></span>
                         <span>Home <b>${fmt(row.metrics.homeValue,'money')}</b></span>
                         <span>Jobs <b>${fmt(row.metrics.unemployment,'percent')}</b></span>
                         <span>Degree+ <b>${fmt(row.metrics.education,'percent')}</b></span>
                     </div>
                 </div>
-                <div class="cx-score"><strong>${row.score.toFixed(0)}</strong><span>match</span><small>${row.available}/${activeCount} axes</small></div>
+                <div class="wc-sp-cm__score"><strong>${row.score.toFixed(0)}</strong><span>match</span><small>${row.available}/${activeCount} axes</small></div>
             </article>`;
         }).join('');
         count.textContent = `${scored.length.toLocaleString('en-US')} counties qualify`;

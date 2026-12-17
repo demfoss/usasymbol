@@ -1,0 +1,66 @@
+@using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
+@model WcSymSections
+@*
+    Body of a state symbol page (White Cube): every YAML section through _WcSymSection, story blocks
+    (quote / timeline / stat / callout) after their sections, end images, or the empty message.
+    Replaces the old _AmphibianSections ... _TreeSections partials.
+*@
+@{
+    var sections = Model.Sections.Where(s => s != null).ToList();
+    var assets = Model.Assets.Where(a => a != null && !string.IsNullOrWhiteSpace(a.Src)).ToList();
+    var done = new bool[Model.Slots.Count];
+    var seqPos = new int[Model.Slots.Count];
+}
+@if (sections.Count > 0)
+{
+    for (var i = 0; i < sections.Count; i++)
+    {
+        var sec = sections[i];
+        var vm = new WcSymSection(sec)
+        {
+            Assets = assets.Where(a => !string.IsNullOrWhiteSpace(a.Section) && string.Equals(a.Section, sec.Id, StringComparison.OrdinalIgnoreCase)).ToList(),
+            H1 = Model.H1,
+            FactsAsListItems = Model.FactsAsListItems,
+            FactsBeforeExtra = Model.FactsBeforeExtra,
+            ShowSubsections = Model.ShowSubsections
+        };
+        Model.Configure?.Invoke(vm, i);
+        @await Html.PartialAsync("Wc/Symbol/_WcSymSection", vm)
+        for (var k = 0; k < Model.Slots.Count; k++)
+        {
+            var seq = Model.Slots[k].Sequence;
+            if (seq != null)
+            {
+                if (seqPos[k] < seq.Count) { @seq[seqPos[k]++] }
+                continue;
+            }
+            if (!done[k] && Model.Slots[k].Matches(sec.Id, i))
+            {
+                done[k] = true;
+                @Model.Slots[k].Html
+            }
+        }
+    }
+    for (var k = 0; k < Model.Slots.Count; k++)
+    {
+        var rest = Model.Slots[k].Sequence;
+        if (rest != null)
+        {
+            for (var q = seqPos[k]; q < rest.Count; q++) { @rest[q] }
+            continue;
+        }
+        if (!done[k] && Model.Slots[k].AtEnd)
+        {
+            @Model.Slots[k].Html
+        }
+    }
+    foreach (var asset in Model.EndAssets.Where(a => a != null && !string.IsNullOrWhiteSpace(a.Src)))
+    {
+        @await Html.PartialAsync("Wc/Symbol/_WcSymFigure", asset)
+    }
+}
+else if (!string.IsNullOrWhiteSpace(Model.Empty))
+{
+    <p class="wc-sym-empty">@Model.Empty</p>
+}

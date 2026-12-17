@@ -1,10 +1,12 @@
 @model USASymbol.Models.ViewModels.StateBordersListViewModel
+@using USASymbol.Models.ViewModels.Wc
 
 @inject IImageUrlService Images
 
 @{
     ViewData["Title"] = "Which States Border Each Other | Maps & Neighbor Lists";
     ViewData["Description"] = $"Look up which states border any state, with maps, neighbor lists, and landlocked status for all 50.{Model.InternationalBorderStates} states border Canada or Mexico.";
+    ViewData["Wc"] = true;
 
     var selectedFilter = Context.Request.Query["filter"].ToString();
 
@@ -22,280 +24,134 @@
         };
     }
     var list = filtered.ToList();
+
+    // Filter chips keep the existing ?filter= URLs (server-side filter).
+    var filterChips = new (string Label, string? Value, int Count)[]
+    {
+        ("All states", null, Model.Items.Count),
+        ("Ocean", "ocean", Model.Items.Count(x => x.HasOcean)),
+        ("Landlocked", "landlocked", Model.Items.Count(x => x.IsLandlocked)),
+        ("Great Lakes", "great-lakes", Model.Items.Count(x => x.HasGreatLakes)),
+        ("International", "international", Model.Items.Count(x => x.HasInternational)),
+        ("6+ borders", "most-borders", Model.Items.Count(x => x.BorderCount >= 6)),
+    };
+    var activeFilter = filterChips.Any(c => c.Value == selectedFilter) ? selectedFilter : null;
+
+    // Map: number of bordering states (navigation + overview; same data in the table below).
+    int Bin(int n) => n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    var mapValues = Model.Items
+        .Where(x => !string.IsNullOrWhiteSpace(x.State.Abbreviation))
+        .GroupBy(x => x.State.Abbreviation.ToUpperInvariant())
+        .ToDictionary(g => g.Key, g => new WcMapValue(Bin(g.First().BorderCount), g.First().BorderCount.ToString()));
+    var maxBorders = Model.Items.Count > 0 ? Math.Max(1, Model.Items.Max(x => x.BorderCount)) : 1;
+    var mostBorders = Model.Items.Where(x => x.BorderCount == maxBorders).Select(x => x.State.Name).OrderBy(n => n).ToList();
 }
 
-<!-- HERO SECTION -->
-<link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
-<div class="sl-page">
-    <header class="sl-hero">
-        <div class="sl-wrap sl-hero-grid" style="grid-template-columns:minmax(0,1fr)">
-            <div class="sl-hero-copy">
-                <nav class="sl-crumbs" aria-label="Breadcrumb">
-                    <a href="/">Home</a><span aria-hidden="true"> / </span><a href="/guides">Guides</a><span aria-hidden="true"> / </span><span aria-current="page">State borders</span>
-                </nav>
-                <p class="sl-eyebrow">Guides · State borders</p>
-                <h1>United States State Borders</h1>
-                <p class="sl-lead">Which states, countries and bodies of water border each of the 50 states. Open a state for its border map and details.</p>
-                <dl class="sl-stats" aria-label="Key numbers" style="max-width:720px">
-                    <div><dt>States on an ocean</dt><dd class="sl-stat-val">@Model.CoastalStates</dd></div>
-                    <div><dt>Landlocked states</dt><dd class="sl-stat-val">@Model.LandlockedStates</dd></div>
-                    <div><dt>On the Great Lakes</dt><dd class="sl-stat-val">@Model.GreatLakesStates</dd></div>
-                </dl>
-            </div>
-        </div>
-    </header>
+@section Styles {
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
+}
+
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Guides", "/guides"), new WcCrumb("State borders") })
 </div>
 
-<!-- SEARCH BAR -->
-<section class="bg-white py-4 border-b">
-    <div class="max-w-7xl mx-auto px-4">
-        <div class="relative w-full">
-            <input id="borderSearch"
-                   type="text"
-                   placeholder="Search states by name..."
-                   class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition text-sm md:text-base" />
-            <i class="fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
-        </div>
-
-        <p id="searchCount" class="text-sm text-gray-500 mt-2 hidden">
-            Showing <span id="searchCountNumber"></span> results
-        </p>
-    </div>
+<section class="wc-container wc-sp-hero" aria-labelledby="bl-h1">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { CiteHref = null })
+    <h1 id="bl-h1">United States State Borders</h1>
+    <p class="wc-lead">Which states, countries and bodies of water border each of the 50 states. Open a state for its border map and details.</p>
+    <dl class="wc-stats" style="margin:0" aria-label="Key numbers">
+        <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-water wc-sp-sico" aria-hidden="true"></i> States on an ocean</dt><dd class="wc-stat__value wc-stat__value--accent">@Model.CoastalStates</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-mountain wc-sp-sico" aria-hidden="true"></i> Landlocked states</dt><dd class="wc-stat__value">@Model.LandlockedStates</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-ship wc-sp-sico" aria-hidden="true"></i> On the Great Lakes</dt><dd class="wc-stat__value">@Model.GreatLakesStates</dd></div>
+        <div class="wc-stat"><dt class="wc-stat__label"><i class="fa-solid fa-globe wc-sp-sico" aria-hidden="true"></i> Border Canada or Mexico</dt><dd class="wc-stat__value">@Model.InternationalBorderStates</dd></div>
+    </dl>
 </section>
 
-<!-- FILTER SECTION -->
-<section class="bg-white/95 backdrop-blur border-b py-3">
-    <div class="max-w-7xl mx-auto px-4">
-        <!-- Mobile Layout -->
-        <div class="md:hidden space-y-3">
-            <div class="text-gray-600 text-sm">
-                <span class="font-semibold">@list.Count</span> state@(list.Count == 1 ? "" : "s")
-            </div>
-            <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-                <a href="/guides/state-borders"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap
-                          @(string.IsNullOrEmpty(selectedFilter) ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    All States
-                </a>
-                <a href="/guides/state-borders?filter=ocean"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap
-                          @(selectedFilter == "ocean" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🌊 Ocean
-                </a>
-                <a href="/guides/state-borders?filter=landlocked"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap
-                          @(selectedFilter == "landlocked" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🏔️ Landlocked
-                </a>
-                <a href="/guides/state-borders?filter=great-lakes"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap
-                          @(selectedFilter == "great-lakes" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🏞️ Great Lakes
-                </a>
-                <a href="/guides/state-borders?filter=international"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap
-                          @(selectedFilter == "international" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🌐 International
-                </a>
-                <a href="/guides/state-borders?filter=most-borders"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap
-                          @(selectedFilter == "most-borders" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🔗 6+ Borders
-                </a>
-            </div>
-        </div>
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
 
-        <!-- Desktop Layout -->
-        <div class="hidden md:flex items-center justify-between gap-4">
-            <div class="flex gap-2">
-                <a href="/guides/state-borders"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition
-                          @(string.IsNullOrEmpty(selectedFilter) ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    All States
-                </a>
-                <a href="/guides/state-borders?filter=ocean"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition
-                          @(selectedFilter == "ocean" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🌊 Ocean
-                </a>
-                <a href="/guides/state-borders?filter=landlocked"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition
-                          @(selectedFilter == "landlocked" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🏔️ Landlocked
-                </a>
-                <a href="/guides/state-borders?filter=great-lakes"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition
-                          @(selectedFilter == "great-lakes" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🏞️ Great Lakes
-                </a>
-                <a href="/guides/state-borders?filter=international"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition
-                          @(selectedFilter == "international" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🌐 International
-                </a>
-                <a href="/guides/state-borders?filter=most-borders"
-                   class="px-4 py-2 rounded-full text-sm font-medium transition
-                          @(selectedFilter == "most-borders" ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200")">
-                    🔗 6+ Borders
-                </a>
-            </div>
-            <div class="text-gray-600 text-sm">
-                Showing <span class="font-semibold">@list.Count</span> state@(list.Count == 1 ? "" : "s")
-            </div>
-        </div>
-    </div>
-</section>
+    <section class="wc-sp-sec" aria-labelledby="bl-map-h">
+        @await Html.PartialAsync("Wc/_WcGeoMap", new WcGeoMap
+        {
+            Id = "bl-map",
+            Title = "Number of bordering states",
+            Subtitle = "Land borders with other U.S. states. Open a state in the table for its border map.",
+            Bins = new[] { new WcMapBin("None", "0"), new WcMapBin("Few", "1–2"), new WcMapBin("Average", "3–4"), new WcMapBin("Many", "5–6"), new WcMapBin("Most", "7–8") },
+            Values = mapValues,
+            AriaLabel = $"Map of the number of states that border each state. {string.Join(" and ", mostBorders)} border the most ({maxBorders}); Alaska and Hawaii border none.",
+            TableHref = "#all-states",
+            CountUnit = "states"
+        })
+    </section>
 
-<article class="page-shell-2col max-w-[1440px] mx-auto lg:px-6 xl:px-8">
-<div class="article-content min-w-0">
-<!-- BORDERS GRID -->
-<section class="py-10 md:py-12 bg-gray-50">
-    <div class="max-w-7xl mx-auto px-4">
+    <section id="all-states" class="wc-sp-sec" aria-labelledby="bl-table-h">
+        <div class="wc-sp-sec__head">
+            <h2 id="bl-table-h">Borders of all 50 states</h2>
+            <p class="wc-count" style="margin:0">Showing <strong>@list.Count</strong> state@(list.Count == 1 ? "" : "s")</p>
+        </div>
+        <nav class="wc-chips" aria-label="Filter states by border type">
+            @foreach (var chip in filterChips)
+            {
+                var href = chip.Value == null ? "/guides/state-borders#all-states" : $"/guides/state-borders?filter={chip.Value}#all-states";
+                <a class="wc-chip" href="@href" aria-current="@(chip.Value == activeFilter ? "page" : null)">@chip.Label<span class="wc-chip__count">@chip.Count</span></a>
+            }
+        </nav>
         @if (list.Any())
         {
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                @foreach (var item in list)
-                {
-                    var detailUrl = $"/states/{item.State.Slug}/borders";
-
-                    <a href="@detailUrl"
-                       data-border-card
-                       data-name="@item.State.Name.ToLower()"
-                       class="bg-white rounded-2xl shadow-sm hover:shadow-xl border border-gray-100 hover:border-blue-200
-                                      transition-all duration-300 overflow-hidden group flex flex-col h-full">
-
-                        <!-- Image -->
-                        <div class="aspect-video bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center relative overflow-hidden">
-                            @if (!string.IsNullOrEmpty(item.MapImage))
+            <div class="wc-table-block">
+                <label class="wc-field wc-table-filter">Search states
+                    <input type="search" id="borderSearch" class="wc-input" placeholder="Type a state name" data-wc-filter="bl-table" autocomplete="off" />
+                </label>
+                <p id="bl-table-live" class="wc-sr" aria-live="polite"></p>
+                <div class="wc-table-wrap" role="region" tabindex="0" aria-label="State borders table">
+                    <table id="bl-table" class="wc-table wc-sp-fit" data-wc-sort>
+                        <caption>Bordering states, coastline and international borders for each state</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" aria-sort="ascending"><button type="button" class="wc-sort" data-type="text">State <span class="wc-sort__arrow" aria-hidden="true">↑</span></button></th>
+                                <th scope="col" aria-sort="none" class="wc-sp-bdcol"><button type="button" class="wc-sort" data-type="num"><span class="wc-sp-dt">Bordering states</span><span class="wc-sp-mo">Borders</span> <span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                                <th scope="col"><span class="wc-sp-dt">Water and international</span><span class="wc-sp-mo">Water, intl.</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in list.OrderBy(x => x.State.Name))
                             {
-                                <img src="@Images.Card(item.MapImage)"
-                                     srcset="@Images.CardSrcSet(item.MapImage, 320, 480, 640)"
-                                     sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
-                                     alt="@item.State.Name border map"
-                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                     loading="lazy" />
+                                var pct = (item.BorderCount * 100.0 / maxBorders).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                                <tr>
+                                    <th scope="row" data-v="@item.State.Name"><a href="/states/@item.State.Slug/borders">@item.State.Name</a></th>
+                                    <td data-v="@item.BorderCount"><div class="wc-barcell"><span class="wc-bar" aria-hidden="true"><span class="wc-bar__fill" style="--w:@(pct)%"></span></span><span class="wc-barcell__v">@item.BorderCount</span></div></td>
+                                    <td>
+                                        <span class="wc-sp-tags">
+                                            @if (item.HasOcean) { <span class="wc-sp-tag"><i class="fa-solid fa-water" aria-hidden="true"></i>Ocean</span> }
+                                            @if (item.HasGreatLakes) { <span class="wc-sp-tag"><i class="fa-solid fa-droplet" aria-hidden="true"></i>Great Lakes</span> }
+                                            @if (item.HasInternational) { <span class="wc-sp-tag wc-sp-tag--cobalt"><i class="fa-solid fa-flag" aria-hidden="true"></i>International</span> }
+                                            @if (item.IsLandlocked) { <span class="wc-sp-tag wc-sp-tag--ink"><i class="fa-solid fa-mountain" aria-hidden="true"></i>Landlocked</span> }
+                                            @if (item.BorderCount == 0) { <span class="wc-sp-tag">No land borders with other states</span> }
+                                        </span>
+                                    </td>
+                                </tr>
                             }
-                            else
-                            {
-                                <div class="w-full h-full flex items-center justify-center">
-                                    <i class="fa-solid fa-map text-4xl text-white/50"></i>
-                                </div>
-                            }
-
-                            <!-- Border Count Badge -->
-                            <div class="absolute top-2 left-2 bg-gray-900/90 backdrop-blur-sm px-3 py-1.5 rounded-full text-white font-bold text-sm shadow-lg">
-                                @item.BorderCount <span class="font-normal text-xs">@(item.BorderCount == 1 ? "border" : "borders")</span>
-                            </div>
-
-                            <!-- Type Badges -->
-                            <div class="absolute top-2 right-2 flex flex-col gap-1">
-                                @if (item.HasOcean)
-                                {
-                                    <span class="bg-blue-500/90 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-semibold shadow">
-                                        🌊 Ocean
-                                    </span>
-                                }
-                                @if (item.HasGreatLakes)
-                                {
-                                    <span class="bg-cyan-500/90 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-semibold shadow">
-                                        🏞️ Lakes
-                                    </span>
-                                }
-                                @if (item.HasInternational)
-                                {
-                                    <span class="bg-green-500/90 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-semibold shadow">
-                                        🌐 Int'l
-                                    </span>
-                                }
-                                @if (item.IsLandlocked)
-                                {
-                                    <span class="bg-amber-500/90 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-semibold shadow">
-                                        🏔️ Landlocked
-                                    </span>
-                                }
-                            </div>
-                        </div>
-
-                        <!-- Content -->
-                        <div class="p-4 flex flex-col flex-1">
-                            <div class="flex items-start justify-between gap-2 mb-2">
-                                <h3 class="font-bold text-lg text-gray-900 group-hover:text-blue-600 transition">
-                                    @item.State.Name
-                                </h3>
-                                <span class="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700 font-semibold whitespace-nowrap">
-                                    @item.State.Abbreviation
-                                </span>
-                            </div>
-
-                            @if (!string.IsNullOrEmpty(item.NeighborsList))
-                            {
-                                <div class="bg-gray-50 border-l-2 border-blue-500 rounded p-2.5 mb-3">
-                                    <div class="text-[11px] text-gray-500 mb-0.5 font-medium uppercase tracking-wide">Neighbors</div>
-                                    <div class="text-sm text-gray-700 leading-relaxed">@item.NeighborsList</div>
-                                </div>
-                            }
-                            else if (item.BorderCount == 0)
-                            {
-                                <div class="bg-gray-50 rounded-lg p-2.5 mb-3">
-                                    <div class="text-sm text-gray-500 italic flex items-center gap-1">
-                                        <i class="fa-solid fa-info-circle text-xs"></i>
-                                        No land borders with other states
-                                    </div>
-                                </div>
-                            }
-
-                            <!-- Border Features Tags -->
-                            <div class="flex flex-wrap gap-1.5 mb-3">
-                                @if (item.HasOcean)
-                                {
-                                    <span class="text-xs px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium">Ocean</span>
-                                }
-                                @if (item.HasGreatLakes)
-                                {
-                                    <span class="text-xs px-2.5 py-1 rounded-full bg-cyan-50 text-cyan-700 font-medium">Lakes</span>
-                                }
-                                @if (item.HasInternational)
-                                {
-                                    <span class="text-xs px-2.5 py-1 rounded-full bg-green-50 text-green-700 font-medium">International</span>
-                                }
-                                @if (item.IsLandlocked)
-                                {
-                                    <span class="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-medium">Landlocked</span>
-                                }
-                            </div>
-
-                            <!-- View Details Link -->
-                            <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between text-sm">
-                                <span class="text-blue-600 font-semibold group-hover:underline">
-                                    View border details
-                                </span>
-                                <span class="text-blue-600 transform group-hover:translate-x-1 transition-transform">
-                                    →
-                                </span>
-                            </div>
-                        </div>
-                    </a>
-                }
+                        </tbody>
+                    </table>
+                </div>
             </div>
         }
         else
         {
-            <div class="text-center py-16">
-                <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-gray-100 flex items-center justify-center">
-                    <i class="fa-solid fa-map-location-dot text-3xl text-gray-400"></i>
-                </div>
-                <h3 class="text-xl font-bold text-gray-700 mb-2">No states found</h3>
-                <p class="text-gray-500">Try adjusting your search or filter criteria</p>
+            <div class="wc-panel">
+                <h3 style="margin:0">No states found</h3>
+                <p class="wc-muted">Try adjusting your search or filter criteria</p>
             </div>
         }
-    </div>
-</section>
+    </section>
 
-<!-- QUICK LIST: WHAT STATES BORDER EACH STATE -->
-<section class="py-10 bg-white border-t border-gray-100">
-    <div class="max-w-7xl mx-auto px-4">
-        <h2 class="text-2xl font-bold text-gray-900 mb-4">What States Border Each State</h2>
-        <ul class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm text-gray-700">
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+    <!-- QUICK LIST: WHAT STATES BORDER EACH STATE -->
+    <section id="each-state" class="wc-sp-sec" aria-labelledby="bl-each-h">
+        <h2 id="bl-each-h">What States Border Each State</h2>
+        <ul class="wc-sp-azlist">
             @foreach (var item in Model.Items.OrderBy(x => x.State.Name))
             {
                 var neighborNames = (item.NeighborsList ?? "")
@@ -303,7 +159,7 @@
                     .Where(n => !n.Equals("None", StringComparison.OrdinalIgnoreCase))
                     .ToList();
                 <li>
-                    <a href="/states/@item.State.Slug/borders" class="font-semibold text-blue-700 hover:underline">States that border @item.State.Name</a>:
+                    <a class="wc-sp-azlist__k" href="/states/@item.State.Slug/borders">States that border @item.State.Name</a>:
                     @if (neighborNames.Count == 0)
                     {
                         <span>no neighboring states</span>
@@ -313,127 +169,64 @@
                         for (var i = 0; i < neighborNames.Count; i++)
                         {
                             var nSlug = neighborNames[i].ToLowerInvariant().Replace(" ", "-");
-                            <a href="/states/@nSlug/borders" class="hover:underline">@neighborNames[i]</a>@(i < neighborNames.Count - 1 ? ", " : "")
+                            <a href="/states/@nSlug/borders">@neighborNames[i]</a>@(i < neighborNames.Count - 1 ? ", " : "")
                         }
                     }
                 </li>
             }
         </ul>
-    </div>
-</section>
+    </section>
 
-<!-- INFO SECTION -->
-<section class="py-14 bg-white">
-    <div class="max-w-6xl mx-auto px-4">
-        <div class="grid md:grid-cols-3 gap-6">
-            <!-- About -->
-            <div class="bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-2xl p-6 border border-blue-100">
-                <div class="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center mb-4 shadow-lg">
-                    <i class="fa-solid fa-info-circle text-xl"></i>
+    <!-- INFO SECTION -->
+    <section class="wc-sp-sec" aria-labelledby="bl-about-h">
+        <h2 id="bl-about-h" class="wc-sr">About state borders</h2>
+        <ul role="list" class="wc-sp-cards">
+            <li>
+                <div class="wc-sp-card">
+                    <div class="wc-sp-card__head"><span class="wc-sp-card__icon" aria-hidden="true"><i class="fa-solid fa-circle-info"></i></span><h3 class="wc-sp-card__title">About State Borders</h3></div>
+                    <p class="wc-sp-card__text">State borders define the official boundaries between US states, established through historical treaties, surveys, and Congressional acts.</p>
                 </div>
-                <h3 class="text-xl font-bold mb-2 text-gray-900">About State Borders</h3>
-                <p class="text-gray-600 text-sm leading-relaxed">
-                    State borders define the official boundaries between US states, established through
-                    historical treaties, surveys, and Congressional acts.
-                </p>
-            </div>
-
-            <!-- Records -->
-            <div class="bg-gradient-to-br from-amber-50 to-amber-100/50 rounded-2xl p-6 border border-amber-100">
-                <div class="w-12 h-12 rounded-xl bg-amber-600 text-white flex items-center justify-center mb-4 shadow-lg">
-                    <i class="fa-solid fa-trophy text-xl"></i>
+            </li>
+            <li>
+                <div class="wc-sp-card">
+                    <div class="wc-sp-card__head"><span class="wc-sp-card__icon" aria-hidden="true"><i class="fa-solid fa-trophy"></i></span><h3 class="wc-sp-card__title">Border Records</h3></div>
+                    <dl class="wc-sp-facts">
+                        <div><dt>Most Borders</dt><dd>Missouri &amp; Tennessee (8 each)</dd></div>
+                        <div><dt>Four Corners</dt><dd>AZ, CO, NM, UT meet at one point</dd></div>
+                        <div><dt>Island States</dt><dd>Alaska &amp; Hawaii (no land borders)</dd></div>
+                    </dl>
                 </div>
-                <h3 class="text-xl font-bold mb-2 text-gray-900">Border Records</h3>
-                <ul class="text-sm text-gray-600 space-y-2">
-                    <li class="flex items-start gap-2">
-                        <span class="text-amber-600">🏆</span>
-                        <span><strong>Most Borders:</strong> Missouri & Tennessee (8 each)</span>
-                    </li>
-                    <li class="flex items-start gap-2">
-                        <span class="text-amber-600">📍</span>
-                        <span><strong>Four Corners:</strong> AZ, CO, NM, UT meet at one point</span>
-                    </li>
-                    <li class="flex items-start gap-2">
-                        <span class="text-amber-600">🏝️</span>
-                        <span><strong>Island States:</strong> Alaska & Hawaii (no land borders)</span>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- Statistics -->
-            <div class="bg-gradient-to-br from-green-50 to-green-100/50 rounded-2xl p-6 border border-green-100">
-                <div class="w-12 h-12 rounded-xl bg-green-600 text-white flex items-center justify-center mb-4 shadow-lg">
-                    <i class="fa-solid fa-chart-simple text-xl"></i>
+            </li>
+            <li>
+                <div class="wc-sp-card">
+                    <div class="wc-sp-card__head"><span class="wc-sp-card__icon" aria-hidden="true"><i class="fa-solid fa-chart-simple"></i></span><h3 class="wc-sp-card__title">Quick Stats</h3></div>
+                    <dl class="wc-sp-facts wc-sp-facts--num">
+                        <div><dt>International Borders</dt><dd>@Model.InternationalBorderStates</dd></div>
+                        <div><dt>Great Lakes States</dt><dd>@Model.GreatLakesStates</dd></div>
+                        <div><dt>Landlocked States</dt><dd>@Model.LandlockedStates</dd></div>
+                    </dl>
                 </div>
-                <h3 class="text-xl font-bold mb-2 text-gray-900">Quick Stats</h3>
-                <div class="text-sm text-gray-600 space-y-2.5">
-                    <div class="flex justify-between items-center">
-                        <span>International Borders</span>
-                        <strong class="text-green-700 text-base">@Model.InternationalBorderStates</strong>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span>Great Lakes States</span>
-                        <strong class="text-green-700 text-base">@Model.GreatLakesStates</strong>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span>Landlocked States</span>
-                        <strong class="text-green-700 text-base">@Model.LandlockedStates</strong>
-                    </div>
-                </div>
-            </div>
-        </div>
+            </li>
+        </ul>
+        <p><a class="wc-btn wc-btn--primary" href="/states">Browse All States <span aria-hidden="true">→</span></a></p>
+    </section>
 
-        <!-- CTA -->
-        <div class="text-center mt-10">
-            <a href="/states"
-               class="inline-flex items-center gap-2 bg-blue-600 text-white px-8 py-3.5 rounded-xl font-semibold hover:bg-blue-700 transition shadow-lg hover:shadow-xl">
-                <span>Browse All States</span>
-                <i class="fa-solid fa-arrow-right text-sm"></i>
-            </a>
-        </div>
-    </div>
-</section>
-</div>
-
-<aside class="article-sidebar hidden lg:block py-10" aria-label="Explore more">
-    <div class="sidebar-content">
+    <div class="wc-sp-mobile-related">
         @await Html.PartialAsync("_GuidesAndRankingsSidebar")
     </div>
-</aside>
+</div>
 </article>
 
-<script>
-    document.addEventListener("DOMContentLoaded", () => {
-        const searchInput = document.getElementById("borderSearch");
-        const cards = document.querySelectorAll("[data-border-card]");
-        const searchCount = document.getElementById("searchCount");
-        const searchCountNumber = document.getElementById("searchCountNumber");
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
+    <div class="sidebar-content">
+        <div class="wc-sp-rail">
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
+    </div>
+</aside>
+</div>
 
-        searchInput.addEventListener("input", function () {
-            const q = this.value.trim().toLowerCase();
-            let visible = 0;
-
-            cards.forEach(card => {
-                const name = card.getAttribute("data-name");
-                const matches = name.includes(q);
-
-                if (matches) {
-                    card.style.display = "flex";
-                    visible++;
-                } else {
-                    card.style.display = "none";
-                }
-            });
-
-            if (q.length > 0) {
-                searchCount.classList.remove("hidden");
-                searchCountNumber.textContent = visible;
-            } else {
-                searchCount.classList.add("hidden");
-            }
-        });
-    });
-</script>
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Moving to a neighboring state?", Text = "Compare costs, taxes and schools side by side.", LinkText = "Compare two states", Href = "/compare-states", HeadingId = "bl-cta" })
 
 @section Scripts {
     <script type="application/ld+json">

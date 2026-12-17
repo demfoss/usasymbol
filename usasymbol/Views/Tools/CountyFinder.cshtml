@@ -1,82 +1,75 @@
+@using USASymbol.Models.ViewModels.Wc
 @using System.Text.Json
 @using USASymbol.Services.Content
 
 @{
     Layout = "_Layout";
-    ViewData["BodyClass"] = "tools-surface";
+    ViewData["Wc"] = true;
 
     var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     var statesJson = JsonSerializer.Serialize(UsStatesReference.All(), jsonOptions);
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/tools.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/wc-tools.css" asp-append-version="true" />
 }
 
-<div class="tl-page">
-    <section class="tl-hero">
-        <div class="tl-shell">
-            <nav class="tl-breadcrumb" aria-label="Breadcrumb">
-                <a href="/">Home</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <a href="/tools">Tools</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span aria-current="page">County Finder</span>
-            </nav>
-            <p class="tl-eyebrow"><span></span> Tools</p>
-            <h1>County <em>Finder</em></h1>
-            <p class="tl-lede">
-                Find which U.S. county a ZIP code or city belongs to.
-            </p>
-        </div>
-    </section>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Tools", "/tools"), new WcCrumb("County Finder") })
+</div>
 
-    <article class="tl-shell page-shell-2col">
-    <section class="article-content min-w-0">
-        <div class="zg-panel" id="county-finder" data-lookup-url="/tools/county-finder/lookup">
+<section class="wc-container hb-head hb-head--tool">
+    <h1>County Finder</h1>
+    <p class="wc-lead">Find which U.S. county a ZIP code or city belongs to.</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wt-tool">
+        <div class="wt-panel" id="county-finder" data-lookup-url="/tools/county-finder/lookup">
         @await Html.PartialAsync("_ToolPart", "county:head")
-            <div class="tl-lookup-form tl-mode-row" id="cf-tabs">
-                <div class="zg-field">
+            <div class="wt-form wt-form--mode" id="cf-tabs">
+                <div class="wc-field wt-field">
                     <label for="cf-mode">Search by</label>
-                    <select id="cf-mode">
+                    <select class="wc-select" id="cf-mode">
                         <option value="zip">ZIP code</option>
                         <option value="city">City</option>
                     </select>
                 </div>
             </div>
-            <form class="tl-lookup-form" id="cf-form">
-                <div class="zg-field" id="cf-zip-field">
+            <form class="wt-form" id="cf-form">
+                <div class="wc-field wt-field" id="cf-zip-field">
                     <label for="cf-zip">ZIP code</label>
-                    <input type="text" id="cf-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="e.g. 30301" autocomplete="off" />
+                    <input class="wc-input" type="text" id="cf-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="e.g. 30301" autocomplete="off" />
                 </div>
-                <div class="zg-field hidden" id="cf-city-field">
+                <div class="wc-field wt-field" hidden id="cf-city-field">
                     <label for="cf-city">City</label>
-                    <input type="text" id="cf-city" placeholder="e.g. Atlanta" autocomplete="off" />
+                    <input class="wc-input" type="text" id="cf-city" placeholder="e.g. Atlanta" autocomplete="off" />
                 </div>
-                <div class="zg-field hidden" id="cf-state-field">
+                <div class="wc-field wt-field" hidden id="cf-state-field">
                     <label for="cf-state">State (optional)</label>
-                    <select id="cf-state"><option value="">Any state</option></select>
+                    <select class="wc-select" id="cf-state"><option value="">Any state</option></select>
                 </div>
-                <div class="zg-actions">
-                    <button type="submit" class="zg-btn zg-btn-primary">
+                <div class="wt-actions">
+                    <button type="submit" class="wc-btn wc-btn--primary">
                         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Find County
                     </button>
                 </div>
             </form>
             @await Html.PartialAsync("_ToolPart", "county:try")
-            <p class="zg-status" id="cf-status" role="status" aria-live="polite"></p>
+            <p class="wt-status" id="cf-status" role="status" aria-live="polite"></p>
             @await Html.PartialAsync("_ToolPart", "county:hint")
             <div id="cf-result"></div>
         </div>
         @await Html.PartialAsync("_ToolPart", "county:extras")
-    </section>
+            </div>
+    </article>
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>
 
 <script>

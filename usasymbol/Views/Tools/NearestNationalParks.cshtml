@@ -1,60 +1,52 @@
+@using USASymbol.Models.ViewModels.Wc
 @{
     Layout = "_Layout";
-    ViewData["BodyClass"] = "tools-surface";
+    ViewData["Wc"] = true;
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/tools.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/wc-tools.css" asp-append-version="true" />
 }
 
-<div class="tl-page">
-    <section class="tl-hero">
-        <div class="tl-shell">
-            <nav class="tl-breadcrumb" aria-label="Breadcrumb">
-                <a href="/">Home</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <a href="/tools">Tools</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span aria-current="page">Nearest National Park Finder</span>
-            </nav>
-            <p class="tl-eyebrow"><span></span> Tools</p>
-            <h1>Nearest National Park <em>Finder</em></h1>
-            <p class="tl-lede">
-                Enter your ZIP code to find the closest U.S. national parks, ranked by
-                straight-line distance, with a map link to each one.
-            </p>
-        </div>
-    </section>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Tools", "/tools"), new WcCrumb("Nearest National Park Finder") })
+</div>
 
-    <article class="tl-shell page-shell-2col">
-    <section class="article-content min-w-0">
-        <div class="zg-panel" id="park-finder" data-find-url="/tools/nearest-national-parks/find">
+<section class="wc-container hb-head hb-head--tool">
+    <h1>Nearest National Park Finder</h1>
+    <p class="wc-lead">Enter your ZIP code to find the closest U.S. national parks, ranked by straight-line distance, with a map link to each one.</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wt-tool">
+        <div class="wt-panel" id="park-finder" data-find-url="/tools/nearest-national-parks/find">
         @await Html.PartialAsync("_ToolPart", "parks:head")
-            <form class="tl-lookup-form" id="np-form">
-                <div class="zg-field">
+            <form class="wt-form" id="np-form">
+                <div class="wc-field wt-field">
                     <label for="np-zip">Your ZIP code</label>
-                    <input type="text" id="np-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="e.g. 80202" autocomplete="off" />
+                    <input class="wc-input" type="text" id="np-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="e.g. 80202" autocomplete="off" />
                 </div>
-                <div class="zg-actions">
-                    <button type="submit" class="zg-btn zg-btn-primary">
+                <div class="wt-actions">
+                    <button type="submit" class="wc-btn wc-btn--primary">
                         <i class="fa-solid fa-tree" aria-hidden="true"></i> Find Nearest Parks
                     </button>
                 </div>
             </form>
             @await Html.PartialAsync("_ToolPart", "parks:try")
-            <p class="zg-status" id="np-status" role="status" aria-live="polite"></p>
+            <p class="wt-status" id="np-status" role="status" aria-live="polite"></p>
             @await Html.PartialAsync("_ToolPart", "parks:hint")
             <div id="np-result"></div>
         </div>
         @await Html.PartialAsync("_ToolPart", "parks:extras")
-    </section>
+            </div>
+    </article>
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>
 
 @section Scripts {

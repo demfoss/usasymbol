@@ -148,6 +148,7 @@ namespace USASymbol.Services
             var stateInfo = all.GroupBy(r => r.Abbr, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var tiles = new List<SymbolTile>();
+            var shownIds = new HashSet<int>();
             foreach (var row in TileLayout)
             {
                 foreach (var abbr in row)
@@ -164,6 +165,7 @@ namespace USASymbol.Services
                         kind = match != null ? "same" : "other";
                         shown = match ?? list[0];
                     }
+                    if (shown != null) shownIds.Add(shown.SymbolId);
                     tiles.Add(new SymbolTile
                     {
                         Abbr = abbr,
@@ -175,6 +177,13 @@ namespace USASymbol.Services
                     });
                 }
             }
+
+            // Same-type symbols the tile map cannot link (a state's 2nd, 3rd... fish): listed under the map.
+            var extras = peers
+                .Where(r => r.StateId != cur.StateId && !shownIds.Contains(r.SymbolId))
+                .OrderBy(r => r.StateName, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(r => new SymbolPeer { StateName = r.StateName, StateSlug = r.StateSlug, Abbr = r.Abbr, SymbolName = r.Name, Url = ToSymbol(r).ToSymbolUrl(r.StateSlug), Year = r.Year })
+                .ToList();
 
             var caption = sameName.Count > 0
                 ? $"{stateName} is one of {statesWithType} states with an official {noun}. {sameName.Count + 1} chose {cur.Name}."
@@ -210,6 +219,7 @@ namespace USASymbol.Services
                 Tiles = tiles,
                 PeersHeading = heading,
                 Peers = peerList,
+                Extras = extras,
                 Previous = Nb(idx - 1),
                 Next = Nb(idx + 1)
             };

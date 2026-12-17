@@ -1,0 +1,240 @@
+@using System.Globalization
+@using System.Text
+@using Usasymbol.Helpers
+@using USASymbol.Helpers
+@model USASymbol.Models.ViewModels.WcRanking.WcRankingPage
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@inject IImageUrlService Images
+@*
+    Geo map (Ranking + LawRanking mockups). Numeric: 5-step cobalt scale, legend buttons highlight a group
+    (wc.js, data-wc-bins), 3-column small-states key with values. Status: fills + SVG hatch patterns that
+    match the status swatches, outline on white "none" states, small-state tiles that link to the table row,
+    legend list with icons; the hero chips dim the other states (wc-ranking.js).
+    Actions: Download map (PNG, server-rendered share image), SVG (client-side export), Embed (panel).
+*@
+@{
+    var m = Model.Map!;
+    var id = m.Id;
+    var inv = CultureInfo.InvariantCulture;
+    // Fills come from the page palette (wc-pal--{key} sets --wc-map-1..5, see wc-status.css).
+    var darkFirst = Usasymbol.Helpers.WcMapPalette.DarkFirstStep(Model.Palette);
+    string Fill(string variant) => variant switch
+    {
+        "0" => "var(--wc-map-1)", "1" => "var(--wc-map-2)", "2" => "var(--wc-map-3)", "3" => "var(--wc-map-4)", "4" => "var(--wc-map-5)",
+        _ => "var(--wc-map-none)"
+    };
+    string StatusFill(string variant) => variant switch
+    {
+        "1" => "var(--wc-map-1)", "2" => "var(--wc-map-2)", "3" => "var(--wc-map-3)", "4" => "var(--wc-map-4)", "5" => "var(--wc-map-5)",
+        "hatch" => $"url(#{id}-hatch)", "hatch-2" => $"url(#{id}-hatch2)", "dots" => $"url(#{id}-dots)",
+        "none" => "#FFFFFF", _ => Usasymbol.Helpers.WcMapPalette.VariantHex(variant) ?? "var(--wc-map-none)"
+    };
+    string Fg(string variant, bool status)
+    {
+        if (status && Usasymbol.Helpers.WcMapPalette.VariantHex(variant) is string hex) return Usasymbol.Helpers.WcMapPalette.LabelOn(hex);
+        if (status) return variant is "4" or "5" || (darkFirst && variant == "1") ? "#FFFFFF" : "#111111";
+        return variant is "3" or "4" || (darkFirst && variant == "0") ? "#FFFFFF" : variant == "nodata" ? "#5A5F6B" : "#111111";
+    }
+
+    var css = new StringBuilder();
+    var noneCodes = new List<string>();
+    foreach (var kv in m.Values)
+    {
+        var code = kv.Key.ToUpperInvariant();
+        var g = kv.Value.Group;
+        string fill, fg;
+        if (m.Flat) { fill = g < 0 ? "var(--wc-map-none)" : "var(--wc-map-2)"; fg = g < 0 ? "#5A5F6B" : "#111111"; }
+        else if (g < 0 || g >= m.Groups.Count) { fill = "var(--wc-map-none)"; fg = "#5A5F6B"; }
+        else
+        {
+            var v = m.Groups[g].Variant;
+            fill = m.StatusMode ? StatusFill(v) : Fill(v);
+            fg = Fg(v, m.StatusMode);
+            if (m.StatusMode && v == "none") noneCodes.Add(code);
+        }
+        css.Append('#').Append(id).Append(" .state .").Append(code.ToLowerInvariant()).Append("{fill:").Append(fill).Append('}');
+        css.Append('#').Append(id).Append(" text[data-c=\"").Append(code).Append("\"]{fill:").Append(fg).Append('}');
+    }
+    var binsJson = System.Text.Json.JsonSerializer.Serialize(m.Values.ToDictionary(k => k.Key.ToUpperInvariant(), v => m.Flat ? 0 : v.Value.Group));
+    var statusJson = m.StatusMode
+        ? System.Text.Json.JsonSerializer.Serialize(m.Values.ToDictionary(k => k.Key.ToUpperInvariant(), v => v.Value.Group >= 0 && v.Value.Group < m.Groups.Count ? m.Groups[v.Value.Group].Value : ""))
+        : null;
+    var paths = m.StatusMode && noneCodes.Count > 0 ? WcRankMapSvg.Paths(Env.WebRootPath) : null;
+    var headingId = id + "-h";
+
+    // Popover / tooltip data per state (click, tap or Enter on a state; hover tooltip on desktop): wc-ranking.js.
+    var popRank = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    var popTotal = 0;
+    string? popLeader = null, popSecond = null;
+    if (Model.Ranking != null && !Model.OrderedList)
+    {
+        var labels = WcRankingBuilder.RankLabels(Model.Ranking);
+        popTotal = Model.Ranking.Ordered.Count;
+        foreach (var pt in Model.Ranking.Ordered)
+            popRank[pt.StateSlug] = labels.GetValueOrDefault(pt.Row, "");
+        popLeader = Model.Ranking.Ordered.FirstOrDefault()?.StateSlug;
+        popSecond = Model.Ranking.Ordered.Skip(1).FirstOrDefault()?.StateSlug;
+    }
+    string Slug(string name) => System.Text.RegularExpressions.Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+    var pop = new Dictionary<string, Dictionary<string, string>>();
+    foreach (var kv in m.Values)
+    {
+        var code = kv.Key.ToUpperInvariant();
+        if (!WcGeo.Names.TryGetValue(code, out var name)) continue;
+        var slug = Slug(name);
+        var g = kv.Value.Group;
+        var d = new Dictionary<string, string> { ["n"] = name, ["s"] = slug };
+        var display = kv.Value.Display;
+        if (m.StatusMode)
+        {
+            if (g >= 0 && g < m.Groups.Count) { d["v"] = m.Groups[g].Label; if (!string.IsNullOrWhiteSpace(m.Groups[g].Icon)) d["i"] = m.Groups[g].Icon!; }
+        }
+        else if (!string.IsNullOrWhiteSpace(display) && display is not ("n/a" or "No data" or "No value")) d["v"] = display;
+        if (popRank.TryGetValue(slug, out var r) && r.Length > 0) d["r"] = $"#{r} of {popTotal}";
+        if (popLeader != null && popTotal > 1)
+        {
+            var other = slug == popLeader ? popSecond : popLeader;
+            if (other != null) d["c"] = "/compare/" + USASymbol.Services.ComparisonService.CanonicalPairSlug(slug, other);
+        }
+        pop[code] = d;
+    }
+    var popJson = System.Text.Json.JsonSerializer.Serialize(pop);
+    var popMetric = m.StatusMode ? null : (Model.Ranking?.Insights.MetricLabel ?? m.Subtitle);
+    var smallCodes = WcGeo.SmallStates.Where(c => c != "DC" || m.Values.ContainsKey("DC")).ToArray();
+    string RowHref(string code)
+    {
+        var name = WcGeo.Names.GetValueOrDefault(code, code);
+        var slug = System.Text.RegularExpressions.Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+        return "#row-" + slug;
+    }
+}
+<style>@Html.Raw(css.ToString())</style>
+<section id="@id" class="wc-map rk-map @(m.StatusMode ? "rk-map--status" : "")" aria-labelledby="@headingId"
+         data-wc-bins="@binsJson" data-rk-status="@statusJson" data-rk-pop="@popJson" data-rk-metric="@popMetric" data-rk-table="@m.TableHref">
+    <div class="wc-map__head">
+        <div class="wc-map__titles">
+            <h2 id="@headingId" class="wc-h2">@m.Title</h2>
+            @if (!string.IsNullOrWhiteSpace(m.Subtitle) && !m.StatusMode)
+            {
+                <span class="wc-map__sub">@m.Subtitle</span>
+            }
+        </div>
+        <div class="wc-map__actions">
+            @if (!string.IsNullOrWhiteSpace(m.PngHref))
+            {
+                <a class="wc-btn wc-btn--primary" href="@m.PngHref" download="@m.PngFileName"><i class="fa-solid fa-download" aria-hidden="true"></i> Download map (PNG)</a>
+            }
+            @if (m.ImageUrl == null)
+            {
+                <button type="button" class="wc-btn" data-rk-svg="@(Model.Content.Slug)-map.svg" data-rk-svg-title="@m.Title" data-rk-svg-source="@m.SourceLine">SVG</button>
+            }
+            @if (m.Embed)
+            {
+                <button type="button" class="wc-btn" data-embed-toggle aria-expanded="false" aria-controls="ranking-embed-panel"><span aria-hidden="true">&lt;/&gt;</span> Embed</button>
+            }
+        </div>
+    </div>
+
+    @if (m.ImageUrl != null)
+    {
+        <figure class="wc-map__fig rk-map__img">
+            <img src="@Images.Full(m.ImageUrl)" alt="@m.ImageAlt" loading="lazy" decoding="async" />
+            @if (!string.IsNullOrWhiteSpace(m.Caption))
+            {
+                <figcaption class="wc-map__cap">@m.Caption</figcaption>
+            }
+        </figure>
+    }
+    else
+    {
+        @if (!m.StatusMode && !m.Flat && m.Groups.Count > 0)
+        {
+            <div class="wc-legend" role="group" aria-label="Highlight a group">
+                @for (var i = 0; i < m.Groups.Count; i++)
+                {
+                    var b = m.Groups[i];
+                    <button type="button" class="wc-legend__btn" aria-pressed="false" data-bin="@i">
+                        <span class="wc-legend__sw" aria-hidden="true" style="background:@Fill(b.Variant)"></span>
+                        <span class="wc-legend__txt"><span class="wc-legend__label">@b.Label</span><span class="wc-legend__range">@(string.IsNullOrWhiteSpace(b.Range) ? "" : b.Range + " · ")@b.Count @(b.Count == 1 ? "state" : "states")</span></span>
+                    </button>
+                }
+            </div>
+            <p class="wc-sr wc-map__live" aria-live="polite"></p>
+        }
+        <div class="wc-map__body">
+            <figure class="wc-map__fig">
+                <svg class="wc-map__svg" viewBox="0 0 959 593" role="img" aria-label="@m.AriaLabel" xmlns="http://www.w3.org/2000/svg">
+                    @if (m.StatusMode)
+                    {
+                        <defs>
+                            <pattern id="@(id)-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--wc-map-2)"></rect><line x1="0" y1="0" x2="0" y2="6" stroke="#111111" stroke-width="1.2"></line></pattern>
+                            <pattern id="@(id)-hatch2" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" style="fill:var(--wc-map-1)"></rect><path d="M0 0L6 6M6 0L0 6" style="stroke:var(--wc-map-4)" stroke-width="0.9"></path></pattern>
+                            <pattern id="@(id)-dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" style="fill:var(--wc-map-1)"></rect><circle cx="2.5" cy="2.5" r="1" fill="#111111"></circle></pattern>
+                        </defs>
+                    }
+                    @Html.Raw(WcGeo.UsStatesInner(Env.WebRootPath))
+                    @if (paths != null)
+                    {
+                        <g class="rk-map__outline" aria-hidden="true">
+                            @foreach (var code in noneCodes)
+                            {
+                                if (!paths.TryGetValue(code, out var ds)) { continue; }
+                                foreach (var d in ds)
+                                {
+                                    <path class="rk-o-@code.ToLowerInvariant()" d="@d"></path>
+                                }
+                            }
+                        </g>
+                    }
+                </svg>
+                <figcaption class="wc-map__cap">@m.Caption Free to use with credit to USA Symbol. <a href="@m.TableHref">View as table</a></figcaption>
+            </figure>
+            @if (!m.StatusMode)
+            {
+                <ul role="list" class="wc-smallkey" aria-label="Small states">
+                    @foreach (var code in smallCodes)
+                    {
+                        m.Values.TryGetValue(code, out var v);
+                        var g = v?.Group ?? -1;
+                        var fillCls = m.Flat ? (g < 0 ? "wc-fill-none" : "wc-fill-1")
+                            : g >= 0 && g < m.Groups.Count && m.Groups[g].Variant != "nodata" ? "wc-fill-" + m.Groups[g].Variant : "wc-fill-none";
+                        var display = m.Flat ? null : v?.Display;
+                        <li><span class="wc-smallkey__t @fillCls" data-c="@code"><b>@code</b>@if (!string.IsNullOrWhiteSpace(display)) {<span class="rk-smallkey__v">@display</span>}<span class="wc-sr"> @WcGeo.Names[code]@(v != null ? ": " + v.Display : "")</span></span></li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (m.StatusMode)
+        {
+            <h3 class="rk-map__smallh">Small states</h3>
+            <ul role="list" class="rk-smalltiles" aria-label="Small states">
+                @foreach (var code in smallCodes)
+                {
+                    m.Values.TryGetValue(code, out var v);
+                    var g = v?.Group ?? -1;
+                    var grp = g >= 0 && g < m.Groups.Count ? m.Groups[g] : null;
+                    <li>
+                        <a class="rk-smalltile" href="@RowHref(code)" data-rk-row="@RowHref(code).Substring(5)" data-c="@code" aria-label="@WcGeo.Names[code]: @(grp?.Label ?? "No data")">
+                            <span class="wc-status wc-status--@(grp?.Variant ?? "none")" aria-hidden="true"><span class="wc-status__swatch"></span></span>@code
+                        </a>
+                    </li>
+                }
+            </ul>
+            <ul role="list" class="rk-statuslegend" aria-label="Map legend">
+                @foreach (var g in m.Groups)
+                {
+                    <li>
+                        @if (g.Variant == "nodata")
+                        {
+                            <span class="wc-status wc-status--nodata"><span class="wc-status__swatch rk-sw-nodata" aria-hidden="true"></span><span class="wc-status__label">No data (@g.Count)</span></span>
+                        }
+                        else
+                        {
+                            @await Html.PartialAsync("Wc/_WcStatusCell", new USASymbol.Models.ViewModels.Wc.WcStatusCell(new USASymbol.Models.ViewModels.Wc.WcStatus(g.Label, g.Variant, g.Icon ?? "", g.Value ?? "", g.Count), Text: $"{g.Label} ({g.Count})"))
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>

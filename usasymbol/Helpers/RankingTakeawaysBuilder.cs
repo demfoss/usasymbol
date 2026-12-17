@@ -28,6 +28,8 @@ namespace Usasymbol.Helpers
         public double Position { get; init; }
         public bool IsTypical { get; init; }
         public string Postal { get; init; } = "";
+        /// <summary>Short value for tooltips and the strip ("2,729 acres" or "13.3").</summary>
+        public string ValueLabel { get; init; } = "";
     }
 
     public sealed class RankingTakeaways
@@ -44,6 +46,9 @@ namespace Usasymbol.Helpers
         public string MinLabel { get; init; } = "";
         public string MaxLabel { get; init; } = "";
         public bool LogScale { get; init; }
+        /// <summary>Strip placement: "linear", "log" (skewed positive data) or "rank" (even spacing).</summary>
+        public string ScaleKind { get; init; } = "linear";
+        public string TypicalLabel { get; init; } = "";
     }
 
     /// <summary>Shared state-ranking insights. Optional facts require explicit metric metadata.</summary>
@@ -88,10 +93,29 @@ namespace Usasymbol.Helpers
             string SentenceAmount(double value) => HasUnits(metric)
                 ? $"{ProseNumber(value, column)} {Unit(metric, value)}" : Show(value);
             // Strongly skewed positive data would pile every dot against the left edge on a linear axis.
-            var logScale = min > 0 && max / min >= 40;
+            // Ranking YAML may ask for a log scale (map.color_scale: log); otherwise use it when max/min > 10.
+            var yamlLog = string.Equals(content.Map?.ColorScale, "log", StringComparison.OrdinalIgnoreCase);
+            var logScale = min > 0 && max > min && (max / min > 10 || (yamlLog && max / min > 3));
+            // Zero / negative values with a long tail cannot use log: place states evenly by rank instead.
+            var medianGap = Math.Max(median - min, 1e-9);
+            var rankScale = !logScale && max > min && (max - median) / medianGap > 6;
+            var rankPos = ranked.Select((p, i) => (p.Row, Pos: ranked.Count == 1 ? 50 : 100 - i * 100d / (ranked.Count - 1)))
+                .ToDictionary(x => x.Row, x => x.Pos);
+            double Linear(double value) => Math.Clamp((value - min) / (max - min) * 100, 0, 100);
             double Scale(double value) => max == min ? 50 : logScale
                 ? Math.Clamp((Math.Log(value) - Math.Log(min)) / (Math.Log(max) - Math.Log(min)) * 100, 0, 100)
-                : Math.Clamp((value - Math.Min(0, min)) / (max - Math.Min(0, min)) * 100, 0, 100);
+                : rankScale ? RankPosition(value) : Linear(value);
+            // Even spacing: a value sits at the average position of the states that share it.
+            double RankPosition(double value)
+            {
+                var same = ranked.Where(p => Math.Abs(p.Value - value) < 1e-9).Select(p => rankPos[p.Row]).ToList();
+                if (same.Count > 0) return same.Average();
+                var above = ranked.LastOrDefault(p => p.Value >= value);
+                var below = ranked.FirstOrDefault(p => p.Value <= value);
+                if (above == null) return 0;
+                if (below == null) return 100;
+                return (rankPos[above.Row] + rankPos[below.Row]) / 2;
+            }
             string ShortLabel(double value) => prefix + Format(value, column) + suffix;
             string ContextFor(RankingPlacement placement, double value)
             {
@@ -115,7 +139,8 @@ namespace Usasymbol.Helpers
                     Context = ContextFor(presentation.For(p.Row)!, p.Value),
                     Position = Scale(p.Value),
                     IsTypical = Math.Abs(p.Value - median) < 1e-9,
-                    Postal = p.Row.GetString("postal_code")
+                    Postal = p.Row.GetString("postal_code"),
+                    ValueLabel = Amount(p.Value)
                 }).ToList();
 
             var values = ranked.Select(p => p.Value).OrderBy(v => v).ToList();
@@ -128,8 +153,8 @@ namespace Usasymbol.Helpers
                 q1 = Math.Floor(q1);
                 q3 = Math.Ceiling(q3);
             }
-            // The median can be fractional even when every state value is a whole number.
-            var typical = median;
+            // The median can be fractional even when every state value is a whole number: "about 8,426", not 8,425.5.
+            var typical = wholeNumbers ? Math.Round(median, MidpointRounding.AwayFromZero) : median;
             // Plain wording: the leader, what a typical state has, and the range half of all states fall in.
             // The unit is named once, in the first sentence; later numbers stay bare.
             var range = $"{Show(q1)} and {Show(q3)}";
@@ -222,7 +247,9 @@ namespace Usasymbol.Helpers
                 DotPositions = ranked.Select(p => Math.Round(Scale(p.Value), 2)).ToList(),
                 MinLabel = ShortLabel(min),
                 MaxLabel = ShortLabel(max),
-                LogScale = logScale
+                LogScale = logScale,
+                ScaleKind = logScale ? "log" : rankScale ? "rank" : "linear",
+                TypicalLabel = ShortLabel(typical)
             };
         }
 

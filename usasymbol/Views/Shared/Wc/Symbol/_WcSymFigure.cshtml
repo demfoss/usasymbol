@@ -1,0 +1,36 @@
+@using USASymbol.Models.ViewModels
+@model VisualAsset
+@inject IImageUrlService Images
+@*
+    Body image of a state symbol page. Layout from YAML: "full-width*" = across the text column (16:9 / 21:9),
+    anything else = floats right beside the text on desktop, full width on phones.
+    ViewData["WcAlt"]: alt text when the asset has none (the section title). Wide images get the site lightbox button.
+*@
+@{
+    var layout = (Model.Layout ?? "").Trim().ToLowerInvariant();
+    // ViewData["WcSide"] = true: section images always sit beside the text (as before the rewrite).
+    var wide = layout.StartsWith("full-width") && ViewData["WcSide"] as bool? != true;
+    var alt = !string.IsNullOrWhiteSpace(Model.Alt) ? Model.Alt : (ViewData["WcAlt"] as string ?? "");
+    var mod = !wide ? "wc-sym-figure--side" : layout == "full-width-wide" ? "wc-sym-figure--wide wc-sym-figure--pano" : "wc-sym-figure--wide";
+}
+@if (!string.IsNullOrWhiteSpace(Model.Src))
+{
+    <figure class="wc-sym-figure @mod">
+        @if (wide)
+        {
+            <img src="@Images.Hero(Model.Src, 1200)" srcset="@Images.Hero(Model.Src, 480) 480w, @Images.Hero(Model.Src, 768) 768w, @Images.Hero(Model.Src, 1200) 1200w"
+                 sizes="(max-width: 1023px) 100vw, 868px" alt="@alt" loading="lazy" decoding="async" />
+            <button type="button" class="wc-sym-figure__zoom js-visual-lightbox" data-lightbox-src="@Images.Full(Model.Src)" data-lightbox-alt="@alt"
+                    data-lightbox-caption="@(string.IsNullOrWhiteSpace(Model.Caption) ? alt : Model.Caption)"
+                    onclick="window.__openVisualLightboxFromButton && window.__openVisualLightboxFromButton(this)" aria-label="Open image in popup"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
+        }
+        else
+        {
+            <img src="@Images.Card(Model.Src, 640)" alt="@alt" loading="lazy" decoding="async" />
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Caption))
+        {
+            <figcaption>@Model.Caption</figcaption>
+        }
+    </figure>
+}

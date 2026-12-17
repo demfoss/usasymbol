@@ -23,11 +23,11 @@
 
     function render(result) {
         resultEl.innerHTML =
-            '<div class="tl-result">' +
-                '<img class="tl-result-flag" src="' + escapeHtml(result.flagUrl) + '" alt="' + escapeHtml(result.stateName) + ' flag" loading="lazy" />' +
-                '<div class="tl-result-body">' +
-                    '<div class="tl-result-title">' + escapeHtml(result.city) + ', ' + escapeHtml(result.stateCode) + ' ' + escapeHtml(result.zip) + '</div>' +
-                    '<div class="tl-result-sub">' + escapeHtml(result.county ? result.county + ', ' : '') + '<a href="/states/' + escapeHtml(result.stateSlug) + '">' + escapeHtml(result.stateName) + '</a></div>' +
+            '<div class="wt-result">' +
+                '<img class="wt-result-flag" src="' + escapeHtml(result.flagUrl) + '" alt="' + escapeHtml(result.stateName) + ' flag" loading="lazy" />' +
+                '<div class="wt-result-body">' +
+                    '<div class="wt-result-title">' + escapeHtml(result.city) + ', ' + escapeHtml(result.stateCode) + ' ' + escapeHtml(result.zip) + '</div>' +
+                    '<div class="wt-result-sub">' + escapeHtml(result.county ? result.county + ', ' : '') + '<a href="/states/' + escapeHtml(result.stateSlug) + '">' + escapeHtml(result.stateName) + '</a></div>' +
                 '</div>' +
             '</div>';
     }

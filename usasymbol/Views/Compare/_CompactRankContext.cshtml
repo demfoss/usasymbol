@@ -12,8 +12,6 @@
     var rowB  = ranks.FirstOrDefault(r => r.StateSlug == slugB);
     if (rowA == null || rowB == null) { return; }
 
-    var accentA = ViewData["AccentA"] as string ?? "#1D5A8F";
-    var accentB = ViewData["AccentB"] as string ?? "#B45309";
     var higherBetter = Model.HigherIsBetter;
     var n = ranks.Count;
 
@@ -32,51 +30,45 @@
     if (focusRows.All(r => r.StateSlug != slugB)) separateRows.Add(rowB);
 
     string F(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
-    string Accent(string slug) => slug == slugA ? accentA : slug == slugB ? accentB : "";
     var metricLabel = Model.Metric.Name;
 }
 
-<section class="cmp2-block" id="national-rank">
-    <div class="cmp2-shell">
-        <div class="cmp2-head">
-            <h2 class="cmp2-title">Where they rank nationally</h2>
-            <p class="cmp2-sub">@Model.StateA.Name is #@rowA.Rank and @Model.StateB.Name is #@rowB.Rank of @n states for @metricLabel.ToLowerInvariant(). #1 is @(higherBetter ? "the highest value" : "the lowest, which is best").</p>
-        </div>
+<section class="wcc-sec" id="national-rank" aria-labelledby="h-rank">
+    <h2 class="wcc-h2" id="h-rank">Where they rank nationally</h2>
+    <p class="wcc-intro">@Model.StateA.Name is #@rowA.Rank and @Model.StateB.Name is #@rowB.Rank of @n states for @metricLabel.ToLowerInvariant(). #1 is @(higherBetter ? "the highest value" : "the lowest, which is best").</p>
 
-        <div class="cmp2-rankstrip">
-            <div class="cmp2-rankstrip-track"></div>
-            <div class="cmp2-rankstrip-pin" style="left:@F(pctA)%;--pin:@accentA"><span>@Model.StateA.Abbreviation #@rowA.Rank</span></div>
-            <div class="cmp2-rankstrip-pin is-low" style="left:@F(pctB)%;--pin:@accentB"><span>@Model.StateB.Abbreviation #@rowB.Rank</span></div>
-            <div class="cmp2-rankstrip-axis"><span>#1 best</span><span>#@n</span></div>
-        </div>
+    <div class="wcc-strip" aria-hidden="true">
+        <span class="wcc-strip__track"></span>
+        <span class="wcc-strip__pin wcc-strip__pin--a" style="left:@F(pctA)%">@Model.StateA.Abbreviation #@rowA.Rank</span>
+        <span class="wcc-strip__pin wcc-strip__pin--b" style="left:@F(pctB)%">@Model.StateB.Abbreviation #@rowB.Rank</span>
+        <span class="wcc-strip__axis"><span>#1</span><span>#@n</span></span>
+    </div>
 
-        <div class="cmp2-ranktable">
-            <div class="cmp2-ranktable-head">
-                <h3>@(higherBetter ? "Top 10" : "10 best") states for @metricLabel.ToLowerInvariant()</h3>
-                @if (!higherBetter)
+    <h3 class="wcc-h3">@(higherBetter ? "Top 10" : "10 best") states for @metricLabel.ToLowerInvariant()@(higherBetter ? "" : " (lower is better)")</h3>
+    <div class="wcc-scroll" role="region" tabindex="0" aria-labelledby="h-rank">
+        <table class="wcc-table wcc-table--rank">
+            <caption class="wc-sr">@(higherBetter ? "Top 10" : "10 best") states for @metricLabel.ToLowerInvariant(), with @Model.StateA.Name and @Model.StateB.Name</caption>
+            <thead><tr><th scope="col">Rank</th><th scope="col">State</th><th scope="col">@metricLabel</th></tr></thead>
+            <tbody>
+                @foreach (var row in focusRows.Concat(separateRows))
                 {
-                    <span class="cmp2-ranktable-note">Lower is better</span>
-                }
-            </div>
-            @foreach (var row in focusRows.Concat(separateRows))
-            {
-                var a = Accent(row.StateSlug);
-                var isSel = a != "";
-                if (separateRows.Contains(row) && row == separateRows.First())
-                {
-                    <div class="cmp2-ranktable-gap">Your states</div>
-                }
-                <div class="cmp2-rankrow @(isSel ? "is-selected" : "")">
-                    <span class="cmp2-rankrow-n">#@row.Rank</span>
-                    @if (!string.IsNullOrEmpty(row.FlagImageUrl))
+                    var side = row.StateSlug == slugA ? "a" : row.StateSlug == slugB ? "b" : "";
+                    if (separateRows.Contains(row) && row == separateRows.First())
                     {
-                        <img src="@row.FlagImageUrl" alt="" loading="lazy" onerror="this.style.display='none'" />
+                        <tr class="wcc-gaprow"><th scope="colgroup" colspan="3">Your states</th></tr>
                     }
-                    <span class="cmp2-rankrow-name">@row.StateName</span>
-                    <span class="cmp2-rankrow-bar"><i style="width:@F(BarPct(row.Value))%;background:@(isSel ? a : "var(--cmp-line-strong)")"></i></span>
-                    <span class="cmp2-rankrow-val">@row.FormattedValue</span>
-                </div>
-            }
-        </div>
+                    <tr class="@(side != "" ? "is-picked" : "")">
+                        <td class="wcc-num wcc-rank">#@row.Rank</td>
+                        <th scope="row"><span class="wcc-statecell">@if (!string.IsNullOrEmpty(row.FlagImageUrl)) {<img src="@row.FlagImageUrl" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />}<span>@row.StateName</span></span></th>
+                        <td class="wcc-rbarcell">
+                            <div class="wcc-rbar">
+                            <span class="wcc-bar" aria-hidden="true"><span class="wcc-bar__fill@(side == "a" ? " wcc-bar__fill--a" : side == "b" ? " wcc-bar__fill--b" : "")" style="width:@F(BarPct(row.Value))%"></span></span>
+                            <span class="wcc-val">@row.FormattedValue</span>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     </div>
 </section>

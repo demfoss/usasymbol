@@ -70,24 +70,24 @@
 
     function render(r) {
         var html =
-            '<div class="tl-result">' +
-                '<img class="tl-result-flag" src="' + escapeHtml(r.flagUrl) + '" alt="' + escapeHtml(r.stateName) + ' flag" loading="lazy" />' +
-                '<div class="tl-result-body">' +
-                    '<div class="tl-result-title">' + escapeHtml(r.zoneName) + '</div>' +
-                    '<div class="tl-result-sub"><a href="/states/' + escapeHtml(r.stateSlug) + '">' + escapeHtml(r.stateName) + '</a></div>' +
-                    '<div class="tl-result-meta">' +
-                        '<span class="tl-result-chip">Standard: ' + escapeHtml(r.abbreviation) + ' (' + escapeHtml(offsetLabel(r.standardUtcOffset)) + ')</span>' +
-                        (r.observesDst ? '<span class="tl-result-chip">Daylight: ' + escapeHtml(r.dstAbbreviation) + ' (' + escapeHtml(offsetLabel(r.standardUtcOffset + 1)) + ')</span>' : '<span class="tl-result-chip">No daylight saving time</span>') +
+            '<div class="wt-result">' +
+                '<img class="wt-result-flag" src="' + escapeHtml(r.flagUrl) + '" alt="' + escapeHtml(r.stateName) + ' flag" loading="lazy" />' +
+                '<div class="wt-result-body">' +
+                    '<div class="wt-result-title">' + escapeHtml(r.zoneName) + '</div>' +
+                    '<div class="wt-result-sub"><a href="/states/' + escapeHtml(r.stateSlug) + '">' + escapeHtml(r.stateName) + '</a></div>' +
+                    '<div class="wt-result-meta">' +
+                        '<span class="wt-result-chip">Standard: ' + escapeHtml(r.abbreviation) + ' (' + escapeHtml(offsetLabel(r.standardUtcOffset)) + ')</span>' +
+                        (r.observesDst ? '<span class="wt-result-chip">Daylight: ' + escapeHtml(r.dstAbbreviation) + ' (' + escapeHtml(offsetLabel(r.standardUtcOffset + 1)) + ')</span>' : '<span class="wt-result-chip">No daylight saving time</span>') +
                     '</div>' +
                 '</div>' +
             '</div>' +
-            '<div class="tl-clock-panel">' +
-                '<div class="tl-clock" id="tz-clock"></div>' +
-                '<div class="tl-clock-date" id="tz-clock-date"></div>' +
+            '<div class="wt-clock-panel">' +
+                '<div class="wt-clock" id="tz-clock"></div>' +
+                '<div class="wt-clock-date" id="tz-clock-date"></div>' +
             '</div>';
 
         if (r.spansMultipleZones) {
-            html += '<p class="tl-note">' + escapeHtml(r.stateName) + ' spans more than one time zone. This shows the zone that covers most of the state — parts of it may observe a different time.</p>';
+            html += '<p class="wt-note">' + escapeHtml(r.stateName) + ' spans more than one time zone. This shows the zone that covers most of the state — parts of it may observe a different time.</p>';
         }
 
         resultEl.innerHTML = html;
@@ -96,8 +96,8 @@
 
     modeSelect.addEventListener("change", function () {
         var isZip = modeSelect.value === "zip";
-        stateField.classList.toggle("hidden", isZip);
-        zipField.classList.toggle("hidden", !isZip);
+        stateField.hidden = isZip;
+        zipField.hidden = !isZip;
     });
 
     form.addEventListener("submit", function (e) {

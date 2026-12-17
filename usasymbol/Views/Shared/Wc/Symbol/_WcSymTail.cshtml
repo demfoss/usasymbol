@@ -1,0 +1,177 @@
+@model USASymbol.Models.ViewModels.Wc.WcSymTail
+@using USASymbol.Extensions
+@using USASymbol.Helpers
+@using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
+@inject USASymbol.Services.SymbolContextService SymbolContext
+@*
+    Bottom of a symbol page main column (mockup order): ad slot, Across the states (tile map that links
+    every state's symbol of the same type), Quick answers, Sources + cite line, prev/next inside the state,
+    and on < 1024px the sidebar lists (the rail is hidden there).
+*@
+@{
+    var pg = Model.Page;
+    var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    SymbolPageContext? ctx = Context.Items["wc-sym-ctx"] as SymbolPageContext;
+    if (ctx == null && !pg.IsNationalSymbol)
+    {
+        try { ctx = await SymbolContext.BuildAsync(pg); } catch { ctx = null; }
+        Context.Items["wc-sym-ctx"] = ctx;
+    }
+    var stateName = pg.State?.Name ?? "";
+    var noun = Model.Noun;
+    var plural = WcSym.Plural(noun);
+    var hubUrl = ctx?.HubUrl ?? (string.IsNullOrWhiteSpace(pg.SymbolTypePlural) ? "/symbols" : $"/symbols/{pg.SymbolTypePlural}");
+    var curAbbr = (pg.State?.Abbreviation ?? "").ToUpperInvariant();
+    var tiles = ctx?.Tiles.Where(t => !string.IsNullOrEmpty(t.Abbr)).ToDictionary(t => t.Abbr, StringComparer.OrdinalIgnoreCase)
+                ?? new Dictionary<string, SymbolTile>(StringComparer.OrdinalIgnoreCase);
+    var hasSame = tiles.Values.Any(t => t.Kind == "same");
+    var hasNone = tiles.Values.Any(t => t.Kind == "none");
+    var faqItems = (pg.Faq ?? new List<IFaqItem>())
+        .Where(f => !string.IsNullOrWhiteSpace(f?.Question) && !string.IsNullOrWhiteSpace(f?.Answer))
+        .Select(f => new WcFaqItem(f.Question, f.Answer)).ToList();
+    // Flags, seals, mottos, nicknames... are unique to each state by nature: "the only one to choose X" says nothing there.
+    var uniqueByNature = new[] { "flag", "state-seal", "seal", "coat-of-arms", "motto", "nickname", "license-plate", "song" }
+        .Contains((pg.Symbol?.Type ?? "").ToLowerInvariant());
+    var mapCaption = ctx?.MapCaption ?? "";
+    if (uniqueByNature && ctx != null && !hasSame && ctx.StatesWithType > 1 && !string.IsNullOrWhiteSpace(stateName))
+    {
+        mapCaption = $"{stateName} is one of {ctx.StatesWithType} states with an official {noun}.";
+    }
+}
+
+@await Html.PartialAsync("Wc/_WcSlot", "content")
+
+@if (Model.ShowAcross && ctx != null && tiles.Count > 0)
+{
+    <section class="wc-sym-across" aria-labelledby="h-across" id="across">
+        <div class="wc-sym-across__copy">
+            <h2 id="h-across">Across the states</h2>
+            <p>@mapCaption</p>
+            @if (!string.IsNullOrWhiteSpace(ctx.OldestNewest))
+            {
+                <p class="wc-sym-small">@ctx.OldestNewest</p>
+            }
+            <a class="wc-sym-more" href="@hubUrl">All state @plural →</a>
+        </div>
+        <div class="wc-sym-across__map">
+            <nav class="wc-sym-tiles" aria-label="@WcSym.Title(noun) in other states">
+                @foreach (var kv in WcGeo.Tiles)
+                {
+                    if (!tiles.TryGetValue(kv.Key, out var t)) { continue; }
+                    var style = $"grid-column:{kv.Value.Col};grid-row:{kv.Value.Row}";
+                    var label = t.SymbolName != null ? $"{t.Name}: {t.SymbolName}" : $"{t.Name}: no official {noun}";
+                    if (!string.IsNullOrWhiteSpace(t.Url) && t.Kind != "none")
+                    {
+                        <a class="wc-sym-tile wc-sym-tile--@t.Kind" href="@t.Url" style="@style" aria-label="@label" title="@label" aria-current="@(t.Kind == "current" ? "page" : null)">@kv.Key</a>
+                    }
+                    else
+                    {
+                        <span class="wc-sym-tile wc-sym-tile--@t.Kind" style="@style" title="@label"><span aria-hidden="true">@kv.Key</span><span class="wc-sr">@label</span></span>
+                    }
+                }
+            </nav>
+            <ul class="wc-sym-key" role="list">
+                <li><i class="wc-sym-tile--current" aria-hidden="true"></i>@(string.IsNullOrWhiteSpace(stateName) ? "This page" : stateName)</li>
+                @if (hasSame)
+                {
+                    <li><i class="wc-sym-tile--same" aria-hidden="true"></i>Same choice</li>
+                }
+                <li><i class="wc-sym-tile--other" aria-hidden="true"></i>Other @noun</li>
+                @if (hasNone)
+                {
+                    <li><i class="wc-sym-tile--none" aria-hidden="true"></i>None</li>
+                }
+            </ul>
+        </div>
+        @if (ctx.Extras.Count > 0)
+        {
+            @* States with 2+ symbols of this type: the tiles link one each, these link the rest (SEO cross-links). *@
+            <div class="wc-sym-also">
+                <h3 class="wc-sym-also__h" id="h-across-also">More state @plural</h3>
+                <ul role="list" aria-labelledby="h-across-also">
+                    @foreach (var x in ctx.Extras)
+                    {
+                        <li><a href="@x.Url"><span class="wc-sym-also__st">@x.StateName</span> @x.SymbolName</a></li>
+                    }
+                </ul>
+            </div>
+        }
+    </section>
+}
+
+@if (faqItems.Count > 0)
+{
+    <div class="wc-sym-faq">
+        @* AutoLink: answers link state and symbol names, like the old symbol pages (SEO cross-links). *@
+        <partial name="Wc/_WcFaq" model="new USASymbol.Models.ViewModels.Wc.WcFaq { Items = faqItems, AutoLink = true }" />
+    </div>
+}
+
+<section class="wc-sym-sources" id="sources" aria-labelledby="h-sources">
+    <h2 id="h-sources">Sources</h2>
+    @if (pg.HasSources)
+    {
+        <ul>
+            @foreach (var src in pg.Sources!)
+            {
+                <li>
+                    @if (!string.IsNullOrWhiteSpace(src.Url))
+                    {
+                        <a href="@src.Url" target="_blank" rel="noopener">@src.Name</a>
+                    }
+                    else
+                    {
+                        <span>@src.Name</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    <p class="wc-sym-small" data-nosnippet>
+        Cite: “@Model.Title.” USA Symbol@(pg.DateModified.HasValue ? ", updated " + pg.DateModified.Value.ToString("MMMM d, yyyy", us) : "").
+        · Found an error? <a href="/contact">Report it</a>
+    </p>
+</section>
+
+@if (ctx != null && (ctx.Previous != null || ctx.Next != null))
+{
+    <nav class="wc-sym-pn" aria-label="More @stateName symbols">
+        @if (ctx.Previous != null)
+        {
+            <a href="@ctx.Previous.Url" rel="prev" class="wc-sym-pn__a">
+                <span class="wc-sym-pn__k">← Previous · @ctx.Previous.Label</span>
+                <span class="wc-sym-pn__v">@ctx.Previous.Name</span>
+            </a>
+        }
+        @if (ctx.Next != null)
+        {
+            <a href="@ctx.Next.Url" rel="next" class="wc-sym-pn__a wc-sym-pn__a--next">
+                <span class="wc-sym-pn__k">@ctx.Next.Label · Next →</span>
+                <span class="wc-sym-pn__v">@ctx.Next.Name</span>
+            </a>
+        }
+    </nav>
+}
+
+<div class="wc-sym-mrail">
+    @await Html.PartialAsync("Wc/Symbol/_WcSymLists", Model)
+</div>
+
+<script>
+    (function () {
+        if (window.__wcSymCopy) return; window.__wcSymCopy = true;
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-wc-sym-copy]');
+            if (!b) return;
+            var v = b.getAttribute('data-wc-sym-copy');
+            var done = function () {
+                var st = b.querySelector('.wc-sym-spec__state');
+                if (st) { st.textContent = 'Copied'; setTimeout(function () { st.textContent = 'Copy'; }, 1400); }
+                var live = document.querySelector('[data-wc-sym-live]');
+                if (live) live.textContent = v + ' copied';
+            };
+            if (navigator.clipboard) navigator.clipboard.writeText(v).then(done, function () { });
+        });
+    })();
+</script>

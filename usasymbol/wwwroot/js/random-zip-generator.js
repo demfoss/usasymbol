@@ -25,16 +25,16 @@
     function cardMarkup(entry) {
         var lineText = entry.zip + ", " + entry.city + ", " + entry.stateCode;
         return (
-            '<div class="zg-card">' +
-                '<button type="button" class="zg-copy" data-copy="' + escapeHtml(lineText) + '" aria-label="Copy ' + escapeHtml(lineText) + '" title="Copy">' +
+            '<div class="wt-gen__card">' +
+                '<button type="button" class="wt-gen__copy" data-copy="' + escapeHtml(lineText) + '" aria-label="Copy ' + escapeHtml(lineText) + '" title="Copy">' +
                     '<i class="fa-regular fa-copy" aria-hidden="true"></i>' +
                 '</button>' +
-                '<div class="zg-card-top">' +
-                    '<span class="zg-zip">' + escapeHtml(entry.zip) + '</span>' +
-                    '<img class="zg-flag" src="' + escapeHtml(entry.flagUrl) + '" alt="' + escapeHtml(entry.stateName) + ' flag" loading="lazy" width="28" height="20" />' +
+                '<div class="wt-gen__top">' +
+                    '<span class="wt-gen__main">' + escapeHtml(entry.zip) + '</span>' +
+                    '<img class="wt-gen__flag" src="' + escapeHtml(entry.flagUrl) + '" alt="' + escapeHtml(entry.stateName) + ' flag" loading="lazy" width="28" height="20" />' +
                 '</div>' +
-                '<span class="zg-city">' + escapeHtml(entry.city) + '</span>' +
-                '<span class="zg-state"><a href="/states/' + escapeHtml(entry.stateSlug) + '">' + escapeHtml(entry.stateName) + '</a></span>' +
+                '<span class="wt-gen__sub">' + escapeHtml(entry.city) + '</span>' +
+                '<span class="wt-gen__state"><a href="/states/' + escapeHtml(entry.stateSlug) + '">' + escapeHtml(entry.stateName) + '</a></span>' +
             '</div>'
         );
     }
@@ -43,7 +43,7 @@
         currentResults = results || [];
 
         if (!currentResults.length) {
-            grid.innerHTML = '<div class="zg-empty">No ZIP codes found. Try a different state.</div>';
+            grid.innerHTML = '<div class="wt-note">No ZIP codes found. Try a different state.</div>';
             return;
         }
 
@@ -124,7 +124,7 @@
     }
 
     grid.addEventListener("click", function (e) {
-        var btn = e.target.closest(".zg-copy");
+        var btn = e.target.closest(".wt-gen__copy");
         if (!btn) return;
 
         var text = btn.getAttribute("data-copy") || "";

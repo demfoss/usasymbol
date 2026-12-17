@@ -32,37 +32,35 @@
     var MAX_MONEY = 10000000;
 
     var el = {
-        salaryField: document.getElementById("th-salary-field"),
-        salary: document.getElementById("th-salary"),
-        jobField: document.getElementById("th-job-field"),
-        job: document.getElementById("th-job"),
-        housingHint: document.getElementById("th-housing-hint"),
-        paymentField: document.getElementById("th-payment-field"),
-        paymentLabel: document.getElementById("th-payment-label"),
-        payment: document.getElementById("th-payment"),
-        priceField: document.getElementById("th-price-field"),
-        price: document.getElementById("th-price"),
-        home: document.getElementById("th-home"),
-        spend: document.getElementById("th-spend"),
-        spendOut: document.getElementById("th-spend-out"),
-        sort: document.getElementById("th-sort"),
-        search: document.getElementById("th-search"),
-        list: document.getElementById("th-list"),
-        count: document.getElementById("th-count"),
-        stats: document.getElementById("th-stats"),
-        kicker: document.getElementById("th-table-kicker"),
-        reset: document.getElementById("th-reset"),
-        share: document.getElementById("th-share"),
-        status: document.getElementById("th-status"),
-        chips: document.querySelectorAll(".smt-chips [data-income]"),
-        map: document.getElementById("th-map"),
-        tableView: document.getElementById("th-table-view"),
-        tiles: document.getElementById("th-tilegrid"),
-        legendLow: document.getElementById("th-legend-low"),
-        legendHigh: document.getElementById("th-legend-high"),
-        results: document.querySelector(".smt-results"),
-        mobileBar: document.getElementById("th-mobilebar"),
-        mobileBarText: document.getElementById("th-mobilebar-text")
+        salaryField: document.getElementById("wth-salary-field"),
+        salary: document.getElementById("wth-salary"),
+        jobField: document.getElementById("wth-job-field"),
+        job: document.getElementById("wth-job"),
+        housingHint: document.getElementById("wth-housing-hint"),
+        paymentField: document.getElementById("wth-payment-field"),
+        paymentLabel: document.getElementById("wth-payment-label"),
+        payment: document.getElementById("wth-payment"),
+        priceField: document.getElementById("wth-price-field"),
+        price: document.getElementById("wth-price"),
+        home: document.getElementById("wth-home"),
+        spend: document.getElementById("wth-spend"),
+        spendOut: document.getElementById("wth-spend-out"),
+        sort: document.getElementById("wth-sort"),
+        search: document.getElementById("wth-search"),
+        list: document.getElementById("wth-list"),
+        count: document.getElementById("wth-count"),
+        stats: document.getElementById("wth-stats"),
+        kicker: document.getElementById("wth-table-kicker"),
+        reset: document.getElementById("wth-reset"),
+        share: document.getElementById("wth-share"),
+        status: document.getElementById("wth-status"),
+        chips: document.querySelectorAll(".wth-chips [data-income]"),
+        map: document.getElementById("wth-map"),
+        tableView: document.getElementById("wth-table-view"),
+        tiles: document.getElementById("wth-tilegrid"),
+        legendLow: document.getElementById("wth-legend-low"),
+        legendHigh: document.getElementById("wth-legend-high"),
+        results: document.querySelector(".wth-results")
     };
     var core = window.StateMatchCore;
 
@@ -75,7 +73,6 @@
     buildTiles();
     writeStateToForm();
     bindForm();
-    bindMobileBar();
     render();
 
     // ---------- state ----------
@@ -147,7 +144,7 @@
             return '<option value="' + escapeHtml(key) + '">' + escapeHtml(occupations[key].label || key) + '</option>';
         }).join("");
         if (!Object.keys(occupations).length) {
-            var jobRadio = document.querySelector('input[name="th-pay-mode"][value="job"]');
+            var jobRadio = document.querySelector('input[name="wth-pay-mode"][value="job"]');
             if (jobRadio) {
                 jobRadio.closest("label").hidden = true;
             }
@@ -155,11 +152,11 @@
     }
 
     function writeStateToForm() {
-        setRadio("th-pay-mode", state.mode);
-        setRadio("th-status", state.status);
-        setRadio("th-housing", state.housing);
-        setRadio("th-period", state.period);
-        setRadio("th-view", state.view);
+        setRadio("wth-pay-mode", state.mode);
+        setRadio("wth-status", state.status);
+        setRadio("wth-housing", state.housing);
+        setRadio("wth-period", state.period);
+        setRadio("wth-view", state.view);
         el.salary.value = formatPlain(state.income);
         el.job.value = state.job;
         el.payment.value = formatPlain(state.payment);
@@ -193,19 +190,19 @@
 
     function syncSpend() {
         el.spendOut.textContent = state.spend + "%";
-        el.spend.style.setProperty("--sm-range-fill", (state.spend / 50 * 100) + "%");
+        el.spend.style.setProperty("--wsm-range-fill", (state.spend / 50 * 100) + "%");
     }
 
     function bindForm() {
-        document.getElementById("th-form").addEventListener("submit", function (event) {
+        document.getElementById("wth-form").addEventListener("submit", function (event) {
             event.preventDefault();
         });
 
-        bindRadio("th-pay-mode", "mode");
-        bindRadio("th-status", "status");
-        bindRadio("th-housing", "housing");
-        bindRadio("th-period", "period");
-        bindRadio("th-view", "view");
+        bindRadio("wth-pay-mode", "mode");
+        bindRadio("wth-status", "status");
+        bindRadio("wth-housing", "housing");
+        bindRadio("wth-period", "period");
+        bindRadio("wth-view", "view");
 
         el.chips.forEach(function (chip) {
             chip.addEventListener("click", function () {
@@ -217,17 +214,17 @@
         });
 
         el.tiles.addEventListener("click", function (event) {
-            var tile = event.target.closest(".th-tile");
+            var tile = event.target.closest(".wth-tile");
             if (!tile || tile.classList.contains("is-missing")) {
                 return;
             }
             openAbbr = tile.dataset.abbr;
             state.view = "table";
-            setRadio("th-view", "table");
+            setRadio("wth-view", "table");
             el.search.value = "";
             syncFormVisibility();
             update();
-            var row = el.list.querySelector('.th-row-toggle[data-abbr="' + openAbbr + '"]');
+            var row = el.list.querySelector('.wth-row-toggle[data-abbr="' + openAbbr + '"]');
             if (row) {
                 row.scrollIntoView({ block: "nearest" });
                 row.focus({ preventScroll: true });
@@ -267,14 +264,14 @@
         el.share.addEventListener("click", copyLink);
 
         el.list.addEventListener("click", function (event) {
-            var button = event.target.closest(".th-row-toggle");
+            var button = event.target.closest(".wth-row-toggle");
             if (!button) {
                 return;
             }
             var abbr = button.dataset.abbr;
             openAbbr = openAbbr === abbr ? null : abbr;
             renderTable();
-            var reopened = el.list.querySelector('.th-row-toggle[data-abbr="' + abbr + '"]');
+            var reopened = el.list.querySelector('.wth-row-toggle[data-abbr="' + abbr + '"]');
             if (reopened) {
                 reopened.focus({ preventScroll: true });
             }
@@ -426,27 +423,26 @@
     }
 
     function stackBar(row, scaleMax, extraClass) {
-        return '<span class="th-stack ' + (extraClass || "") + '" role="img" aria-label="' + escapeHtml(row.place.name + ": " +
+        return '<span class="wth-stack ' + (extraClass || "") + '" role="img" aria-label="' + escapeHtml(row.place.name + ": " +
                 segments(row).map(function (part) { return part.label + " " + formatMoney(perPeriod(part.value)); }).join(", ")) + '">' +
             segments(row).map(function (part) {
                 var width = scaleMax > 0 ? part.value / scaleMax * 100 : 0;
                 return width > 0
-                    ? '<i class="th-seg th-seg-' + part.key + '" style="width:' + width.toFixed(2) + '%" title="' + escapeHtml(part.label + ": " + formatMoney(perPeriod(part.value))) + '"></i>'
+                    ? '<i class="wth-seg wth-seg-' + part.key + '" style="width:' + width.toFixed(2) + '%" title="' + escapeHtml(part.label + ": " + formatMoney(perPeriod(part.value))) + '"></i>'
                     : "";
             }).join("") +
             '</span>';
     }
 
     function legendHtml() {
-        return '<ul class="th-legend">' + segments(rows[0]).map(function (part) {
-            return '<li><i class="th-seg-' + part.key + '"></i>' + escapeHtml(part.label) + '</li>';
+        return '<ul class="wth-legend">' + segments(rows[0]).map(function (part) {
+            return '<li><i class="wth-seg-' + part.key + '"></i>' + escapeHtml(part.label) + '</li>';
         }).join("") + '</ul>';
     }
 
     function renderStats(computed) {
         if (!rows.length) {
-            el.stats.innerHTML = '<p class="smt-empty">No state has data for this combination. Try a different job or housing option.</p>';
-            el.mobileBarText.textContent = "";
+            el.stats.innerHTML = '<p class="wth-empty">No state has data for this combination. Try a different job or housing option.</p>';
             return;
         }
 
@@ -467,14 +463,14 @@
 
         var compareRows = compare.map(function (item) {
             var isHome = homeRow === item.row;
-            return '<div class="th-cmp-row' + (isHome ? " is-home" : "") + '">' +
-                '<span class="th-cmp-state">' +
-                    '<span class="th-cmp-tag">' + item.tag + '</span>' +
+            return '<div class="wth-cmp-row' + (isHome ? " is-home" : "") + '">' +
+                '<span class="wth-cmp-state">' +
+                    '<span class="wth-cmp-tag">' + item.tag + '</span>' +
                     '<img src="' + escapeHtml(item.row.place.flagImageUrl) + '" alt="' + escapeHtml(item.row.place.name) + ' flag" width="30" height="20">' +
                     '<strong>' + escapeHtml(item.row.place.name) + '</strong>' +
                 '</span>' +
-                stackBar(item.row, scaleMax, "th-stack-lg") +
-                '<span class="th-cmp-left"><b class="' + (item.row.left < 0 ? "is-negative" : "") + '">' + formatMoney(perPeriod(item.row.left)) + '</b><small>left over</small></span>' +
+                stackBar(item.row, scaleMax, "wth-stack-lg") +
+                '<span class="wth-cmp-left"><b class="' + (item.row.left < 0 ? "is-negative" : "") + '">' + formatMoney(perPeriod(item.row.left)) + '</b><small>left over</small></span>' +
                 '</div>';
         }).join("");
 
@@ -487,21 +483,18 @@
             notes.push(computed.skipped.length + " excluded for missing data: " + escapeHtml(computed.skipped.join(", ")) + ".");
         }
 
-        el.mobileBarText.innerHTML = '<b>#1 ' + escapeHtml(best.place.name) + '</b> ' + formatMoney(perPeriod(best.left)) + ' left' +
-            (homeRow ? ' · ' + escapeHtml(homeRow.place.abbreviation) + ' #' + homeRow.rank : '');
-
         el.stats.innerHTML =
-            '<section class="th-compare" aria-labelledby="th-compare-title">' +
-                '<div class="th-compare-head">' +
+            '<section class="wth-compare" aria-labelledby="wth-compare-title">' +
+                '<div class="wth-compare-head">' +
                     '<div>' +
-                        '<p class="sm-section-kicker">' + (state.period === "month" ? "Per month" : "Per year") + '</p>' +
-                        '<h2 id="th-compare-title">Where ' + escapeHtml(payLabel) + ' goes</h2>' +
+                        '<p class="wc-meta">' + (state.period === "month" ? "Per month" : "Per year") + '</p>' +
+                        '<h2 id="wth-compare-title">Where ' + escapeHtml(payLabel) + ' goes</h2>' +
                     '</div>' +
                     legendHtml() +
                 '</div>' +
-                '<div class="th-cmp-rows">' + compareRows + '</div>' +
-                '<p class="th-insight">' + insightHtml(best, worst, homeRow) + '</p>' +
-                (notes.length ? '<p class="th-compare-note">' + notes.join(" ") + '</p>' : "") +
+                '<div class="wth-cmp-rows">' + compareRows + '</div>' +
+                '<p class="wth-insight">' + insightHtml(best, worst, homeRow) + '</p>' +
+                (notes.length ? '<p class="wth-compare-note">' + notes.join(" ") + '</p>' : "") +
             '</section>';
     }
 
@@ -531,10 +524,10 @@
             : "<strong>" + escapeHtml(best.place.name) + "</strong> leaves you ";
         var tail = homeRow ? "" : " than " + escapeHtml(from.place.name);
         return '<i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i> ' + lead +
-            '<strong class="th-insight-gap">' + formatMoney(perPeriod(gap)) + ' more</strong> ' +
+            '<strong class="wth-insight-gap">' + formatMoney(perPeriod(gap)) + ' more</strong> ' +
             (state.period === "month" ? "a month" : "a year") + tail +
             (parts.length ? ": " + joinParts(parts) + "." : ".") +
-            (homeRow ? "" : ' <span class="th-insight-hint">Pick the state you live in now to compare it.</span>');
+            (homeRow ? "" : ' <span class="wth-insight-hint">Pick the state you live in now to compare it.</span>');
     }
 
     function joinParts(parts) {
@@ -551,7 +544,7 @@
         el.count.textContent = query ? visible.length + " of " + rows.length : rows.length + " states";
 
         if (!visible.length) {
-            el.list.innerHTML = '<p class="smt-empty">' + (query ? "No state matches that search." : "No results.") + '</p>';
+            el.list.innerHTML = '<p class="wth-empty">' + (query ? "No state matches that search." : "No results.") + '</p>';
             return;
         }
 
@@ -566,13 +559,13 @@
             var deltaHtml = delta == null ? "" :
                 '<small class="' + (delta >= 0 ? "is-up" : "is-down") + '">' + (delta >= 0 ? "+" : "−") + formatMoney(Math.abs(perPeriod(delta))) + ' vs. ' + escapeHtml(homeRow.place.abbreviation) + '</small>';
 
-            return '<div class="th-item' + (isOpen ? " is-open" : "") + (isHome ? " is-home" : "") + '">' +
-                '<button type="button" class="th-row th-row-toggle" data-abbr="' + escapeHtml(abbr) + '" aria-expanded="' + isOpen + '" aria-controls="th-detail-' + escapeHtml(abbr) + '">' +
-                '<span class="th-rank">' + row.rank + '</span>' +
-                '<span class="th-state"><img src="' + escapeHtml(row.place.flagImageUrl) + '" alt="' + escapeHtml(row.place.name) + ' flag" width="30" height="20" loading="lazy">' +
+            return '<div class="wth-item' + (isOpen ? " is-open" : "") + (isHome ? " is-home" : "") + '">' +
+                '<button type="button" class="wth-row wth-row-toggle" data-abbr="' + escapeHtml(abbr) + '" aria-expanded="' + isOpen + '" aria-controls="wth-detail-' + escapeHtml(abbr) + '">' +
+                '<span class="wth-rank">' + row.rank + '</span>' +
+                '<span class="wth-state"><img src="' + escapeHtml(row.place.flagImageUrl) + '" alt="' + escapeHtml(row.place.name) + ' flag" width="30" height="20" loading="lazy">' +
                     '<span><strong>' + escapeHtml(row.place.name) + '</strong>' + (isHome ? '<em>Your state</em>' : '<small>' + formatMoney(perPeriod(row.stateTaxes)) + ' state tax</small>') + '</span></span>' +
-                '<span class="th-row-bar">' + stackBar(row, scaleMax) + '</span>' +
-                '<span class="th-num th-left"><b class="' + (row.left < 0 ? "is-negative" : "") + '">' + formatMoney(perPeriod(row.left)) + '</b>' + deltaHtml + '</span>' +
+                '<span class="wth-row-bar">' + stackBar(row, scaleMax) + '</span>' +
+                '<span class="wth-num wth-left"><b class="' + (row.left < 0 ? "is-negative" : "") + '">' + formatMoney(perPeriod(row.left)) + '</b>' + deltaHtml + '</span>' +
                 '</button>' +
                 (isOpen ? renderDetail(row) : "") +
                 '</div>';
@@ -594,8 +587,8 @@
             ["Left over", row.left, "is-total"]
         ];
 
-        return '<div class="th-detail" id="th-detail-' + escapeHtml(place.abbreviation) + '">' +
-            '<dl class="th-breakdown">' +
+        return '<div class="wth-detail" id="wth-detail-' + escapeHtml(place.abbreviation) + '">' +
+            '<dl class="wth-breakdown">' +
             lines.map(function (line) {
                 var cls = line[2] === "is-subtotal" || line[2] === "is-total" ? line[2] : "";
                 var note = cls ? "" : line[2];
@@ -603,7 +596,7 @@
                     '<dd>' + formatMoney(perPeriod(line[1])) + '</dd></div>';
             }).join("") +
             '</dl>' +
-            '<div class="th-detail-side">' +
+            '<div class="wth-detail-side">' +
             '<p><strong>' + effective + '%</strong> of pay goes to income and payroll taxes in ' + escapeHtml(place.name) + '.</p>' +
             '<a href="/states/' + encodeURIComponent(place.slug) + '/living">' + escapeHtml(place.name) + ' living guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>' +
             '<a href="/state-match?state=' + encodeURIComponent(place.slug) + '">See it in State Match <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>' +
@@ -625,10 +618,10 @@
             if (!position) {
                 return "";
             }
-            return '<button type="button" class="sm-tile th-tile" data-abbr="' + escapeHtml(place.abbreviation) + '"' +
+            return '<button type="button" class="wsm-tile wth-tile" data-abbr="' + escapeHtml(place.abbreviation) + '"' +
                 ' style="grid-column:' + position[0] + ';grid-row:' + position[1] + '">' +
-                '<span class="sm-tile-code">' + escapeHtml(place.abbreviation) + '</span>' +
-                '<span class="sm-tile-score">-</span></button>';
+                '<span class="wsm-tile-code">' + escapeHtml(place.abbreviation) + '</span>' +
+                '<span class="wsm-tile-score">-</span></button>';
         }).join("");
     }
 
@@ -643,9 +636,9 @@
         el.legendLow.textContent = key === "tax" ? "More tax" : "Less";
         el.legendHigh.textContent = key === "tax" ? "Less tax" : "More";
 
-        el.tiles.querySelectorAll(".th-tile").forEach(function (tile) {
+        el.tiles.querySelectorAll(".wth-tile").forEach(function (tile) {
             var row = byAbbr.get(tile.dataset.abbr);
-            var scoreEl = tile.querySelector(".sm-tile-score");
+            var scoreEl = tile.querySelector(".wsm-tile-score");
             tile.classList.toggle("is-missing", !row);
             tile.classList.toggle("is-home", Boolean(row && row.place.abbreviation === state.home));
             if (!row) {
@@ -667,30 +660,6 @@
             tile.title = row.place.name + ": " + formatMoney(perPeriod(value)) + " " + metricLabel() + " (#" + row.rank + ")";
             tile.setAttribute("aria-label", tile.title);
         });
-    }
-
-    // Phones stack the form above the results, so keep the headline result in a bottom bar
-    // until the results themselves scroll into view.
-    function bindMobileBar() {
-        var ticking = false;
-        function check() {
-            ticking = false;
-            var rect = el.results.getBoundingClientRect();
-            var show = window.innerWidth <= 760 && rect.top > window.innerHeight - 40;
-            el.mobileBar.classList.toggle("is-visible", show);
-        }
-        window.addEventListener("scroll", function () {
-            if (!ticking) {
-                ticking = true;
-                window.requestAnimationFrame(check);
-            }
-        }, { passive: true });
-        window.addEventListener("resize", check);
-        el.mobileBar.querySelector("a").addEventListener("click", function (event) {
-            event.preventDefault();
-            el.results.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
-        check();
     }
 
     function compactMoney(value) {

@@ -1,9 +1,10 @@
+@using USASymbol.Models.ViewModels.Wc
 @using System.Text.Json
 @using USASymbol.Models
 
 @{
     Layout = "_Layout";
-    ViewData["BodyClass"] = "tools-surface";
+    ViewData["Wc"] = true;
 
     var states = (List<StateSummary>)(ViewBag.States ?? new List<StateSummary>());
     var initialAddress = (FakeAddressResult)(ViewBag.InitialAddress ?? new FakeAddressResult());
@@ -13,36 +14,27 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/tools.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/wc-tools.css" asp-append-version="true" />
 }
 
-<div class="tl-page">
-    <section class="tl-hero">
-        <div class="tl-shell">
-            <nav class="tl-breadcrumb" aria-label="Breadcrumb">
-                <a href="/">Home</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <a href="/tools">Tools</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span aria-current="page">Random Address Generator</span>
-            </nav>
-            <p class="tl-eyebrow"><span></span> Tools</p>
-            <h1>Random Address <em>Generator</em></h1>
-            <p class="tl-lede">
-                Generate a random U.S.-style street address — a real city, state, and ZIP
-                code paired with a made-up street — for testing forms, QA, or sample data.
-            </p>
-        </div>
-    </section>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Tools", "/tools"), new WcCrumb("Random Address Generator") })
+</div>
 
-    <article class="tl-shell page-shell-2col">
-    <section class="article-content min-w-0">
-        <div class="zg-panel" id="address-generator" data-generate-url="/tools/random-address-generator/generate">
+<section class="wc-container hb-head hb-head--tool">
+    <h1>Random Address Generator</h1>
+    <p class="wc-lead">Generate a random U.S.-style street address — a real city, state, and ZIP code paired with a made-up street — for testing forms, QA, or sample data.</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wt-tool">
+        <div class="wt-panel" id="address-generator" data-generate-url="/tools/random-address-generator/generate">
         @await Html.PartialAsync("_ToolPart", "address-gen:head")
-            <div class="zg-controls">
-                <div class="zg-field">
+            <div class="wt-form">
+                <div class="wc-field wt-field">
                     <label for="ag-state">State</label>
-                    <select id="ag-state">
+                    <select class="wc-select" id="ag-state">
                         <option value="">Any state</option>
                         @foreach (var state in states)
                         {
@@ -50,32 +42,32 @@
                         }
                     </select>
                 </div>
-                <div class="zg-actions">
-                    <button type="button" class="zg-btn zg-btn-primary" id="ag-generate">
+                <div class="wt-actions">
+                    <button type="button" class="wc-btn wc-btn--primary" id="ag-generate">
                         <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Get New Address
                     </button>
-                    <button type="button" class="zg-btn zg-btn-secondary" id="ag-copy">
+                    <button type="button" class="wc-btn" id="ag-copy">
                         <i class="fa-regular fa-copy" aria-hidden="true"></i> Copy
                     </button>
                 </div>
             </div>
             @await Html.PartialAsync("_ToolPart", "address-gen:try")
-            <p class="zg-status" id="ag-status" role="status" aria-live="polite"></p>
+            <p class="wt-status" id="ag-status" role="status" aria-live="polite"></p>
             <div id="ag-result"></div>
-            <p class="tl-note">
+            <p class="wt-note">
                 This is a randomly generated, non-deliverable address for testing and sample
                 data only — it does not correspond to a real mailing address.
             </p>
         </div>
         @await Html.PartialAsync("_ToolPart", "address-gen:extras")
-    </section>
+            </div>
+    </article>
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>
 
 <script>

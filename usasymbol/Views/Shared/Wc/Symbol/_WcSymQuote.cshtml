@@ -1,0 +1,24 @@
+@using USASymbol.Models.Content
+@using USASymbol.Models.ViewModels.Wc
+@model ExpertQuoteData
+@*
+    Quote from a document (statute, proclamation, historian) in the mockup "statute" style:
+    mono cobalt caption with the source, 22/600 quote, link to the official source when the source has one.
+*@
+@if (Model != null && !string.IsNullOrWhiteSpace(Model.Text))
+{
+    var link = WcSym.FirstLink(Model.Source);
+    var caption = WcSym.Plain(Model.Source);
+    var external = link != null && link.Value.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+    <figure class="wc-sym-quote" data-nosnippet>
+        @if (!string.IsNullOrWhiteSpace(caption))
+        {
+            <figcaption class="wc-sym-quote__src">§ @caption</figcaption>
+        }
+        <blockquote class="wc-sym-quote__text">“@Model.Text.Trim().Trim('"', '“', '”')”</blockquote>
+        @if (link != null)
+        {
+            <a class="wc-sym-quote__link" href="@link.Value.Url" target="@(external ? "_blank" : null)" rel="@(external ? "noopener" : null)">Read it at the source →</a>
+        }
+    </figure>
+}

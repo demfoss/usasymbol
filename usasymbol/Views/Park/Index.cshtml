@@ -4,6 +4,7 @@
 @using System.Text.RegularExpressions
 @inject USASymbol.Services.Images.IImageUrlService Images
 @{
+    ViewData["Wc"] = true;
     ViewData["Title"] = "All 63 US National Parks Ranked Best to Worst";
 
     var activityLabels = new Dictionary<string, string>
@@ -139,412 +140,367 @@
     }
 }
 
-<link rel="stylesheet" href="~/vendor/leaflet/leaflet.css" />
-<link rel="stylesheet" href="~/vendor/markercluster/MarkerCluster.css" />
-<link rel="stylesheet" href="~/vendor/markercluster/MarkerCluster.Default.css" />
+@section Styles {
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-guides.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="~/vendor/markercluster/MarkerCluster.css" />
+    <link rel="stylesheet" href="~/vendor/markercluster/MarkerCluster.Default.css" />
+}
 
-
-<section class="relative overflow-hidden text-white" style="height: clamp(260px, 42vh, 500px)">
-    @if (featuredPark != null && !string.IsNullOrWhiteSpace(featuredPark.Media.HeroImage))
-    {
-        <img src="@Images.Hero(featuredPark.Media.HeroImage)"
-             alt="@featuredPark.Media.HeroAlt"
-             class="absolute inset-0 h-full w-full object-cover"
-             loading="eager" decoding="async" fetchpriority="high" />
-    }
-    else
-    {
-        <div class="absolute inset-0 bg-gradient-to-br from-green-900 to-green-800"></div>
-    }
-    <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20"></div>
-
-    <div class="relative h-full flex flex-col justify-end px-4 pb-8 sm:px-6 xl:px-8">
-        <div class="max-w-[1440px] mx-auto w-full">
-            <p class="text-green-300 text-[11px] font-bold uppercase tracking-[0.2em] mb-2">United States</p>
-            <h1 class="text-4xl sm:text-5xl font-bold leading-tight mb-3">National Parks</h1>
-            <p class="text-white/80 text-base leading-relaxed max-w-2xl hidden sm:block">
-                63 national parks spanning 31 states and two territories, from the Alaskan wilderness to the Hawaiian volcanoes.
-                Use the map and filters to find your next park.
-            </p>
-        </div>
-    </div>
-    @if (featuredPark != null && !string.IsNullOrWhiteSpace(featuredPark.Media.HeroCredit))
-    {
-        <div class="absolute bottom-2 right-3 text-[10px] text-white/40">Photo: @featuredPark.Media.HeroCredit — @featuredPark.Name</div>
-    }
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new USASymbol.Models.ViewModels.Wc.WcCrumb("Home", "/"), new USASymbol.Models.ViewModels.Wc.WcCrumb("National Parks") })
+</div>
+<section class="wc-container wc-sp-hero wc-pk-hero" aria-labelledby="pk-h1">
+    <p class="wc-pk-eyebrow"><i class="fa-solid fa-tree" aria-hidden="true"></i> United States</p>
+    <h1 id="pk-h1">National Parks</h1>
+    <p class="wc-lead">
+        63 national parks spanning 31 states and two territories, from the Alaskan wilderness to the Hawaiian volcanoes.
+        Use the map and filters to find your next park.
+    </p>
 </section>
 
-
-@* ─── Collection quick-links ─────────────────────────────────────── *@
-<div class="bg-slate-50/80 border-b border-slate-200">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 xl:px-8 py-3">
-
-        @* Rankings row *@
-        <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap shrink-0">Rankings</span>
-            @foreach (var (label, icon, href) in new[] {
-                ("Most Visited",  "fa-users",        "/national-parks/most-visited"),
-                ("Least Visited", "fa-eye-slash",    "/national-parks/least-visited"),
-                ("Largest",       "fa-expand",       "/national-parks/largest"),
-                ("Oldest",        "fa-hourglass",    "/national-parks/oldest"),
-                ("Free Entry",    "fa-ticket",       "/national-parks/free"),
-                ("Dog-Friendly",  "fa-paw",          "/national-parks/dog-friendly"),
-                ("Stargazing",    "fa-star",         "/national-parks/stargazing"),
-            })
-            {
-                <a href="@href"
-                   class="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-full text-xs font-medium text-slate-700 hover:border-green-600 hover:text-green-700 hover:bg-green-50 transition whitespace-nowrap">
-                    <i class="fa-solid @icon text-[10px] text-green-600"></i>
-                    @label
-                </a>
-            }
+<div class="wc-container wc-pk-top">
+    @* Search toolbar: first on mobile, after the chips on desktop *@
+    <div class="wc-pk-tool" id="parks-toolbar">
+        <div class="wc-pk-search">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <label for="park-search" class="wc-sr">Search parks or states</label>
+            <input type="search" id="park-search" placeholder="Search parks or states…" class="wc-input" />
         </div>
-
-        @* By state row — top states by park count *@
-        <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap shrink-0">By state</span>
-            @foreach (var (name, slug) in new[] {
-                ("Alaska",      "alaska"),
-                ("California",  "california"),
-                ("Utah",        "utah"),
-                ("Colorado",    "colorado"),
-                ("Arizona",     "arizona"),
-                ("Wyoming",     "wyoming"),
-                ("Washington",  "washington"),
-                ("Florida",     "florida"),
-                ("Tennessee",   "tennessee"),
-                ("Texas",       "texas"),
-            })
-            {
-                <a href="/national-parks/in/@slug"
-                   class="inline-flex items-center gap-1 px-3 py-1 bg-white border border-slate-200 rounded-full text-xs font-medium text-slate-700 hover:border-green-600 hover:text-green-700 hover:bg-green-50 transition whitespace-nowrap">
-                    @name
-                </a>
-            }
+        <span id="parks-counter" class="wc-pk-counter" aria-live="polite">@Model.Count of @Model.Count parks</span>
+        <div class="wc-pk-tool__btns">
+            <button id="map-toggle-btn" type="button" class="wc-btn wc-btn--primary" aria-controls="parks-map-wrap">
+                <i class="fa-solid fa-map" aria-hidden="true"></i>
+                <span id="map-toggle-label">Show Map</span>
+            </button>
+            <button id="filter-mobile-btn" type="button" class="wc-btn wc-pk-mobonly" aria-controls="filter-drawer">
+                <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                Filters
+            </button>
         </div>
-
     </div>
+
+    @* Collection quick-links *@
+    <nav class="wc-pk-quick" aria-label="Park rankings and parks by state">
+        <div class="wc-pk-quick__group">
+            <p class="wc-gd-chiplabel">Rankings</p>
+            <div class="wc-gd-chiprow wc-pk-chips2">
+                @foreach (var (label, icon, href) in new[] {
+                    ("Most Visited",  "fa-users",        "/national-parks/most-visited"),
+                    ("Least Visited", "fa-eye-slash",    "/national-parks/least-visited"),
+                    ("Largest",       "fa-expand",       "/national-parks/largest"),
+                    ("Oldest",        "fa-hourglass",    "/national-parks/oldest"),
+                    ("Free Entry",    "fa-ticket",       "/national-parks/free"),
+                    ("Dog-Friendly",  "fa-paw",          "/national-parks/dog-friendly"),
+                    ("Stargazing",    "fa-star",         "/national-parks/stargazing"),
+                })
+                {
+                    <a href="@href" class="wc-chip"><i class="fa-solid @icon wc-pk-ico" aria-hidden="true"></i> @label</a>
+                }
+            </div>
+        </div>
+        <div class="wc-pk-quick__group">
+            <p class="wc-gd-chiplabel">By state</p>
+            <div class="wc-gd-chiprow wc-pk-chips2">
+                @foreach (var (name, slug) in new[] {
+                    ("Alaska",      "alaska"),
+                    ("California",  "california"),
+                    ("Utah",        "utah"),
+                    ("Colorado",    "colorado"),
+                    ("Arizona",     "arizona"),
+                    ("Wyoming",     "wyoming"),
+                    ("Washington",  "washington"),
+                    ("Florida",     "florida"),
+                    ("Tennessee",   "tennessee"),
+                    ("Texas",       "texas"),
+                })
+                {
+                    <a href="/national-parks/in/@slug" class="wc-chip">@name</a>
+                }
+            </div>
+        </div>
+    </nav>
 </div>
 
-<div class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm" id="parks-toolbar">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 xl:px-8 py-2.5 flex flex-wrap items-center gap-3">
-        <div class="relative flex-1 min-w-[180px] max-w-sm">
-            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
-            <input type="search" id="park-search" placeholder="Search parks or states…"
-                   class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-600 focus:border-transparent" />
-        </div>
-
-        <span id="parks-counter" class="text-sm text-slate-500 whitespace-nowrap">
-            @Model.Count of @Model.Count parks
-        </span>
-
-        <button id="map-toggle-btn" type="button"
-                class="ml-auto inline-flex items-center gap-2 px-4 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg transition active:scale-95">
-            <i class="fa-solid fa-map text-xs"></i>
-            <span id="map-toggle-label">Show Map</span>
-        </button>
-
-        <button id="filter-mobile-btn" type="button"
-                class="lg:hidden inline-flex items-center gap-2 px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg transition">
-            <i class="fa-solid fa-sliders text-xs"></i>
-            Filters
-        </button>
-    </div>
-</div>
-
-
-<div id="parks-map-wrap" class="hidden border-b border-slate-200">
-    <div class="relative" style="height:460px;">
-        <div id="parks-index-map" class="absolute inset-0" aria-label="Map of all U.S. national parks"></div>
+<div id="parks-map-wrap" class="wc-container wc-pk-mapwrap" hidden>
+    <div class="wc-pk-idxmap">
+        <div id="parks-index-map" class="wc-pk-idxmap__canvas" aria-label="Map of all U.S. national parks"></div>
         @* Alaska inset *@
-        <div id="ak-inset" style="position:absolute;bottom:8px;left:8px;width:135px;height:95px;z-index:1000;border:2px solid #e2e8f0;border-radius:6px;overflow:hidden;background:#f8fafc;">
-            <div style="position:absolute;top:2px;left:4px;z-index:10;font-size:9px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.05em;background:rgba(255,255,255,.85);padding:1px 4px;border-radius:3px;">Alaska</div>
-        </div>
+        <div id="ak-inset" class="wc-pk-inset wc-pk-inset--ak"><span class="wc-pk-inset__k">Alaska</span></div>
         @* Hawaii inset *@
-        <div id="hi-inset" style="position:absolute;bottom:8px;left:151px;width:95px;height:75px;z-index:1000;border:2px solid #e2e8f0;border-radius:6px;overflow:hidden;background:#f8fafc;">
-            <div style="position:absolute;top:2px;left:4px;z-index:10;font-size:9px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.05em;background:rgba(255,255,255,.85);padding:1px 4px;border-radius:3px;">Hawaii</div>
-        </div>
+        <div id="hi-inset" class="wc-pk-inset wc-pk-inset--hi"><span class="wc-pk-inset__k">Hawaii</span></div>
     </div>
-    <div id="parks-map-fallback" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 xl:px-8 py-5 text-sm text-slate-600">
+    <p id="parks-map-fallback" class="wc-pk-map__fallback" hidden>
         The interactive map is temporarily unavailable. You can still browse all parks in the list below.
-    </div>
+    </p>
 </div>
 
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content">
+<div class="wc-pk-browse">
 
-<article class="max-w-[1440px] mx-auto px-4 sm:px-6 xl:px-8 py-8 flex gap-8">
+    <aside id="filters-sidebar" class="wc-pk-filters" aria-label="Filters">
+        <div class="wc-pk-filters__head">
+            <h2 class="wc-pk-filters__title"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filters</h2>
+            <button id="clear-filters-btn" type="button" class="wc-pk-textbtn" hidden>Clear all</button>
+        </div>
 
-    
-    <aside id="filters-sidebar"
-           class="hidden lg:block self-start w-56 xl:w-64 shrink-0 sticky top-[57px] max-h-[calc(100vh-72px)] overflow-y-auto">
-        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-                <span class="text-sm font-semibold text-slate-800">Filters</span>
-                <button id="clear-filters-btn" type="button"
-                        class="hidden text-xs text-green-700 hover:underline font-medium">Clear all</button>
-            </div>
+        @* State *@
+        <div class="wc-pk-fgroup">
+            <label for="filter-state" class="wc-pk-fgroup__k">State</label>
+            <select id="filter-state" class="wc-select wc-pk-select">
+                <option value="">All states</option>
+                @foreach (var state in allStates)
+                {
+                    <option value="@state">@state</option>
+                }
+            </select>
+        </div>
 
-            @* State *@
-            <div class="px-4 py-3 border-b border-slate-100">
-                <label for="filter-state" class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">State</label>
-                <select id="filter-state"
-                        class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-600 bg-white">
-                    <option value="">All states</option>
-                    @foreach (var state in allStates)
+        @* Region — compact since only ~8 items *@
+        @if (allRegions.Count > 1)
+        {
+            <div class="wc-pk-fgroup" data-filter-group="region">
+                <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="true">
+                    <span class="wc-pk-fgroup__k">Region</span>
+                    <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+                </button>
+                <div class="filter-group-body wc-pk-fgroup__body">
+                    @foreach (var region in allRegions)
                     {
-                        <option value="@state">@state</option>
+                        <label class="wc-pk-check">
+                            <input type="checkbox" class="filter-region" value="@region" />
+                            <span>@region</span>
+                        </label>
                     }
-                </select>
-            </div>
-
-            @* Region — compact since only ~8 items *@
-            @if (allRegions.Count > 1)
-            {
-                <div class="border-b border-slate-100" data-filter-group="region">
-                    <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                            aria-expanded="true">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Region</span>
-                        <i class="fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform"></i>
-                    </button>
-                    <div class="filter-group-body px-4 pb-3">
-                        @foreach (var region in allRegions)
-                        {
-                            <label class="flex items-center gap-2.5 py-0.5 cursor-pointer group">
-                                <input type="checkbox" class="filter-region accent-green-700 w-4 h-4" value="@region" />
-                                <span class="text-sm text-slate-700 group-hover:text-slate-900">@region</span>
-                            </label>
-                        }
-                    </div>
-                </div>
-            }
-
-            @if (allSeasons.Count > 0)
-            {
-                <div class="border-b border-slate-100" data-filter-group="seasons">
-                    <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                            aria-expanded="true">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Best Season</span>
-                        <i class="fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform"></i>
-                    </button>
-                    <div class="filter-group-body px-4 pb-3">
-                        @foreach (var season in allSeasons)
-                        {
-                            <label class="flex items-center gap-2.5 py-0.5 cursor-pointer group">
-                                <input type="checkbox" class="filter-season accent-green-700 w-4 h-4" value="@season" />
-                                <span class="text-sm text-slate-700 group-hover:text-slate-900">@seasonLabels.GetValueOrDefault(season, season)</span>
-                            </label>
-                        }
-                    </div>
-                </div>
-            }
-
-            @* Activities — show first 6, collapse rest *@
-            @if (allActivities.Count > 0)
-            {
-                const int actVisible = 6;
-                <div class="border-b border-slate-100" data-filter-group="activities">
-                    <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                            aria-expanded="true">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Activities</span>
-                        <i class="fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform"></i>
-                    </button>
-                    <div class="filter-group-body px-4 pb-3">
-                        @for (int i = 0; i < allActivities.Count; i++)
-                        {
-                            var act = allActivities[i];
-                            <label class="flex items-center gap-2.5 py-0.5 cursor-pointer group @(i >= actVisible ? "filter-extra hidden" : "")">
-                                <input type="checkbox" class="filter-activity accent-green-700 w-4 h-4" value="@act" />
-                                <span class="text-sm text-slate-700 group-hover:text-slate-900">@activityLabels.GetValueOrDefault(act, act)</span>
-                            </label>
-                        }
-                        @if (allActivities.Count > actVisible)
-                        {
-                            <button type="button" class="show-more-btn mt-1 text-xs text-green-700 hover:underline font-medium"
-                                    data-group="activities" data-total="@allActivities.Count" data-visible="@actVisible">
-                                + @(allActivities.Count - actVisible) more
-                            </button>
-                        }
-                    </div>
-                </div>
-            }
-
-            @* Landscapes — show first 6, collapse rest *@
-            @if (allLandscapes.Count > 0)
-            {
-                const int lsVisible = 6;
-                <div class="border-b border-slate-100" data-filter-group="landscapes">
-                    <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                            aria-expanded="true">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Landscape</span>
-                        <i class="fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform"></i>
-                    </button>
-                    <div class="filter-group-body px-4 pb-3">
-                        @for (int i = 0; i < allLandscapes.Count; i++)
-                        {
-                            var ls = allLandscapes[i];
-                            <label class="flex items-center gap-2.5 py-0.5 cursor-pointer group @(i >= lsVisible ? "filter-extra hidden" : "")">
-                                <input type="checkbox" class="filter-landscape accent-green-700 w-4 h-4" value="@ls" />
-                                <span class="text-sm text-slate-700 group-hover:text-slate-900">@landscapeLabels.GetValueOrDefault(ls, ls)</span>
-                            </label>
-                        }
-                        @if (allLandscapes.Count > lsVisible)
-                        {
-                            <button type="button" class="show-more-btn mt-1 text-xs text-green-700 hover:underline font-medium"
-                                    data-group="landscapes" data-total="@allLandscapes.Count" data-visible="@lsVisible">
-                                + @(allLandscapes.Count - lsVisible) more
-                            </button>
-                        }
-                    </div>
-                </div>
-            }
-
-            @* Score filter *@
-            <div class="border-b border-slate-100" data-filter-group="score">
-                <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                        aria-expanded="true">
-                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Our Score</span>
-                    <i class="fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform"></i>
-                </button>
-                <div class="filter-group-body px-4 pb-3">
-                    <div class="flex items-center justify-between gap-3 mb-2">
-                        <span class="text-sm text-slate-700">Min. score</span>
-                        <span id="score-range-value" class="text-sm font-semibold text-green-700">Any</span>
-                    </div>
-                    <input type="range" id="filter-score-min" min="0" max="100" value="0" step="5"
-                           class="w-full accent-green-700 cursor-pointer" />
-                    <div class="mt-1 flex justify-between text-[11px] text-slate-400">
-                        <span>0</span>
-                        <span>100</span>
-                    </div>
                 </div>
             </div>
+        }
 
-            @* Personality sub-scores *@
-            <div class="border-b border-slate-100" data-filter-group="personality-scores">
-                <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                        aria-expanded="false">
-                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Personality</span>
-                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform"></i>
+        @if (allSeasons.Count > 0)
+        {
+            <div class="wc-pk-fgroup" data-filter-group="seasons">
+                <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="true">
+                    <span class="wc-pk-fgroup__k">Best Season</span>
+                    <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
                 </button>
-                <div class="filter-group-body hidden px-4 pb-3 space-y-3">
-                    @foreach (var sub in new[] {
-                        ("beauty",     "Beauty",     15),
-                        ("recreation", "Recreation", 15),
-                        ("privacy",    "Privacy",    10),
-                        ("weather",    "Weather",    10),
-                        ("wildlife",   "Wildlife",   10),
-                    })
+                <div class="filter-group-body wc-pk-fgroup__body">
+                    @foreach (var season in allSeasons)
                     {
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-[11px] text-slate-600">@sub.Item2</span>
-                                <span class="subscore-val text-[11px] font-semibold text-green-700" data-sub="@sub.Item1">Any</span>
-                            </div>
-                            <input type="range" class="filter-subscore w-full accent-green-700 cursor-pointer"
-                                   data-sub="@sub.Item1" data-max="@sub.Item3"
-                                   min="0" max="@sub.Item3" value="0" step="1" />
+                        <label class="wc-pk-check">
+                            <input type="checkbox" class="filter-season" value="@season" />
+                            <span>@seasonLabels.GetValueOrDefault(season, season)</span>
+                        </label>
+                    }
+                </div>
+            </div>
+        }
+
+        @* Activities — show first 6, collapse rest *@
+        @if (allActivities.Count > 0)
+        {
+            const int actVisible = 6;
+            <div class="wc-pk-fgroup" data-filter-group="activities">
+                <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="true">
+                    <span class="wc-pk-fgroup__k">Activities</span>
+                    <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+                </button>
+                <div class="filter-group-body wc-pk-fgroup__body">
+                    @for (int i = 0; i < allActivities.Count; i++)
+                    {
+                        var act = allActivities[i];
+                        if (i >= actVisible)
+                        {
+                            <label class="wc-pk-check filter-extra" hidden>
+                                <input type="checkbox" class="filter-activity" value="@act" />
+                                <span>@activityLabels.GetValueOrDefault(act, act)</span>
+                            </label>
+                        }
+                        else
+                        {
+                            <label class="wc-pk-check">
+                                <input type="checkbox" class="filter-activity" value="@act" />
+                                <span>@activityLabels.GetValueOrDefault(act, act)</span>
+                            </label>
+                        }
+                    }
+                    @if (allActivities.Count > actVisible)
+                    {
+                        <button type="button" class="show-more-btn wc-pk-textbtn"
+                                data-group="activities" data-total="@allActivities.Count" data-visible="@actVisible">
+                            + @(allActivities.Count - actVisible) more
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        @* Landscapes — show first 6, collapse rest *@
+        @if (allLandscapes.Count > 0)
+        {
+            const int lsVisible = 6;
+            <div class="wc-pk-fgroup" data-filter-group="landscapes">
+                <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="true">
+                    <span class="wc-pk-fgroup__k">Landscape</span>
+                    <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+                </button>
+                <div class="filter-group-body wc-pk-fgroup__body">
+                    @for (int i = 0; i < allLandscapes.Count; i++)
+                    {
+                        var ls = allLandscapes[i];
+                        if (i >= lsVisible)
+                        {
+                            <label class="wc-pk-check filter-extra" hidden>
+                                <input type="checkbox" class="filter-landscape" value="@ls" />
+                                <span>@landscapeLabels.GetValueOrDefault(ls, ls)</span>
+                            </label>
+                        }
+                        else
+                        {
+                            <label class="wc-pk-check">
+                                <input type="checkbox" class="filter-landscape" value="@ls" />
+                                <span>@landscapeLabels.GetValueOrDefault(ls, ls)</span>
+                            </label>
+                        }
+                    }
+                    @if (allLandscapes.Count > lsVisible)
+                    {
+                        <button type="button" class="show-more-btn wc-pk-textbtn"
+                                data-group="landscapes" data-total="@allLandscapes.Count" data-visible="@lsVisible">
+                            + @(allLandscapes.Count - lsVisible) more
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        @* Score filter *@
+        <div class="wc-pk-fgroup" data-filter-group="score">
+            <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="true">
+                <span class="wc-pk-fgroup__k">Our Score</span>
+                <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+            </button>
+            <div class="filter-group-body wc-pk-fgroup__body">
+                <div class="wc-pk-range__head">
+                    <label for="filter-score-min">Min. score</label>
+                    <span id="score-range-value" class="wc-pk-range__v">Any</span>
+                </div>
+                <input type="range" id="filter-score-min" min="0" max="100" value="0" step="5" class="wc-pk-range" />
+                <div class="wc-pk-range__ends"><span>0</span><span>100</span></div>
+            </div>
+        </div>
+
+        @* Personality sub-scores *@
+        <div class="wc-pk-fgroup" data-filter-group="personality-scores">
+            <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="false">
+                <span class="wc-pk-fgroup__k">Personality</span>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            </button>
+            <div class="filter-group-body wc-pk-fgroup__body" hidden>
+                @foreach (var sub in new[] {
+                    ("beauty",     "Beauty",     15),
+                    ("recreation", "Recreation", 15),
+                    ("privacy",    "Privacy",    10),
+                    ("weather",    "Weather",    10),
+                    ("wildlife",   "Wildlife",   10),
+                })
+                {
+                    <div class="wc-pk-range__item">
+                        <div class="wc-pk-range__head">
+                            <label for="sub-@sub.Item1">@sub.Item2</label>
+                            <span class="subscore-val wc-pk-range__v" data-sub="@sub.Item1">Any</span>
                         </div>
-                    }
-                </div>
+                        <input type="range" id="sub-@sub.Item1" class="filter-subscore wc-pk-range"
+                               data-sub="@sub.Item1" data-max="@sub.Item3"
+                               min="0" max="@sub.Item3" value="0" step="1" />
+                    </div>
+                }
             </div>
+        </div>
 
-            @* Practicality sub-scores *@
-            <div class="border-b border-slate-100" data-filter-group="practicality-scores">
-                <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                        aria-expanded="false">
-                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Practicality</span>
-                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform"></i>
-                </button>
-                <div class="filter-group-body hidden px-4 pb-3 space-y-3">
-                    @foreach (var sub in new[] {
-                        ("accessibility", "Accessibility", 15),
-                        ("amenities",     "Amenities",     10),
-                        ("lodging",       "Lodging",        5),
-                        ("frugality",     "Affordability",  5),
-                        ("family",        "Family",         5),
-                    })
-                    {
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-[11px] text-slate-600">@sub.Item2</span>
-                                <span class="subscore-val text-[11px] font-semibold text-green-700" data-sub="@sub.Item1">Any</span>
-                            </div>
-                            <input type="range" class="filter-subscore w-full accent-green-700 cursor-pointer"
-                                   data-sub="@sub.Item1" data-max="@sub.Item3"
-                                   min="0" max="@sub.Item3" value="0" step="1" />
+        @* Practicality sub-scores *@
+        <div class="wc-pk-fgroup" data-filter-group="practicality-scores">
+            <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="false">
+                <span class="wc-pk-fgroup__k">Practicality</span>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            </button>
+            <div class="filter-group-body wc-pk-fgroup__body" hidden>
+                @foreach (var sub in new[] {
+                    ("accessibility", "Accessibility", 15),
+                    ("amenities",     "Amenities",     10),
+                    ("lodging",       "Lodging",        5),
+                    ("frugality",     "Affordability",  5),
+                    ("family",        "Family",         5),
+                })
+                {
+                    <div class="wc-pk-range__item">
+                        <div class="wc-pk-range__head">
+                            <label for="sub-@sub.Item1">@sub.Item2</label>
+                            <span class="subscore-val wc-pk-range__v" data-sub="@sub.Item1">Any</span>
                         </div>
-                    }
-                </div>
+                        <input type="range" id="sub-@sub.Item1" class="filter-subscore wc-pk-range"
+                               data-sub="@sub.Item1" data-max="@sub.Item3"
+                               min="0" max="@sub.Item3" value="0" step="1" />
+                    </div>
+                }
             </div>
+        </div>
 
-            @* Admission *@
-            <div data-filter-group="admission">
-                <button type="button" class="filter-group-toggle w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition"
-                        aria-expanded="true">
-                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Admission</span>
-                    <i class="fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform"></i>
-                </button>
-                <div class="filter-group-body px-4 pb-3">
-                    @if (maxEntranceFee > 0)
-                    {
-                        <div class="pb-3 mb-3 border-b border-slate-100">
-                            <div class="flex items-center justify-between gap-3 mb-2">
-                                <span class="text-sm text-slate-700">Max entrance fee</span>
-                                <span id="fee-range-value" class="text-sm font-semibold text-green-700">Any</span>
-                            </div>
-                            <input type="range"
-                                   id="filter-fee-max"
-                                   min="0"
-                                   max="@maxEntranceFee"
-                                   value="@maxEntranceFee"
-                                   step="1"
-                                   class="w-full accent-green-700 cursor-pointer" />
-                            <div class="mt-1 flex justify-between text-[11px] text-slate-400">
-                                <span>Free</span>
-                                <span>$@maxEntranceFee</span>
-                            </div>
+        @* Admission *@
+        <div class="wc-pk-fgroup" data-filter-group="admission">
+            <button type="button" class="filter-group-toggle wc-pk-fgroup__btn" aria-expanded="true">
+                <span class="wc-pk-fgroup__k">Admission</span>
+                <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+            </button>
+            <div class="filter-group-body wc-pk-fgroup__body">
+                @if (maxEntranceFee > 0)
+                {
+                    <div class="wc-pk-range__item">
+                        <div class="wc-pk-range__head">
+                            <label for="filter-fee-max">Max entrance fee</label>
+                            <span id="fee-range-value" class="wc-pk-range__v">Any</span>
                         </div>
-                    }
-                    <label class="flex items-center gap-2.5 cursor-pointer group py-0.5">
-                        <input type="checkbox" id="filter-free" class="accent-green-700 w-4 h-4" />
-                        <span class="text-sm text-slate-700 group-hover:text-slate-900">Free admission only</span>
-                    </label>
-                    <label class="flex items-center gap-2.5 cursor-pointer group py-0.5">
-                        <input type="checkbox" id="filter-no-reservation" class="accent-green-700 w-4 h-4" />
-                        <span class="text-sm text-slate-700 group-hover:text-slate-900">No reservation required</span>
-                    </label>
-                </div>
+                        <input type="range" id="filter-fee-max" min="0" max="@maxEntranceFee" value="@maxEntranceFee" step="1" class="wc-pk-range" />
+                        <div class="wc-pk-range__ends"><span>Free</span><span>$@maxEntranceFee</span></div>
+                    </div>
+                }
+                <label class="wc-pk-check">
+                    <input type="checkbox" id="filter-free" />
+                    <span>Free admission only</span>
+                </label>
+                <label class="wc-pk-check">
+                    <input type="checkbox" id="filter-no-reservation" />
+                    <span>No reservation required</span>
+                </label>
             </div>
         </div>
     </aside>
 
-
-    <div class="flex-1 min-w-0 article-content">
-
-        @* View toggle: Cards / Table *@
-        <div class="flex items-center justify-between gap-3 mb-5 flex-wrap">
-            <p class="text-sm text-slate-500 lg:hidden" id="parks-counter-mobile"></p>
-            <div class="flex items-center gap-2 mr-auto">
-                <label for="cards-sort" class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Sort</label>
-                <select id="cards-sort" class="text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-green-600">
+    <div class="wc-pk-results">
+        @* Sort + view toggle: Cards / Table *@
+        <div class="wc-pk-viewbar">
+            <div class="wc-field wc-field--inline">
+                <label for="cards-sort">Sort</label>
+                <select id="cards-sort" class="wc-select wc-pk-select">
                     <option value="name">Name A–Z</option>
                     <option value="rating" selected>Rating (best first)</option>
                     <option value="visitors">Most Visited</option>
                     <option value="area">Largest First</option>
                 </select>
             </div>
-            <div class="flex gap-1 bg-slate-100 rounded-lg p-1">
-                <button id="view-cards-btn" type="button" onclick="setView('cards')"
-                        class="view-btn active-view px-3 py-1.5 text-sm font-semibold rounded-md transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-grip text-xs"></i> Cards
+            <div class="wc-gd-btngroup wc-pk-viewbtns" role="group" aria-label="View">
+                <button id="view-cards-btn" type="button" onclick="setView('cards')" class="wc-btn wc-btn--sm wc-gd-toggle" aria-pressed="true">
+                    <i class="fa-solid fa-grip" aria-hidden="true"></i> Cards
                 </button>
-                <button id="view-table-btn" type="button" onclick="setView('table')"
-                        class="view-btn px-3 py-1.5 text-sm font-semibold rounded-md transition flex items-center gap-1.5 text-slate-500 hover:text-slate-800">
-                    <i class="fa-solid fa-table-list text-xs"></i> Table
+                <button id="view-table-btn" type="button" onclick="setView('table')" class="wc-btn wc-btn--sm wc-gd-toggle" aria-pressed="false">
+                    <i class="fa-solid fa-table-list" aria-hidden="true"></i> Table
                 </button>
             </div>
         </div>
 
-        <div id="parks-grid" class="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+        <div id="parks-grid" class="wc-pk-grid">
             @foreach (var park in Model)
             {
                 var topActivities = park.Filters.Activities.Take(3).ToList();
@@ -556,7 +512,7 @@
                 var ratingScore = ratingRank > 0 ? (double)park.Rankings.OverallScore : 0.0;
 
                 <a href="/national-parks/@park.Slug"
-                   class="park-card group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-green-400 hover:shadow-lg transition"
+                   class="park-card wc-pk-card"
                    data-name="@park.Name.ToLowerInvariant() @park.Location.State.ToLowerInvariant()"
                    data-state="@park.Location.State"
                    data-region="@park.Location.Region"
@@ -584,83 +540,66 @@
                    data-frugality="@park.Rankings.Frugality"
                    data-family="@park.Rankings.Family">
 
-                    
-                    <div class="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-green-800 to-green-600 shrink-0">
+                    <div class="wc-pk-card__media">
                         @if (!string.IsNullOrWhiteSpace(park.Media.HeroImage))
                         {
                             <img src="@Images.Crop(park.Media.HeroImage, 640, 360)"
                                  srcset="@Images.CropSrcSet(park.Media.HeroImage, (320, 180), (640, 360), (960, 540))"
-                                 sizes="(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 100vw"
+                                 sizes="(min-width: 1280px) 300px, (min-width: 640px) 50vw, 100vw"
                                  alt="@park.Media.HeroAlt"
-                                 class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                                 width="640" height="360"
                                  loading="lazy"
                                  decoding="async"
                                  fetchpriority="low" />
                         }
                         else
                         {
-                            <div class="w-full h-full flex items-center justify-center">
-                                <i class="fa-solid fa-tree text-white/30 text-5xl"></i>
-                            </div>
+                            <i class="fa-solid fa-tree" aria-hidden="true"></i>
                         }
-
-                        @* Rank badge top-left *@
                         @if (ratingRank > 0)
                         {
-                            <div class="absolute top-2.5 left-2.5">
-                                <span class="bg-black/60 backdrop-blur-sm text-white text-[11px] font-bold px-2 py-0.5 rounded-md">#@ratingRank</span>
-                            </div>
+                            <span class="wc-pk-card__rank">#@ratingRank</span>
                         }
-
-                        @* Fee badge top-right *@
-                        <div class="absolute top-2.5 right-2.5">
-                            @if (!park.Filters.HasEntranceFee)
-                            {
-                                <span class="bg-green-600/90 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-1 rounded-full">Free</span>
-                            }
-                            else if (!string.IsNullOrWhiteSpace(park.Stats.EntranceFeeDisplay))
-                            {
-                                <span class="bg-black/55 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-1 rounded-full">
-                                    @park.Stats.EntranceFeeDisplay
-                                </span>
-                            }
-                        </div>
                     </div>
 
-                    
-                    <div class="flex flex-col flex-1 px-4 pt-3 pb-4">
-                        <p class="text-[11px] font-semibold uppercase tracking-wider text-green-700 mb-1">@park.Location.State</p>
-                        <h2 class="text-[15px] font-bold text-slate-900 leading-snug group-hover:text-green-800 transition mb-2">@park.Name</h2>
+                    <div class="wc-pk-card__body">
+                        <p class="wc-pk-card__state">@park.Location.State</p>
+                        <h2 class="wc-pk-card__title">@park.Name</h2>
 
                         @if (topActivities.Count > 0)
                         {
-                            <div class="flex flex-wrap gap-1.5 mb-3">
+                            <ul class="wc-pk-card__tags" role="list">
                                 @foreach (var act in topActivities)
                                 {
-                                    <span class="inline-block text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                                        @activityLabels.GetValueOrDefault(act, act)
-                                    </span>
+                                    <li>@activityLabels.GetValueOrDefault(act, act)</li>
                                 }
-                            </div>
+                            </ul>
                         }
 
-                        <div class="flex items-center gap-3 text-[11px] text-slate-400 mt-auto pt-2 border-t border-slate-100">
+                        <div class="wc-pk-card__foot">
                             @if (ratingScore > 0)
                             {
-                                <span class="text-emerald-700 font-semibold">★ @((int)ratingScore)/100</span>
+                                <span class="wc-pk-card__score"><i class="fa-solid fa-star" aria-hidden="true"></i> @((int)ratingScore)/100</span>
                             }
                             @if (park.Stats.AreaAcres > 0)
                             {
-                                if (ratingScore > 0) { <span class="text-slate-300">·</span> }
-                                <span><i class="fa-solid fa-expand text-[10px] mr-1"></i>@park.Stats.AreaAcres.ToString("N0") ac</span>
+                                <span><i class="fa-solid fa-expand" aria-hidden="true"></i> @park.Stats.AreaAcres.ToString("N0", CultureInfo.InvariantCulture) ac</span>
+                            }
+                            @if (!park.Filters.HasEntranceFee)
+                            {
+                                <span class="wc-pk-card__fee"><i class="fa-solid fa-ticket" aria-hidden="true"></i> Free</span>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(park.Stats.EntranceFeeDisplay))
+                            {
+                                <span class="wc-pk-card__fee"><i class="fa-solid fa-ticket" aria-hidden="true"></i> @park.Stats.EntranceFeeDisplay</span>
                             }
                             @if (park.Stats.VisitationRank > 0)
                             {
-                                <span class="text-slate-300 ml-auto">·</span>
                                 <span title="Ranked by annual visitors among 63 national parks">
+                                    <i class="fa-solid fa-users" aria-hidden="true"></i>
                                     @if (park.Stats.VisitationRank <= 5)
                                     {
-                                        <span class="text-amber-600 font-semibold">#@park.Stats.VisitationRank most visited</span>
+                                        <strong>#@park.Stats.VisitationRank most visited</strong>
                                     }
                                     else
                                     {
@@ -675,37 +614,15 @@
         </div>
 
         @* Sortable table view (hidden by default) *@
-        <div id="parks-table-wrap" class="hidden overflow-x-auto rounded-xl border border-slate-200">
-            <table class="w-full text-sm text-left">
-                <thead class="bg-slate-50 border-b border-slate-200">
+        <div id="parks-table-wrap" class="wc-table-wrap wc-pk-tablewrap" role="region" tabindex="0" aria-label="All national parks table" hidden>
+            <table class="wc-table wc-pk-idxtable">
+                <caption class="wc-sr">All U.S. national parks. Select a column heading to sort.</caption>
+                <thead>
                     <tr>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="name">
-                            Park <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="state">
-                            State <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="region">
-                            Region <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="activities">
-                            Activities <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="fee">
-                            Fee <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="area">
-                            Acres <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="rating">
-                            Rating <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="rank">
-                            Visitation <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
-                        <th class="sort-th px-4 py-3 font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap" data-col="season">
-                            Best Season <i class="fa-solid fa-sort text-slate-300 text-xs ml-1"></i>
-                        </th>
+                        @foreach (var (col, label) in new[] { ("name", "Park"), ("state", "State"), ("region", "Region"), ("activities", "Activities"), ("fee", "Fee"), ("area", "Acres"), ("rating", "Rating"), ("rank", "Visitation"), ("season", "Best Season") })
+                        {
+                            <th scope="col" class="sort-th" data-col="@col"><button type="button" class="wc-pk-sortbtn">@label <i class="fa-solid fa-sort wc-pk-sorti" aria-hidden="true"></i></button></th>
+                        }
                     </tr>
                 </thead>
                 <tbody id="parks-tbody">
@@ -730,7 +647,7 @@
                                 .ToList();
                         }
                         var seasonSortValue = GetSeasonSortValue(bestSeasons);
-                        <tr class="park-row border-b border-slate-100 hover:bg-green-50 transition"
+                        <tr class="park-row"
                             data-name="@park.Name.ToLowerInvariant() @park.Location.State.ToLowerInvariant()"
                             data-state="@park.Location.State"
                             data-region="@park.Location.Region"
@@ -748,81 +665,72 @@
                             data-activity-count="@activityCount"
                             data-season-sort="@seasonSortValue"
                             data-season-label="@(string.Join(", ", bestSeasons.Select(s => seasonLabels.GetValueOrDefault(s, s))))">
-                            <td class="px-4 py-3">
-                                <a href="/national-parks/@park.Slug"
-                                   class="font-semibold text-slate-900 hover:text-green-800 transition">@park.Name</a>
-                            </td>
-                            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">@park.Location.State</td>
-                            <td class="px-4 py-3 text-slate-500 whitespace-nowrap">@park.Location.Region</td>
-                            <td class="px-4 py-3">
-                                <div class="flex flex-wrap gap-1">
+                            <th scope="row"><a href="/national-parks/@park.Slug">@park.Name</a></th>
+                            <td class="wc-pk-nowrap">@park.Location.State</td>
+                            <td class="wc-pk-nowrap wc-pk-muted">@park.Location.Region</td>
+                            <td>
+                                <ul class="wc-pk-card__tags" role="list">
                                     @foreach (var act in topActivities)
                                     {
-                                        <span class="text-[11px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full whitespace-nowrap">
-                                            @activityLabels.GetValueOrDefault(act, act)
-                                        </span>
+                                        <li>@activityLabels.GetValueOrDefault(act, act)</li>
                                     }
                                     @if (activityCount > topActivities.Count)
                                     {
-                                        <span class="text-[11px] bg-green-50 text-green-700 px-2 py-0.5 rounded-full whitespace-nowrap">
-                                            +@(activityCount - topActivities.Count)
-                                        </span>
+                                        <li class="is-more">+@(activityCount - topActivities.Count)</li>
                                     }
-                                </div>
+                                </ul>
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="wc-pk-nowrap">
                                 @if (park.Filters.HasEntranceFee)
                                 {
-                                    <span class="text-slate-700">@(string.IsNullOrWhiteSpace(park.Stats.EntranceFeeDisplay) ? "Fee" : park.Stats.EntranceFeeDisplay)</span>
+                                    @(string.IsNullOrWhiteSpace(park.Stats.EntranceFeeDisplay) ? "Fee" : park.Stats.EntranceFeeDisplay)
                                 }
                                 else
                                 {
-                                    <span class="text-green-700 font-medium">Free</span>
+                                    <strong>Free</strong>
                                 }
                             </td>
-                            <td class="px-4 py-3 text-slate-500 whitespace-nowrap">
-                                @(park.Stats.AreaAcres > 0 ? park.Stats.AreaAcres.ToString("N0") + " ac" : "—")
+                            <td class="wc-num wc-pk-nowrap">
+                                @(park.Stats.AreaAcres > 0 ? park.Stats.AreaAcres.ToString("N0", CultureInfo.InvariantCulture) + " ac" : "—")
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="wc-pk-nowrap">
                                 @if (tblRatingRank > 0)
                                 {
-                                    <span class="text-emerald-700 font-semibold">@tblRatingScore</span>
-                                    <span class="text-slate-400 text-[11px] ml-1">#@tblRatingRank</span>
+                                    <strong>@tblRatingScore</strong>
+                                    <span class="wc-pk-muted">#@tblRatingRank</span>
                                 }
                                 else
                                 {
-                                    <span class="text-slate-400">—</span>
+                                    <span class="wc-pk-muted">—</span>
                                 }
                             </td>
-                            <td class="px-4 py-3 text-slate-500 text-center">
+                            <td class="wc-num">
                                 @(park.Stats.VisitationRank > 0 ? "#" + park.Stats.VisitationRank : "—")
                             </td>
-                            <td class="px-4 py-3">
+                            <td>
                                 @if (bestSeasons.Count > 0)
                                 {
-                                    <div class="flex flex-wrap gap-1">
+                                    <ul class="wc-pk-card__tags" role="list">
                                         @foreach (var season in bestSeasons)
                                         {
                                             var seasonDetails = park.Seasons.FirstOrDefault(s => string.Equals(s.Season, season, StringComparison.OrdinalIgnoreCase));
                                             var seasonTitle = seasonDetails != null
                                                 ? string.Join(" | ", new[] { seasonDetails.Months, seasonDetails.CrowdLevel, seasonDetails.Verdict }.Where(v => !string.IsNullOrWhiteSpace(v)))
                                                 : null;
-                                            <span class="text-[11px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full whitespace-nowrap">
-                                                @if (!string.IsNullOrWhiteSpace(seasonTitle))
-                                                {
-                                                    <span title="@seasonTitle">@seasonLabels.GetValueOrDefault(season, season)</span>
-                                                }
-                                                else
-                                                {
-                                                    @seasonLabels.GetValueOrDefault(season, season)
-                                                }
-                                            </span>
+                                            if (!string.IsNullOrWhiteSpace(seasonTitle))
+                                            {
+                                                <li title="@seasonTitle">@seasonLabels.GetValueOrDefault(season, season)</li>
+                                            }
+                                            else
+                                            {
+                                                <li>@seasonLabels.GetValueOrDefault(season, season)</li>
+                                            }
                                         }
-                                    </div>
+                                    </ul>
                                 }
                                 else
                                 {
-                                    <span class="text-slate-400">—</span>
+                                    <span class="wc-pk-muted">—</span>
                                 }
                             </td>
                         </tr>
@@ -831,37 +739,37 @@
             </table>
         </div>
 
-        <div id="parks-no-results" class="hidden py-24 text-center">
-            <i class="fa-solid fa-tree text-4xl text-slate-200 mb-4 block"></i>
-            <p class="text-slate-500 text-lg font-medium mb-2">No parks match your filters</p>
-            <p class="text-slate-400 text-sm mb-6">Try adjusting your search or removing some filters.</p>
-            <button onclick="clearAllFilters()"
-                    class="px-5 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg transition">
-                Clear all filters
-            </button>
+        <div id="parks-no-results" class="wc-pk-empty" hidden>
+            <i class="fa-solid fa-tree" aria-hidden="true"></i>
+            <p class="wc-pk-empty__t">No parks match your filters</p>
+            <p>Try adjusting your search or removing some filters.</p>
+            <button type="button" onclick="clearAllFilters()" class="wc-btn wc-btn--primary">Clear all filters</button>
         </div>
     </div>
-
-    <aside class="article-sidebar hidden xl:block shrink-0" aria-label="Explore more">
-        <div class="sidebar-content">
-            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-        </div>
-    </aside>
+</div>
+</div>
 </article>
 
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
+    <div class="sidebar-content">
+        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+    </div>
+</aside>
+</div>
 
-<div id="filter-drawer-overlay" class="hidden fixed inset-0 z-40 bg-black/40" aria-hidden="true"></div>
-<div id="filter-drawer" class="hidden fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-2xl shadow-2xl max-h-[80vh] overflow-y-auto lg:hidden">
-    <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 sticky top-0 bg-white">
-        <span class="font-bold text-slate-900">Filters</span>
-        <button id="filter-drawer-close" class="text-slate-500 hover:text-slate-800 p-1">
-            <i class="fa-solid fa-xmark text-lg"></i>
+
+<div id="filter-drawer-overlay" class="wc-pk-overlay" hidden aria-hidden="true"></div>
+<div id="filter-drawer" class="wc-pk-drawer" role="dialog" aria-modal="true" aria-labelledby="filter-drawer-title" hidden>
+    <div class="wc-pk-drawer__head">
+        <h2 id="filter-drawer-title" class="wc-pk-filters__title"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filters</h2>
+        <button id="filter-drawer-close" type="button" class="wc-pk-iconbtn" aria-label="Close filters">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
     </div>
-    <div class="px-5 py-4 space-y-6">
-        <div>
-            <label for="filter-state-mobile" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">State</label>
-            <select id="filter-state-mobile" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-green-600">
+    <div class="wc-pk-drawer__body">
+        <div class="wc-pk-fgroup">
+            <label for="filter-state-mobile" class="wc-pk-fgroup__k">State</label>
+            <select id="filter-state-mobile" class="wc-select wc-pk-select">
                 <option value="">All states</option>
                 @foreach (var state in allStates)
                 {
@@ -873,61 +781,51 @@
         {
             @if (allSeasons.Count > 0)
             {
-                <div>
-                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Best Season</p>
-                    <div class="flex flex-wrap gap-2">
+                <fieldset class="wc-pk-fgroup">
+                    <legend class="wc-pk-fgroup__k">Best Season</legend>
+                    <div class="wc-pk-pills">
                         @foreach (var season in allSeasons)
                         {
-                            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-full text-sm cursor-pointer has-[:checked]:bg-green-700 has-[:checked]:border-green-700 has-[:checked]:text-white transition">
-                                <input type="checkbox" class="filter-season-mobile sr-only" value="@season" />
+                            <label class="wc-pk-pill">
+                                <input type="checkbox" class="filter-season-mobile wc-sr" value="@season" />
                                 @seasonLabels.GetValueOrDefault(season, season)
                             </label>
                         }
                     </div>
-                </div>
+                </fieldset>
             }
-            <div>
-                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Activities</p>
-                <div class="flex flex-wrap gap-2">
+            <fieldset class="wc-pk-fgroup">
+                <legend class="wc-pk-fgroup__k">Activities</legend>
+                <div class="wc-pk-pills">
                     @foreach (var act in allActivities)
                     {
-                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-full text-sm cursor-pointer has-[:checked]:bg-green-700 has-[:checked]:border-green-700 has-[:checked]:text-white transition">
-                            <input type="checkbox" class="filter-activity-mobile sr-only" value="@act" />
+                        <label class="wc-pk-pill">
+                            <input type="checkbox" class="filter-activity-mobile wc-sr" value="@act" />
                             @activityLabels.GetValueOrDefault(act, act)
                         </label>
                     }
                 </div>
-            </div>
+            </fieldset>
         }
-        <div>
-            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Admission</p>
+        <fieldset class="wc-pk-fgroup">
+            <legend class="wc-pk-fgroup__k">Admission</legend>
             @if (maxEntranceFee > 0)
             {
-                <div class="mb-4">
-                    <div class="flex items-center justify-between gap-3 mb-2">
-                        <span class="text-sm text-slate-700">Max entrance fee</span>
-                        <span id="fee-range-value-mobile" class="text-sm font-semibold text-green-700">Any</span>
+                <div class="wc-pk-range__item">
+                    <div class="wc-pk-range__head">
+                        <label for="filter-fee-max-mobile">Max entrance fee</label>
+                        <span id="fee-range-value-mobile" class="wc-pk-range__v">Any</span>
                     </div>
-                    <input type="range"
-                           id="filter-fee-max-mobile"
-                           min="0"
-                           max="@maxEntranceFee"
-                           value="@maxEntranceFee"
-                           step="1"
-                           class="w-full accent-green-700 cursor-pointer" />
-                    <div class="mt-1 flex justify-between text-[11px] text-slate-400">
-                        <span>Free</span>
-                        <span>$@maxEntranceFee</span>
-                    </div>
+                    <input type="range" id="filter-fee-max-mobile" min="0" max="@maxEntranceFee" value="@maxEntranceFee" step="1" class="wc-pk-range" />
+                    <div class="wc-pk-range__ends"><span>Free</span><span>$@maxEntranceFee</span></div>
                 </div>
             }
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="filter-free-mobile" class="accent-green-700 w-4 h-4" />
-                <span class="text-sm text-slate-700">Free admission only</span>
+            <label class="wc-pk-check">
+                <input type="checkbox" id="filter-free-mobile" />
+                <span>Free admission only</span>
             </label>
-        </div>
-        <button onclick="applyMobileFilters(); closeFilterDrawer()"
-                class="w-full py-3 bg-green-700 hover:bg-green-800 text-white font-semibold rounded-xl transition">
+        </fieldset>
+        <button type="button" onclick="applyMobileFilters(); closeFilterDrawer()" class="wc-btn wc-btn--primary wc-btn--block">
             Apply Filters
         </button>
     </div>
@@ -952,7 +850,7 @@
     function makeIcon(small) {
         const sz = small ? 22 : 28;
         return L.divIcon({
-            html: '<div style="background:#166534;color:#fff;border-radius:50%;width:' + sz + 'px;height:' + sz + 'px;display:flex;align-items:center;justify-content:center;font-size:' + (small ? 9 : 11) + 'px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"><i class="fa-solid fa-tree"></i></div>',
+            html: '<div style="background:#1F3BB3;color:#fff;border-radius:50%;width:' + sz + 'px;height:' + sz + 'px;display:flex;align-items:center;justify-content:center;font-size:' + (small ? 9 : 11) + 'px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"><i class="fa-solid fa-tree"></i></div>',
             className: '',
             iconSize: [sz, sz],
             iconAnchor: [sz / 2, sz / 2]
@@ -961,16 +859,16 @@
 
     function makePopup(p) {
         return '<strong style="font-size:13px">' + p.name + '</strong>' +
-            '<br><span style="font-size:11px;color:#64748b">' + p.state + '</span>' +
-            '<br><a href="/national-parks/' + p.slug + '" style="font-size:12px;color:#166534;font-weight:600">View park →</a>';
+            '<br><span style="font-size:13px;color:#5B6472">' + p.state + '</span>' +
+            '<br><a href="/national-parks/' + p.slug + '" style="font-size:13px;color:#1F3BB3;font-weight:600;text-decoration:none">View park →</a>';
     }
 
     function initMap() {
         const fallback = document.getElementById('parks-map-fallback');
         const mapCanvas = document.getElementById('parks-index-map');
         if (typeof window.L === 'undefined') {
-            mapCanvas.classList.add('hidden');
-            fallback.classList.remove('hidden');
+            mapCanvas.hidden = true;
+            fallback.hidden = false;
             return;
         }
 
@@ -986,7 +884,7 @@
         const tiles = L.tileLayer(tileUrl, tileOpts);
         let tileErrors = 0;
         tiles.on('tileerror', function () {
-            if (++tileErrors >= 4) { mapCanvas.classList.add('hidden'); fallback.classList.remove('hidden'); }
+            if (++tileErrors >= 4) { mapCanvas.hidden = true; fallback.hidden = false; }
         });
         tiles.addTo(indexMap);
 
@@ -1057,7 +955,8 @@
     document.getElementById('map-toggle-btn').addEventListener('click', function () {
         mapVisible = !mapVisible;
         const wrap = document.getElementById('parks-map-wrap');
-        wrap.classList.toggle('hidden', !mapVisible);
+        wrap.hidden = !mapVisible;
+        this.setAttribute('aria-expanded', String(mapVisible));
         document.getElementById('map-toggle-label').textContent = mapVisible ? 'Hide Map' : 'Show Map';
 
         if (mapVisible) {
@@ -1125,7 +1024,7 @@
 
         document.querySelectorAll('.park-card').forEach(function (card) {
             const show = matchesFilters(card);
-            card.classList.toggle('hidden', !show);
+            card.hidden = !show;
             if (show) visible++;
 
             const slug = card.dataset.id || '';
@@ -1136,16 +1035,16 @@
         });
 
         document.querySelectorAll('.park-row').forEach(function (row) {
-            row.classList.toggle('hidden', !matchesFilters(row));
+            row.hidden = !matchesFilters(row);
         });
 
         const label = visible + ' of ' + total + ' parks';
         document.getElementById('parks-counter').textContent = label;
-        document.getElementById('parks-no-results').classList.toggle('hidden', visible > 0);
+        document.getElementById('parks-no-results').hidden = visible > 0;
 
         const hasSubScoreFilter = Object.values(state.subScores).some(function (v) { return v > 0; });
         const hasFilters = state.search || state.states || state.regions.length || state.seasons.length || state.activities.length || state.landscapes.length || state.free || state.noReservation || state.maxFee < DEFAULT_MAX_FEE || state.minScore > 0 || hasSubScoreFilter;
-        document.getElementById('clear-filters-btn').classList.toggle('hidden', !hasFilters);
+        document.getElementById('clear-filters-btn').hidden = !hasFilters;
     }
 
     window.clearAllFilters = function () {
@@ -1270,14 +1169,15 @@
 
     // ── Mobile drawer ────────────────────────────────────────────────────
     function openFilterDrawer() {
-        document.getElementById('filter-drawer').classList.remove('hidden');
-        document.getElementById('filter-drawer-overlay').classList.remove('hidden');
+        document.getElementById('filter-drawer').hidden = false;
+        document.getElementById('filter-drawer-overlay').hidden = false;
+        document.getElementById('filter-drawer-close').focus();
         document.body.style.overflow = 'hidden';
     }
 
     window.closeFilterDrawer = function () {
-        document.getElementById('filter-drawer').classList.add('hidden');
-        document.getElementById('filter-drawer-overlay').classList.add('hidden');
+        document.getElementById('filter-drawer').hidden = true;
+        document.getElementById('filter-drawer-overlay').hidden = true;
         document.body.style.overflow = '';
     };
 
@@ -1339,19 +1239,15 @@
         const tableBtn = document.getElementById('view-table-btn');
 
         if (view === 'cards') {
-            grid.classList.remove('hidden');
-            tableWrap.classList.add('hidden');
-            cardBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
-            cardBtn.classList.remove('text-slate-500', 'hover:text-slate-800');
-            tableBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
-            tableBtn.classList.add('text-slate-500', 'hover:text-slate-800');
+            grid.hidden = false;
+            tableWrap.hidden = true;
+            cardBtn.setAttribute('aria-pressed', 'true');
+            tableBtn.setAttribute('aria-pressed', 'false');
         } else {
-            grid.classList.add('hidden');
-            tableWrap.classList.remove('hidden');
-            tableBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
-            tableBtn.classList.remove('text-slate-500', 'hover:text-slate-800');
-            cardBtn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
-            cardBtn.classList.add('text-slate-500', 'hover:text-slate-800');
+            grid.hidden = true;
+            tableWrap.hidden = false;
+            tableBtn.setAttribute('aria-pressed', 'true');
+            cardBtn.setAttribute('aria-pressed', 'false');
         }
     };
 
@@ -1418,11 +1314,14 @@
             }
 
             // Update sort icons
-            document.querySelectorAll('.sort-th i').forEach(function (icon) {
-                icon.className = 'fa-solid fa-sort text-slate-300 text-xs ml-1';
+            document.querySelectorAll('.sort-th').forEach(function (h) {
+                h.removeAttribute('aria-sort');
+                const i = h.querySelector('i');
+                if (i) i.className = 'fa-solid fa-sort wc-pk-sorti';
             });
+            th.setAttribute('aria-sort', sortAsc ? 'ascending' : 'descending');
             const icon = th.querySelector('i');
-            if (icon) icon.className = 'fa-solid fa-sort-' + (sortAsc ? 'up' : 'down') + ' text-green-700 text-xs ml-1';
+            if (icon) icon.className = 'fa-solid fa-sort-' + (sortAsc ? 'up' : 'down') + ' wc-pk-sorti is-on';
 
             // Sort rows
             const tbody = document.getElementById('parks-tbody');
@@ -1491,7 +1390,7 @@
             const icon = this.querySelector('i');
             const expanded = this.getAttribute('aria-expanded') === 'true';
 
-            body.classList.toggle('hidden', expanded);
+            body.hidden = expanded;
             this.setAttribute('aria-expanded', String(!expanded));
             icon.style.transform = expanded ? 'rotate(180deg)' : '';
         });
@@ -1502,11 +1401,11 @@
         btn.addEventListener('click', function () {
             const group = this.closest('[data-filter-group]');
             const extras = group.querySelectorAll('.filter-extra');
-            const allShown = !extras[0].classList.contains('hidden');
+            const allShown = !extras[0].hidden;
             const total = parseInt(this.dataset.total, 10);
             const visible = parseInt(this.dataset.visible, 10);
 
-            extras.forEach(function (el) { el.classList.toggle('hidden', allShown); });
+            extras.forEach(function (el) { el.hidden = allShown; });
             this.textContent = allShown
                 ? '+ ' + (total - visible) + ' more'
                 : 'Show less';

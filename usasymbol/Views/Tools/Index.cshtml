@@ -1,194 +1,181 @@
+@using USASymbol.Models.ViewModels.Wc
 @{
     Layout = "_Layout";
-    ViewData["BodyClass"] = "tools-surface";
+    ViewData["Wc"] = true;
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/tools.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-hubs.css" asp-append-version="true" />
 }
 
-<div class="tl-page">
-    <section class="tl-hero">
-        <div class="tl-shell">
-            <nav class="tl-breadcrumb" aria-label="Breadcrumb">
-                <a href="/">Home</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span aria-current="page">Tools</span>
-            </nav>
-            <p class="tl-eyebrow"><span></span> Tools</p>
-            <h1>Handy tools for <em>exploring the states.</em></h1>
-            <p class="tl-lede">
-                Small, free utilities that use the same state and location data behind USA
-                Symbol — no sign-up required. More tools are on the way.
-            </p>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Tools") })
+</div>
+
+<section class="wc-container hb-head hb-head--tools">
+    <h1>Handy tools for exploring the states.</h1>
+    <p class="wc-lead">Small, free utilities that use the same state and location data behind USA Symbol. No sign-up required. More tools are on the way.</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content hb-groups">
+            <section class="hb-group" aria-labelledby="tl-move-h">
+                <h2 id="tl-move-h">Move &amp; money</h2>
+                <p class="hb-group__sub">Planning a move or comparing pay? Start here.</p>
+                <ul class="hb-cards" role="list">
+                    <li>
+                        <a class="hb-card" href="/tools/take-home-pay-by-state">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-calculator"></i></span>
+                            <span class="hb-card__title">Take-Home Pay by State</span>
+                            <span class="hb-card__text">See what your salary, or a job's real pay, leaves you after taxes and rent in every state.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/where-should-we-move">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-user-group"></i></span>
+                            <span class="hb-card__title">Where Should We Move?</span>
+                            <span class="hb-card__text">You and your partner each set priorities, then see which states suit you both.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="hb-group" aria-labelledby="tl-look-h">
+                <h2 id="tl-look-h">Look up a place</h2>
+                <p class="hb-group__sub">Quick answers about ZIP codes, counties, people and phones.</p>
+                <ul class="hb-cards" role="list">
+                    <li>
+                        <a class="hb-card" href="/tools/zip-code-lookup">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass-location"></i></span>
+                            <span class="hb-card__title">ZIP Code Lookup</span>
+                            <span class="hb-card__text">Enter any ZIP code to find its city, county, state and flag.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/county-finder">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-map-location-dot"></i></span>
+                            <span class="hb-card__title">County Finder</span>
+                            <span class="hb-card__text">Find which county a ZIP code or city belongs to.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/population-lookup">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-people-group"></i></span>
+                            <span class="hb-card__title">Population Lookup</span>
+                            <span class="hb-card__text">Look up the population of any ZIP code or city.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/area-code-lookup">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-phone"></i></span>
+                            <span class="hb-card__title">Area Code Lookup</span>
+                            <span class="hb-card__text">Find the state and main cities for any telephone area code.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/timezone-finder">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-clock"></i></span>
+                            <span class="hb-card__title">Time Zone Finder</span>
+                            <span class="hb-card__text">Find a state or ZIP code's time zone, with UTC offsets.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/state-abbreviation-finder">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-flag-usa"></i></span>
+                            <span class="hb-card__title">State Abbreviation Finder</span>
+                            <span class="hb-card__text">Any state's two-letter postal code, or the state behind a code.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+            <section class="hb-group" aria-labelledby="tl-travel-h">
+                <h2 id="tl-travel-h">Distance &amp; travel</h2>
+                <p class="hb-group__sub">Measure the miles and find somewhere to go.</p>
+                <ul class="hb-cards" role="list">
+                    <li>
+                        <a class="hb-card" href="/tools/distance-calculator">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-ruler"></i></span>
+                            <span class="hb-card__title">ZIP Code Distance Calculator</span>
+                            <span class="hb-card__text">Straight-line distance between two ZIP codes in miles and kilometers.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/nearest-national-parks">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-tree"></i></span>
+                            <span class="hb-card__title">Nearest National Park Finder</span>
+                            <span class="hb-card__text">The closest national parks to any ZIP code, with map links.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="hb-group" aria-labelledby="tl-learn-h">
+                <h2 id="tl-learn-h">Learn</h2>
+                <p class="hb-group__sub">Study tools for students and teachers.</p>
+                <ul class="hb-cards" role="list">
+                    <li>
+                        <a class="hb-card" href="/tools/state-capital-flashcards">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-clone"></i></span>
+                            <span class="hb-card__title">State Capital Flashcards</span>
+                            <span class="hb-card__text">Practice all 50 capitals with a free flip-card trainer.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="hb-group" aria-labelledby="tl-gen-h">
+                <h2 id="tl-gen-h">Generators</h2>
+                <p class="hb-group__sub">Real places and sample data for testing and games.</p>
+                <ul class="hb-cards" role="list">
+                    <li>
+                        <a class="hb-card" href="/tools/random-zip-code-generator">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-envelope-open-text"></i></span>
+                            <span class="hb-card__title">Random ZIP Code Generator</span>
+                            <span class="hb-card__text">Real ZIP codes with city and state. Filter, copy or download.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/random-city-generator">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-city"></i></span>
+                            <span class="hb-card__title">Random City &amp; State Generator</span>
+                            <span class="hb-card__text">Real U.S. cities with their state. Filter, copy or download.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-card" href="/tools/random-address-generator">
+                            <span class="hb-card__icon" aria-hidden="true"><i class="fa-solid fa-house"></i></span>
+                            <span class="hb-card__title">Random Address Generator</span>
+                            <span class="hb-card__text">A non-deliverable sample address for testing, QA or demos.</span>
+                            <span class="hb-card__cta">Open tool <span aria-hidden="true">→</span></span>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            <p class="hb-soon">More free tools are coming soon.</p>
         </div>
-    </section>
+    </article>
 
-    <article class="tl-shell page-shell-2col">
-    <section class="article-content min-w-0">
-        <section class="tl-group" aria-labelledby="tl-pop-h">
-            <div class="tl-group-head">
-                <span class="tl-group-icon"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
-                <div><h2 id="tl-pop-h">Popular</h2><p>The tools people open most.</p></div>
-            </div>
-            <div class="tl-grid tl-grid-3">
-                <a class="tl-tool-card" href="/tools/take-home-pay-by-state">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-calculator" aria-hidden="true"></i></span>
-                    <h3>Take-Home Pay by State</h3>
-                    <p>See what your salary, or a job's real pay, leaves you after taxes and rent in every state.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/zip-code-lookup">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-magnifying-glass-location" aria-hidden="true"></i></span>
-                    <h3>ZIP Code Lookup</h3>
-                    <p>Enter any ZIP code to find its city, county, state and flag.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/distance-calculator">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-ruler" aria-hidden="true"></i></span>
-                    <h3>ZIP Code Distance Calculator</h3>
-                    <p>Straight-line distance between two ZIP codes in miles and kilometers.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-            </div>
-        </section>
-
-        <section class="tl-group" aria-labelledby="tl-g0-h">
-            <div class="tl-group-head">
-                <span class="tl-group-icon"><i class="fa-solid fa-suitcase-rolling" aria-hidden="true"></i></span>
-                <div><h2 id="tl-g0-h">Move &amp; money</h2><p>Planning a move or comparing pay? Start here.</p></div>
-            </div>
-            <div class="tl-grid">
-                <a class="tl-tool-card" href="/tools/take-home-pay-by-state">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-calculator" aria-hidden="true"></i></span>
-                    <h3>Take-Home Pay by State</h3>
-                    <p>See what your salary, or a job's real pay, leaves you after taxes and rent in every state.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/where-should-we-move">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span>
-                    <h3>Where Should We Move?</h3>
-                    <p>You and your partner each set priorities, then see which states suit you both.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-            </div>
-        </section>
-
-        <section class="tl-group" aria-labelledby="tl-g1-h">
-            <div class="tl-group-head">
-                <span class="tl-group-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
-                <div><h2 id="tl-g1-h">Look up a place</h2><p>Quick answers about ZIP codes, counties, people and phones.</p></div>
-            </div>
-            <div class="tl-grid">
-                <a class="tl-tool-card" href="/tools/zip-code-lookup">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-magnifying-glass-location" aria-hidden="true"></i></span>
-                    <h3>ZIP Code Lookup</h3>
-                    <p>Enter any ZIP code to find its city, county, state and flag.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/county-finder">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i></span>
-                    <h3>County Finder</h3>
-                    <p>Find which county a ZIP code or city belongs to.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/population-lookup">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-people-group" aria-hidden="true"></i></span>
-                    <h3>Population Lookup</h3>
-                    <p>Look up the population of any ZIP code or city.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/area-code-lookup">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-phone" aria-hidden="true"></i></span>
-                    <h3>Area Code Lookup</h3>
-                    <p>Find the state and main cities for any telephone area code.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/timezone-finder">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span>
-                    <h3>Time Zone Finder</h3>
-                    <p>Find a state or ZIP code's time zone, with UTC offsets.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/state-abbreviation-finder">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-flag-usa" aria-hidden="true"></i></span>
-                    <h3>State Abbreviation Finder</h3>
-                    <p>Any state's two-letter postal code, or the state behind a code.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-            </div>
-        </section>
-
-        <section class="tl-group" aria-labelledby="tl-g2-h">
-            <div class="tl-group-head">
-                <span class="tl-group-icon"><i class="fa-solid fa-route" aria-hidden="true"></i></span>
-                <div><h2 id="tl-g2-h">Distance &amp; travel</h2><p>Measure the miles and find somewhere to go.</p></div>
-            </div>
-            <div class="tl-grid">
-                <a class="tl-tool-card" href="/tools/distance-calculator">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-ruler" aria-hidden="true"></i></span>
-                    <h3>ZIP Code Distance Calculator</h3>
-                    <p>Straight-line distance between two ZIP codes in miles and kilometers.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/nearest-national-parks">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-tree" aria-hidden="true"></i></span>
-                    <h3>Nearest National Park Finder</h3>
-                    <p>The closest national parks to any ZIP code, with map links.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-            </div>
-        </section>
-
-        <section class="tl-group" aria-labelledby="tl-g3-h">
-            <div class="tl-group-head">
-                <span class="tl-group-icon"><i class="fa-solid fa-dice" aria-hidden="true"></i></span>
-                <div><h2 id="tl-g3-h">Generators</h2><p>Real places and sample data for testing and games.</p></div>
-            </div>
-            <div class="tl-grid">
-                <a class="tl-tool-card" href="/tools/random-zip-code-generator">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i></span>
-                    <h3>Random ZIP Code Generator</h3>
-                    <p>Real ZIP codes with city and state. Filter, copy or download.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/random-city-generator">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-city" aria-hidden="true"></i></span>
-                    <h3>Random City &amp; State Generator</h3>
-                    <p>Real U.S. cities with their state. Filter, copy or download.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-                <a class="tl-tool-card" href="/tools/random-address-generator">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-house" aria-hidden="true"></i></span>
-                    <h3>Random Address Generator</h3>
-                    <p>A non-deliverable sample address for testing, QA or demos.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-            </div>
-        </section>
-
-        <section class="tl-group" aria-labelledby="tl-g4-h">
-            <div class="tl-group-head">
-                <span class="tl-group-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
-                <div><h2 id="tl-g4-h">Learn</h2><p>Study tools for students and teachers.</p></div>
-            </div>
-            <div class="tl-grid">
-                <a class="tl-tool-card" href="/tools/state-capital-flashcards">
-                    <span class="tl-tool-icon"><i class="fa-solid fa-clone" aria-hidden="true"></i></span>
-                    <h3>State Capital Flashcards</h3>
-                    <p>Practice all 50 capitals with a free flip-card trainer.</p>
-                    <span class="tl-tool-cta">Open tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                </a>
-            </div>
-        </section>
-
-        <p class="tl-more-soon">More free tools are coming soon.</p>
-    </section>
-
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>

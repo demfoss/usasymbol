@@ -1,0 +1,139 @@
+@using USASymbol.Models.Content
+@model SoilSection
+@*
+    Soil profile (soil pages): horizon bands to scale with a depth ruler, one info row per horizon.
+    Bands reveal top-down when scrolled into view; hovering a band or a row highlights the pair.
+*@
+@{
+    static (int s, int e) ParseSoilDepth(string depthIn)
+    {
+        var d = depthIn.Replace("–", "-").Replace("—", "-").Trim();
+        if (d.EndsWith("+"))
+        {
+            int.TryParse(d.TrimEnd('+').Trim(), out int ss);
+            return (ss, ss + 20);
+        }
+        var parts = d.Split('-');
+        int.TryParse(parts[0].Trim(), out int start);
+        int end = start + 10;
+        if (parts.Length > 1) int.TryParse(parts[1].Trim(), out end);
+        return (start, end);
+    }
+    var item = Model;
+    var layers = item.Layers;
+    // 5 px per depth-inch; floor 52 px so thin transition layers stay legible
+    var pxPerIn = 5;
+    var minPx   = 100;
+    var parsedLayers = layers.Select((l, idx) =>
+    {
+        var (s, e) = ParseSoilDepth(l.DepthIn);
+        var px = Math.Max(minPx, Math.Max(2, e - s) * pxPerIn);
+        return new { Layer = l, Start = s, End = e, Px = px, Index = idx };
+    }).ToList();
+
+    // Cumulative px offsets for ruler tick positioning
+    var cumulPx = new List<int>();
+    var cumAcc = 0;
+    foreach (var pe in parsedLayers) { cumulPx.Add(cumAcc); cumAcc += pe.Px; }
+    var totalPx = cumAcc;
+    var lastPe  = parsedLayers.LastOrDefault();
+    var profileId = $"soil-profile-{item.Id}";
+
+}
+<div id="@profileId" class="wc-soil">
+    <div class="wc-soil__row">
+        <div class="wc-soil__left">
+            <div class="wc-soil__ruler" style="height:@(totalPx)px">
+                @for (var li = 0; li < parsedLayers.Count; li++)
+                {
+                    var pe = parsedLayers[li];
+                    <span class="wc-soil__tick@(li == 0 ? " is-first" : "")" style="top:@(cumulPx[li])px">@pe.Start"</span>
+                }
+                @if (lastPe != null)
+                {
+                    <span class="wc-soil__tick is-last">@lastPe.End"</span>
+                }
+            </div>
+            <div class="wc-soil__bands">
+                @for (var li = 0; li < parsedLayers.Count; li++)
+                {
+                    var pe = parsedLayers[li];
+                    <div class="wc-soil__band" style="height:@(pe.Px)px; background-color:@pe.Layer.ColorHex" data-idx="@pe.Index">@pe.Layer.Horizon</div>
+                }
+            </div>
+        </div>
+        <div class="wc-soil__info">
+            @for (var li = 0; li < parsedLayers.Count; li++)
+            {
+                var pe = parsedLayers[li];
+                <div class="wc-soil__layer" style="height:@(pe.Px)px" data-idx="@pe.Index">
+                    <div class="wc-soil__head">
+                        <span class="wc-soil__dot" style="background:@pe.Layer.ColorHex" aria-hidden="true"></span>
+                        <span class="wc-soil__name">@pe.Layer.Name</span>
+                        <span class="wc-soil__depth">@pe.Layer.DepthIn in</span>
+                    </div>
+                    <div class="wc-soil__texture">@pe.Layer.Texture</div>
+                    @if (!string.IsNullOrWhiteSpace(pe.Layer.Note))
+                    {
+                        <div class="wc-soil__note">@pe.Layer.Note</div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var root = document.getElementById("@profileId");
+    if (!root) return;
+    var bands = Array.from(root.querySelectorAll(".wc-soil__band"));
+    var infos  = Array.from(root.querySelectorAll(".wc-soil__layer"));
+
+    // Set staggered transitions in JS to avoid locale issues with decimal separators
+    bands.forEach(function (b, i) {
+        b.style.transition = "clip-path 0.6s " + (i * 0.18) + "s cubic-bezier(.4,0,.2,1), filter 0.2s";
+    });
+    infos.forEach(function (c, i) {
+        var d = (i * 0.18 + 0.1).toFixed(2);
+        c.style.transition = "opacity 0.4s " + d + "s ease, transform 0.4s " + d + "s ease";
+    });
+
+    function reveal() {
+        bands.forEach(function (b) { b.style.clipPath = "inset(0 0 0% 0)"; });
+        infos.forEach(function (c)  { c.style.opacity = "1"; c.style.transform = "translateX(0)"; });
+    }
+    function highlight(idx) {
+        bands.forEach(function (b) {
+            b.style.filter = b.dataset.idx == idx ? "brightness(1.18)" : "brightness(0.72)";
+        });
+        infos.forEach(function (c) {
+            var dot = c.querySelector(".wc-soil__dot");
+            if (dot) dot.style.transform = c.dataset.idx == idx ? "scale(1.5)" : "";
+        });
+    }
+    function unhighlight() {
+        bands.forEach(function (b) { b.style.filter = ""; });
+        infos.forEach(function (c) {
+            var dot = c.querySelector(".wc-soil__dot");
+            if (dot) dot.style.transform = "";
+        });
+    }
+    bands.forEach(function (b) {
+        b.addEventListener("mouseenter", function () { highlight(b.dataset.idx); });
+        b.addEventListener("mouseleave", unhighlight);
+    });
+    infos.forEach(function (c) {
+        c.addEventListener("mouseenter", function () { highlight(c.dataset.idx); });
+        c.addEventListener("mouseleave", unhighlight);
+    });
+
+    if ("IntersectionObserver" in window) {
+        var obs = new IntersectionObserver(function (entries) {
+            if (entries[0].isIntersecting) { reveal(); obs.disconnect(); }
+        }, { threshold: 0.1 });
+        obs.observe(root);
+    } else {
+        reveal();
+    }
+})();
+</script>

@@ -25,23 +25,22 @@
 
 @if (hasFaq)
 {
-    <div class="scroll-mt-32">
-        <div class="sv2-faq">
-            <h2 class="sv2-faq-title">Quick Answers</h2>
+    @* White Cube FAQ look (restyled in place 2026-12; same markup contract as Wc/_WcFaq). *@
+    <section class="wc-faq scroll-mt-32" aria-labelledby="faq-quick-answers">
+        <h2 id="faq-quick-answers" class="wc-faq__title">Quick Answers</h2>
 
-            @foreach (var faq in faqs)
-            {
-                <details>
-                    <summary>
-                        <span>@faq.Question</span>
-                        <span class="sv2-faq-mark" aria-hidden="true"></span>
-                    </summary>
+        @foreach (var faq in faqs)
+        {
+            <details>
+                <summary>
+                    <span>@faq.Question</span>
+                    <span class="wc-faq__icon" aria-hidden="true"></span>
+                </summary>
 
-                    <div class="sv2-faq-answer">
-                        @faq.Answer.RenderMarkdown()
-                    </div>
-                </details>
-            }
-        </div>
-    </div>
+                <div class="wc-faq__a">
+                    @faq.Answer.RenderMarkdown()
+                </div>
+            </details>
+        }
+    </section>
 }

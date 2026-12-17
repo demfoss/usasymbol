@@ -75,6 +75,8 @@ public sealed class StateLivingService : IStateLivingService
 
     public async Task<StateLivingViewModel?> GetAsync(string stateSlug)
     {
+        // Template text (FAQ answers, pros/cons, stat tiles) is always en-US, whatever the server culture.
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         var state = await _stateService.GetStateBySlugAsync(stateSlug);
         if (state is null)
             return null;
@@ -197,6 +199,8 @@ public sealed class StateLivingService : IStateLivingService
 
     public async Task<StateLivingHubViewModel> GetHubAsync()
     {
+        // Template text (FAQ answers, pros/cons, stat tiles) is always en-US, whatever the server culture.
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         var states = (await _stateService.GetAllStatesAsync())
             .Where(state => !string.Equals(state.Abbreviation, "DC", StringComparison.OrdinalIgnoreCase))
             .OrderBy(state => state.Name)
@@ -306,14 +310,15 @@ public sealed class StateLivingService : IStateLivingService
         var photos = new List<StateLivingPhotoViewModel>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // One photo per park first (hero), then extra photos, so several parks all get shown.
+        foreach (var park in parks)
+            Add(park.Media.HeroImage, park.Media.HeroAlt, park.Media.HeroCredit, park);
         foreach (var park in parks)
         {
-            Add(park.Media.HeroImage, park.Media.HeroAlt, park.Media.HeroCredit, park);
             foreach (var highlight in park.Media.Highlights)
                 Add(highlight.Image, highlight.Alt, highlight.Credit, park);
             foreach (var attraction in park.BestThingsToSeeItems)
                 Add(attraction.Image, attraction.Alt, attraction.Credit, park);
-
             if (photos.Count >= 4)
                 break;
         }

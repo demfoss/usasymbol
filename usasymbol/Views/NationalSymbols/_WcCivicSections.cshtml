@@ -1,0 +1,147 @@
+@model USASymbol.Models.ViewModels.PageDetailViewModel
+@using USASymbol.Extensions
+@using USASymbol.Models.Content
+@inject IImageUrlService Images
+@*
+    Civic guide sections in White Cube markup (replaces the legacy Pages/_Sections on /national-symbols/{constitution,
+    declaration-of-independence,bill-of-rights,capital,holidays,pledge-and-creed}). Same order as before:
+    section [figure, prose, document reader, table], quote after the 1st section, timeline + big stat after the 2nd.
+*@
+@{
+    var content = Model.Content;
+    var sections = (content?.Sections ?? new List<PageSection>()).Where(s => s.Id != "table-intro").ToList();
+    var assets = (Model as IHasVisualAssets)?.VisualAssets ?? content?.VisualAssets ?? new List<VisualAsset>();
+}
+@for (var si = 0; si < sections.Count; si++)
+{
+    var sect = sections[si];
+    var sid = string.IsNullOrWhiteSpace(sect.Id) ? $"section-{si + 1}" : sect.Id;
+    var sectAssets = assets.Where(a => !string.IsNullOrWhiteSpace(a.Src) && string.Equals(a.Section, sect.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+    <section id="@sid" class="wcsl-section" aria-labelledby="@(sid)-h">
+        @if (!string.IsNullOrWhiteSpace(sect.Title))
+        {
+            <h2 id="@(sid)-h" class="wc-h2">@sect.Title</h2>
+        }
+        @foreach (var a in sectAssets)
+        {
+            <figure class="wcsl-figure @(string.Equals(a.Layout, "right", StringComparison.OrdinalIgnoreCase) ? "wcsl-figure--right" : "wcsl-figure--wide")">
+                <img src="@Images.Card(a.Src)" alt="@a.Alt" loading="lazy" decoding="async" />
+                @if (!string.IsNullOrWhiteSpace(a.Caption))
+                {
+                    <figcaption>@a.Caption</figcaption>
+                }
+            </figure>
+        }
+        @if (sect.Paragraphs?.Any() == true || sect.ListItems?.Any() == true || sect.Facts?.Any() == true)
+        {
+            <div class="wc-prose">
+                @foreach (var p in sect.Paragraphs ?? new List<string>())
+                {
+                    <p>@p.RenderAutoLinks()</p>
+                }
+                @if (sect.ListItems?.Any() == true)
+                {
+                    <ul>@foreach (var li in sect.ListItems) {<li>@li.RenderMarkdown()</li>}</ul>
+                }
+                @if (sect.Facts?.Any() == true)
+                {
+                    <ul>@foreach (var f in sect.Facts) {<li>@f.RenderMarkdown()</li>}</ul>
+                }
+            </div>
+        }
+        @if (string.Equals(sect.Style, "document-reader", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(sect.DocumentText))
+        {
+            var docId = $"doc-{sid}";
+            <div class="wcns-doc" data-wcns-doc>
+                <div class="wcns-doc__head">
+                    <span class="wcns-doc__label"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Primary source transcript</span>
+                    <span class="wcns-doc__actions">
+                        <button type="button" class="wc-btn" aria-expanded="false" aria-controls="@docId" data-wcns-expand><i class="fa-solid fa-expand" aria-hidden="true"></i> <span>Show full text</span></button>
+                        <button type="button" class="wc-btn" data-wc-copy="#@docId"><i class="fa-regular fa-copy" aria-hidden="true"></i> <span>Copy text</span></button>
+                    </span>
+                </div>
+                <div id="@docId" class="wcns-doc__body" tabindex="0" role="region" aria-label="@(sect.Title ?? "Document") transcript"><pre>@sect.DocumentText.Trim()</pre></div>
+                @if (!string.IsNullOrWhiteSpace(sect.DocumentNote) || !string.IsNullOrWhiteSpace(sect.DocumentSourceUrl))
+                {
+                    <p class="wcns-doc__foot">
+                        @if (!string.IsNullOrWhiteSpace(sect.DocumentNote)) { <span>@sect.DocumentNote</span> }
+                        @if (!string.IsNullOrWhiteSpace(sect.DocumentSourceUrl))
+                        {
+                            <a href="@sect.DocumentSourceUrl" target="_blank" rel="noopener noreferrer">@(string.IsNullOrWhiteSpace(sect.DocumentSourceName) ? "Source transcript" : sect.DocumentSourceName)<span class="wc-sr"> (opens in a new tab)</span></a>
+                        }
+                    </p>
+                }
+            </div>
+        }
+        @if (sect.Subsections?.Any() == true)
+        {
+            <div class="wcsl-subs">
+                @foreach (var sub in sect.Subsections)
+                {
+                    <div class="wcsl-sub">
+                        @if (!string.IsNullOrWhiteSpace(sub.Subtitle)) { <h3 class="wc-h3">@sub.Subtitle</h3> }
+                        @if (!string.IsNullOrWhiteSpace(sub.Text)) { <div class="wc-prose"><p>@sub.Text.RenderAutoLinks()</p></div> }
+                        @if (sub.ListItems?.Any() == true) { <div class="wc-prose"><ul>@foreach (var li in sub.ListItems) {<li>@li.RenderMarkdown()</li>}</ul></div> }
+                    </div>
+                }
+            </div>
+        }
+        @if (sect.Table?.Rows?.Any() == true)
+        {
+            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@(sect.Title ?? "Section") table">
+                <table class="wc-table wcns-table">
+                    @if (!string.IsNullOrWhiteSpace(sect.Table.Caption)) { <caption>@sect.Table.Caption</caption> }
+                    <thead><tr>@foreach (var hd in sect.Table.Headers) {<th scope="col">@hd</th>}</tr></thead>
+                    <tbody>
+                        @foreach (var tr in sect.Table.Rows)
+                        {
+                            <tr>
+                                @for (var ci = 0; ci < tr.Cells.Count; ci++)
+                                {
+                                    if (ci == 0 && sect.Table.FirstColumnIsHeader) { <th scope="row">@tr.Cells[ci].RenderMarkdown()</th> }
+                                    else { <td>@tr.Cells[ci].RenderMarkdown()</td> }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(sect.Table.Note)) { <p class="wc-table-note">@sect.Table.Note</p> }
+        }
+    </section>
+
+    @if (si == 0 && content?.ExpertQuote != null)
+    {
+        @await Html.PartialAsync("Wc/Symbol/_WcSymQuote", content.ExpertQuote)
+    }
+    @if (si == 1)
+    {
+        if (content?.Timeline?.Any() == true)
+        {
+            @await Html.PartialAsync("Wc/Symbol/_WcSymTimeline", (IReadOnlyList<TimelineEvent>)content.Timeline)
+        }
+        if (content?.BigStat != null)
+        {
+            @await Html.PartialAsync("Wc/Symbol/_WcSymStat", content.BigStat)
+        }
+    }
+}
+@foreach (var a in assets.Where(a => !string.IsNullOrWhiteSpace(a.Src) && string.IsNullOrWhiteSpace(a.Section)))
+{
+    <figure class="wcsl-figure wcsl-figure--wide">
+        <img src="@Images.Card(a.Src)" alt="@a.Alt" loading="lazy" decoding="async" />
+        @if (!string.IsNullOrWhiteSpace(a.Caption)) { <figcaption>@a.Caption</figcaption> }
+    </figure>
+}
+<script>
+    // Document reader: show the whole transcript / collapse it again.
+    document.querySelectorAll('[data-wcns-expand]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var open = btn.getAttribute('aria-expanded') !== 'true';
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            document.getElementById(btn.getAttribute('aria-controls')).classList.toggle('is-open', open);
+            btn.querySelector('span').textContent = open ? 'Show less' : 'Show full text';
+            btn.querySelector('i').className = open ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+        });
+    });
+</script>

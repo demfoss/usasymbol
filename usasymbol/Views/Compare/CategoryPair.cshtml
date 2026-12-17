@@ -10,114 +10,124 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/symbol-list.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/compare-category.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-compare.css" asp-append-version="true" />
 }
 @{
-    var winsA = Model.CategoryResults.Count(r => r.WinnerSlug == pair.StateA.Slug);
-    var winsB = Model.CategoryResults.Count(r => r.WinnerSlug == pair.StateB.Slug);
+    ViewData["Wc"] = true;
+    var winsA = Model.CategoryResults.Count(r => USASymbol.Helpers.CompareLeadMark.Show(r.Metric) && r.WinnerSlug == pair.StateA.Slug);
+    var winsB = Model.CategoryResults.Count(r => USASymbol.Helpers.CompareLeadMark.Show(r.Metric) && r.WinnerSlug == pair.StateB.Slug);
     var catLower = Model.CategoryName.ToLowerInvariant();
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
 }
 
-<div class="sl-page ccp">
-    <header class="sl-hero">
-        <div class="sl-wrap sl-hero-grid ccp-hero">
-            <div class="sl-hero-copy">
-                <nav class="sl-crumbs" aria-label="Breadcrumb">
-                    <a href="/">Home</a><span aria-hidden="true"> / </span><a href="/compare-states">Compare States</a><span aria-hidden="true"> / </span><a href="/compare/@Model.CategorySlug">@Model.CategoryName</a><span aria-hidden="true"> / </span><span aria-current="page">@titleA vs @titleB</span>
-                </nav>
-                <p class="sl-eyebrow">Compare states · @Model.CategoryName</p>
-                <h1>@titleA vs @titleB: @Model.CategoryName</h1>
-                <p class="sl-lead">How @titleA and @titleB compare on @catLower: @string.Join(", ", Model.CategoryResults.Take(3).Select(r => r.Metric.Name.ToLowerInvariant())), and more.</p>
-                @if (winsA + winsB > 0)
-                {
-                    <div class="ccp-score" aria-label="Metrics won">
-                        <span class="ccp-score-side"><img src="@Images.Thumb(pair.StateA.FlagImageUrl)" alt="" width="30" height="20" onerror="this.style.display='none'" /><strong>@titleA</strong> leads on @winsA</span>
-                        <span class="ccp-score-bar" aria-hidden="true"><i style="width:@((winsA * 100.0 / (winsA + winsB)).ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%"></i></span>
-                        <span class="ccp-score-side"><strong>@titleB</strong> leads on @winsB<img src="@Images.Thumb(pair.StateB.FlagImageUrl)" alt="" width="30" height="20" onerror="this.style.display='none'" /></span>
-                    </div>
-                }
-                <p class="sl-meta" data-nosnippet>
-                    <a href="/compare/@pair.PairSlug">Full @titleA vs @titleB comparison</a>
-                    <span aria-hidden="true">·</span>
-                    <a href="/compare/@Model.CategorySlug">@Model.CategoryName for all 50 states</a>
-                </p>
+<div class="wcc">
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new List<WcCrumb> { new("Home", "/"), new("Compare states", "/compare-states"), new(Model.CategoryName, $"/compare/{Model.CategorySlug}"), new($"{titleA} vs {titleB}") })
+</div>
+
+<section class="wc-container wcc-hero wcc-hero--pair">
+    <h1>@titleA vs @titleB: @Model.CategoryName</h1>
+    <p class="wc-lead">How @titleA and @titleB compare on @catLower: @string.Join(", ", Model.CategoryResults.Take(3).Select(r => r.Metric.Name.ToLowerInvariant())), and more.</p>
+    @if (winsA + winsB > 0)
+    {
+        <div class="wcc-score">
+            <div class="wcc-score__head">
+                <span class="wcc-score__side">
+                    <img class="wcc-flag" src="@Images.Card(pair.StateA.FlagImageUrl)" alt="@titleA flag" onerror="this.style.visibility='hidden'" />
+                    <span class="wcc-score__who"><strong>@titleA</strong><span>Leads on @winsA @(winsA == 1 ? "metric" : "metrics")</span></span>
+                </span>
+                <span class="wcc-score__vs">vs</span>
+                <span class="wcc-score__side wcc-score__side--b">
+                    <span class="wcc-score__who"><strong>@titleB</strong><span>Leads on @winsB @(winsB == 1 ? "metric" : "metrics")</span></span>
+                    <img class="wcc-flag" src="@Images.Card(pair.StateB.FlagImageUrl)" alt="@titleB flag" onerror="this.style.visibility='hidden'" />
+                </span>
+            </div>
+            <div class="wcc-score__bar" role="img" aria-label="Of @(winsA + winsB) scored @catLower metrics, @titleA leads on @winsA and @titleB on @winsB">
+                <span class="is-a" style="width:@((winsA * 100.0 / (winsA + winsB)).ToString("F1", inv))%"></span><span class="is-b"></span>
             </div>
         </div>
-    </header>
+    }
+    <p class="wcc-herolinks" data-nosnippet>
+        <a href="/compare/@pair.PairSlug">Full @titleA vs @titleB comparison</a>
+        <a href="/compare/@Model.CategorySlug">@Model.CategoryName for all 50 states</a>
+    </p>
+</section>
 
-    <div class="sl-wrap">
-    <article class="sl-layout">
-    <div class="article-content">
+<div class="wc-container wc-layout wcc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
 
     @if (Model.Spotlights.Any())
     {
-        <section class="ccp-brief sl-brief" aria-labelledby="ccp-key">
-            <p class="sl-eyebrow" id="ccp-key">Key differences</p>
-            <ul>
+        <section class="wcc-sec wcc-brief" aria-labelledby="ccp-key">
+            <h2 class="wcc-h2" id="ccp-key">Key differences</h2>
+            <ul class="wcc-brief__list">
                 @foreach (var card in Model.Spotlights)
                 {
-                    <li><strong>@card.Eyebrow.</strong> @card.Body <a class="sl-link" href="@card.Link">Details</a></li>
+                    <li><strong>@card.Eyebrow.</strong> @card.Body <a href="@card.Link">Details</a></li>
                 }
             </ul>
         </section>
     }
 
-    <section class="ccp-table-wrap" aria-labelledby="ccp-table-title">
-        <h2 id="ccp-table-title" class="ccp-h2">Full @catLower breakdown</h2>
-        <div class="sl-scroll" tabindex="0">
-            <table class="sl-table ccp-table">
+    <section class="wcc-sec" aria-labelledby="ccp-table-title">
+        <h2 id="ccp-table-title" class="wcc-h2">Full @catLower breakdown</h2>
+        <div class="wcc-scroll" role="region" tabindex="0" aria-label="Full @catLower breakdown table">
+            <table class="wcc-table wcc-table--diff">
+                <caption class="wc-sr">@Model.CategoryName metrics for @titleA and @titleB; the leading value in each row has a check mark</caption>
                 <thead>
                     <tr>
                         <th scope="col">Metric</th>
-                        <th scope="col" data-kind="number"><span class="ccp-th-state"><img src="@Images.Thumb(pair.StateA.FlagImageUrl)" alt="" width="24" height="16" onerror="this.style.display='none'" />@pair.StateA.Abbreviation</span></th>
-                        <th scope="col" data-kind="number"><span class="ccp-th-state"><img src="@Images.Thumb(pair.StateB.FlagImageUrl)" alt="" width="24" height="16" onerror="this.style.display='none'" />@pair.StateB.Abbreviation</span></th>
-                        <th scope="col"><span class="sr-only">Details</span></th>
+                        <th scope="col"><span class="wcc-key"><span class="wcc-key__sw wcc-key__sw--a" aria-hidden="true"></span>@titleA</span></th>
+                        <th scope="col"><span class="wcc-key"><span class="wcc-key__sw wcc-key__sw--b" aria-hidden="true"></span>@titleB</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var result in Model.CategoryResults)
                     {
-                        var winA = result.WinnerSlug == pair.StateA.Slug;
-                        var winB = result.WinnerSlug == pair.StateB.Slug;
+                        var markOk = USASymbol.Helpers.CompareLeadMark.Show(result.Metric);
+                        var winA = markOk && result.WinnerSlug == pair.StateA.Slug;
+                        var winB = markOk && result.WinnerSlug == pair.StateB.Slug;
                         double? barA = null, barB = null;
                         if (result.NumericA.HasValue && result.NumericB.HasValue)
                         {
                             var mx = Math.Max(Math.Abs(result.NumericA.Value), Math.Abs(result.NumericB.Value));
                             if (mx > 0) { barA = Math.Round(Math.Abs(result.NumericA.Value) / mx * 100, 1); barB = Math.Round(Math.Abs(result.NumericB.Value) / mx * 100, 1); }
                         }
-                        <tr class="sl-row">
-                            <td>
-                                <a class="ccp-metric" href="/compare/@pair.PairSlug/@result.Metric.Slug">@result.Metric.Name</a>
-                                <span class="ccp-desc">@result.Metric.Description</span>
+                        <tr>
+                            <th scope="row">
+                                <span class="wcc-mname">@if (!string.IsNullOrWhiteSpace(result.Metric.Icon)) {<i class="@result.Metric.Icon" aria-hidden="true"></i>}<a href="/compare/@pair.PairSlug/@result.Metric.Slug">@result.Metric.Name</a></span>
+                                <span class="wcc-sub">@result.Metric.Description</span>
+                            </th>
+                            <td class="wcc-barcell">
+                                <span class="wcc-val@(winA ? " is-lead" : "")">@(winA ? "\u2713\u00a0" : "")@(result.DisplayValueA ?? "—")@if (winA) {<span class="wc-sr"> (leader)</span>}</span>
+                                @if (barA.HasValue) { <span class="wcc-bar" aria-hidden="true"><span class="wcc-bar__fill wcc-bar__fill--a" style="width:@barA.Value.ToString("F1", inv)%"></span></span> }
                             </td>
-                            <td data-kind="number" class="@(winA ? "is-win" : null)">
-                                <span class="ccp-val">@(result.DisplayValueA ?? "—")</span>
-                                @if (barA.HasValue) { <span class="ccp-bar" aria-hidden="true"><i style="width:@barA.Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></i></span> }
+                            <td class="wcc-barcell">
+                                <span class="wcc-val@(winB ? " is-lead" : "")">@(winB ? "\u2713\u00a0" : "")@(result.DisplayValueB ?? "—")@if (winB) {<span class="wc-sr"> (leader)</span>}</span>
+                                @if (barB.HasValue) { <span class="wcc-bar" aria-hidden="true"><span class="wcc-bar__fill wcc-bar__fill--b" style="width:@barB.Value.ToString("F1", inv)%"></span></span> }
                             </td>
-                            <td data-kind="number" class="@(winB ? "is-win" : null)">
-                                <span class="ccp-val">@(result.DisplayValueB ?? "—")</span>
-                                @if (barB.HasValue) { <span class="ccp-bar" aria-hidden="true"><i style="width:@barB.Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></i></span> }
-                            </td>
-                            <td class="ccp-go"><a href="/compare/@pair.PairSlug/@result.Metric.Slug" aria-label="@result.Metric.Name: @titleA vs @titleB details">Details <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-        <p class="sl-tablenote">The leading value in each row is highlighted. Lower is better for costs, taxes, crime and similar metrics.</p>
+        <p class="wcc-note">The leading value in each row is highlighted. Lower is better for costs, taxes, crime and similar metrics.</p>
     </section>
 
-    </div>
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Related">
-        <div class="sidebar-content">
-            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
-        </div>
-    </aside>
-    </article>
-    </div>
 </div>
+</article>
+<aside class="article-sidebar wc-rail" aria-label="Related">
+    <div class="sidebar-content">
+        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+    </div>
+</aside>
+</div>
+</div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Not sure which state fits?", Text = "Score all 50 states on what matters to you.", LinkText = "Start State Match", Href = "/state-match", HeadingId = "ccp-cta" })
 
 <script type="application/ld+json">
 {

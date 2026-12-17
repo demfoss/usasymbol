@@ -1,0 +1,45 @@
+@model USASymbol.Models.ViewModels.Wc.WcHighlightMap
+@using USASymbol.Helpers
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WcHmapEnv
+@{
+    var id = Model.Id;
+    var css = new System.Text.StringBuilder();
+    foreach (var kv in Model.Fills)
+    {
+        css.Append('#').Append(id).Append(" .state .").Append(kv.Key.ToLowerInvariant()).Append("{fill:").Append(kv.Value).Append('}');
+    }
+    foreach (var kv in Model.LabelFills)
+    {
+        css.Append('#').Append(id).Append(" text[data-c=\"").Append(kv.Key.ToUpperInvariant()).Append("\"]{fill:").Append(kv.Value).Append('}');
+    }
+    foreach (var kv in Model.Links)
+    {
+        css.Append('#').Append(id).Append(" .state .").Append(kv.Key.ToLowerInvariant()).Append("{cursor:pointer}");
+    }
+    var linksJson = Model.Links.Count > 0
+        ? System.Text.Json.JsonSerializer.Serialize(Model.Links.ToDictionary(k => k.Key.ToLowerInvariant(), v => v.Value))
+        : null;
+}
+<style>@Html.Raw(css.ToString())</style>
+<figure id="@id" class="wc-sp-hmap@(Model.Labels ? "" : " wc-sp-hmap--nolabels")" @Html.Raw(Model.DataAttributes ?? "") @if (linksJson != null) { <text>data-wc-links="@linksJson"</text> }>
+    <svg viewBox="0 0 959 593" role="img" aria-label="@Model.AriaLabel" xmlns="http://www.w3.org/2000/svg" focusable="false">@Html.Raw(WcGeo.UsStatesInner(WcHmapEnv.WebRootPath))</svg>
+    @if (!string.IsNullOrWhiteSpace(Model.Caption))
+    {
+        <figcaption>@Model.Caption</figcaption>
+    }
+</figure>
+@if (linksJson != null)
+{
+    <script>
+        (function () {
+            var fig = document.getElementById('@id');
+            if (!fig) return;
+            var links = JSON.parse(fig.getAttribute('data-wc-links') || '{}');
+            fig.addEventListener('click', function (e) {
+                var p = e.target.closest('path'); if (!p) return;
+                var code = Array.prototype.find.call(p.classList, function (c) { return /^[a-z]{2}$/.test(c); });
+                if (code && links[code]) window.location.href = links[code];
+            });
+        })();
+    </script>
+}

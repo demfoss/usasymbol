@@ -1,0 +1,53 @@
+@using System.Globalization
+@using USASymbol.Extensions
+@using USASymbol.Models.ViewModels.Wc
+@model USASymbol.Models.ViewModels.WcRanking.WcRankingPage
+@*
+    "About this data": methodology, sources (external links), reviewer and update date, process links.
+    Same content as the old _RankingAbout, White Cube styling. Anchors #sources and #methodology kept.
+*@
+@{
+    var sources = Model.Model.VisibleSources;
+    var methodology = Model.Content.Page?.Methodology;
+    var hasMethodology = !string.IsNullOrWhiteSpace(methodology);
+    var hasSources = sources.Count > 0;
+    var updated = Model.Content.DateModified;
+}
+@if (hasMethodology || hasSources)
+{
+    <section id="sources" class="rk-about" aria-labelledby="rk-about-h">
+        <span id="methodology" aria-hidden="true"></span>
+        <h2 id="rk-about-h" class="wc-h2">About this data</h2>
+        @if (hasMethodology)
+        {
+            <div class="wc-prose"><p>@methodology!.RenderAutoLinks()</p></div>
+        }
+        @if (hasSources)
+        {
+            <h3 class="rk-about__sub">@(sources.Count == 1 ? "Source" : "Sources")</h3>
+            <ol class="rk-sources">
+                @foreach (var s in sources)
+                {
+                    <li>
+                        @if (string.IsNullOrWhiteSpace(s.Url))
+                        {
+                            <span class="rk-sources__name">@s.Name</span>
+                        }
+                        else
+                        {
+                            <a class="rk-sources__name" href="@s.Url" target="_blank" rel="@s.Url.ExternalRel()">@s.Name <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(s.Description))
+                        {
+                            <span class="rk-sources__desc">@s.Description</span>
+                        }
+                    </li>
+                }
+            </ol>
+        }
+        <p class="rk-about__foot">
+            <span>Reviewed by <a href="@WcSite.ReviewerHref">@WcSite.Reviewer</a>, Founder &amp; Editor@(updated.HasValue ? " · Page updated " + updated.Value.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture) : "")</span>
+            <span class="rk-about__links"><a href="/about">About our process</a><a href="/contact">Report an error</a></span>
+        </p>
+    </section>
+}

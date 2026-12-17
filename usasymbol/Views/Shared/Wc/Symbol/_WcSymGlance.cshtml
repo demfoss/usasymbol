@@ -1,0 +1,41 @@
+@using USASymbol.Extensions
+@model USASymbol.Models.ViewModels.Wc.WcSymGlance
+@* "X at a glance": key/value rows (icons by label, same map as the hero facts) + optional recording. *@
+@{
+    static string Icon(string? label)
+    {
+        var l = (label ?? "").ToLowerInvariant();
+        if (System.Text.RegularExpressions.Regex.IsMatch(l, @"adopt|year|since|designated|date|introduced|enacted")) return "fa-calendar-days";
+        if (l.Contains("scientific") || l.Contains("species") || l.Contains("genus") || l.Contains("family") || l.Contains("order") || l.Contains("class")) return "fa-flask";
+        if (l.Contains("law") || l.Contains("statute") || l.Contains("legislation") || l.Contains("bill")) return "fa-scale-balanced";
+        if (l.Contains("status") || l.Contains("designation") || l.Contains("official") || l.Contains("conservation")) return "fa-circle-check";
+        if (l.Contains("nickname")) return "fa-tag";
+        if (l.Contains("habitat") || l.Contains("range") || l.Contains("region") || l.Contains("found") || l.Contains("native") || l.Contains("where")) return "fa-map-location-dot";
+        if (l.Contains("size") || l.Contains("length") || l.Contains("height") || l.Contains("weight") || l.Contains("wingspan")) return "fa-ruler";
+        if (l.Contains("color") || l.Contains("colour")) return "fa-palette";
+        if (l.Contains("bloom") || l.Contains("season") || l.Contains("leaf") || l.Contains("leaves")) return "fa-seedling";
+        if (l.Contains("diet") || l.Contains("food") || l.Contains("eats")) return "fa-utensils";
+        if (l.Contains("lifespan") || l.Contains("age") || l.Contains("period") || l.Contains("era")) return "fa-hourglass-half";
+        if (l.Contains("state")) return "fa-location-dot";
+        return "fa-circle-info";
+    }
+}
+<section id="@Model.Id" class="wc-sym-section" aria-labelledby="@(Model.Id)-h">
+    <h2 id="@(Model.Id)-h">@Model.Title</h2>
+    @if (Model.Facts.Count > 0)
+    {
+        <dl class="wc-sym-kv@(Model.Wide ? " wc-sym-kv--wide" : "")">
+            @foreach (var fact in Model.Facts)
+            {
+                <div>
+                    <dt><i class="fa-solid @Icon(fact.Label)" aria-hidden="true"></i>@fact.Label</dt>
+                    <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
+                </div>
+            }
+        </dl>
+    }
+    @if (Model.Audio != null)
+    {
+        @await Html.PartialAsync("Wc/Symbol/_WcSymAudio", Model.Audio)
+    }
+</section>

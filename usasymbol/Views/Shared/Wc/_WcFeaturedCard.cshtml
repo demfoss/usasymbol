@@ -1,0 +1,21 @@
+@model USASymbol.Models.ViewModels.Wc.WcFeaturedCard
+@* .wc-card--featured: 96px cut-out corner. Max 4 per page. Wrap several in <ul class="wc-cards"><li>…</li></ul>. *@
+<a class="wc-card wc-card--featured" href="@Model.Href">
+    <span class="wc-card__media">
+        <span class="wc-card__frame" style="display:block;aspect-ratio:@Model.Aspect">
+            @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+            {
+                <img src="@Model.ImageUrl" alt="@(Model.ImageAlt ?? "")" loading="@(Model.Lazy ? "lazy" : "eager")" decoding="async" style="aspect-ratio:@Model.Aspect" />
+            }
+        </span>
+        @if (!string.IsNullOrWhiteSpace(Model.Icon))
+        {
+            <span class="wc-card__badge" aria-hidden="true"><i class="@Model.Icon"></i></span>
+        }
+    </span>
+    <span class="wc-card__title">@Model.Title</span>
+    @if (!string.IsNullOrWhiteSpace(Model.Sub))
+    {
+        <span class="wc-card__sub">@Model.Sub</span>
+    }
+</a>

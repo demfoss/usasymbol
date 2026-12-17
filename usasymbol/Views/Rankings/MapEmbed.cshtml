@@ -1,11 +1,17 @@
 @using Usasymbol.Helpers
 @model PageDetailViewModel
+@*
+    Map embed (iframe on other sites, noindex). White Cube map: same partial as the ranking page
+    (_WcRankMap: YAML palette, legend, small-states key, hover tooltip, click popover). Download / embed
+    buttons are hidden here; the footer links back to the ranking.
+*@
 @{
     Layout = null;
     var content = Model.Content!;
     var title = content.Map?.Title ?? content.Page?.H1 ?? "U.S. state ranking map";
     var rankingUrl = $"https://usasymbol.com/rankings/{content.Category}/{content.Slug}";
     if (ViewData["RankingHistoryDate"] is string historyDate && !string.IsNullOrEmpty(historyDate)) rankingUrl += "?date=" + historyDate;
+    var rk = WcRankingBuilder.Build(Model, ViewData);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -14,16 +20,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>@title | USA Symbol</title>
-    <link rel="stylesheet" href="~/css/main.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/ranking-engagement.css" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/wc-tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-status.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-ranking.css" asp-append-version="true" />
+    <style>
+        body.rk-embed-page { margin: 0; padding: 16px; background: #FFFFFF; }
+        .rk-embed-page .wc-map__actions, .rk-embed-page .wc-map__cap a { display: none; }
+        .rk-embed-page .wc-map .wc-h2 { font-size: 24px; }
+        .rk-embed-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--wc-line); font-family: var(--wc-font); font-size: 14px; color: var(--wc-muted); }
+        .rk-embed-foot a { color: var(--wc-cobalt); font-weight: 600; text-decoration: none; }
+        .rk-embed-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    </style>
 </head>
-<body class="ranking-map-embed">
+<body class="wc rk-embed-page wc-pal--@rk.Palette">
     <main>
-        @await Html.RenderMapBlockAsync(content.Map, content.Table, content.Slug)
-        <footer class="ranking-map-embed__attribution">
-            <span>Source visualization: <strong>USA Symbol</strong></span>
+        @if (rk.Map != null)
+        {
+            @await Html.PartialAsync("~/Views/Rankings/_WcRankMap.cshtml", rk)
+        }
+        <footer class="rk-embed-foot">
+            <span>Map: <strong>USA Symbol</strong></span>
             <a href="@rankingUrl" target="_top" rel="noopener">View the full ranking and methodology →</a>
         </footer>
     </main>
+    <script src="~/js/wc.js" asp-append-version="true" defer></script>
+    <script src="~/js/rankings/wc-ranking.js" asp-append-version="true" defer></script>
 </body>
 </html>

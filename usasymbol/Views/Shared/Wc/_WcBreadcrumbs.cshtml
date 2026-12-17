@@ -1,0 +1,29 @@
+@model IEnumerable<USASymbol.Models.ViewModels.Wc.WcCrumb>
+@* Visual breadcrumbs only. BreadcrumbList JSON-LD stays wherever the page already emits it. *@
+@{
+    var crumbs = Model?.ToList() ?? new();
+}
+@if (crumbs.Count > 0)
+{
+    <nav class="wc-crumbs" aria-label="Breadcrumb">
+        <ol role="list">
+            @for (var i = 0; i < crumbs.Count; i++)
+            {
+                var c = crumbs[i];
+                var last = i == crumbs.Count - 1;
+                if (i > 0)
+                {
+                    <li class="wc-crumbs__sep" aria-hidden="true">/</li>
+                }
+                if (last || string.IsNullOrWhiteSpace(c.Href))
+                {
+                    <li aria-current="@(last ? "page" : null)">@c.Title</li>
+                }
+                else
+                {
+                    <li><a href="@c.Href">@c.Title</a></li>
+                }
+            }
+        </ol>
+    </nav>
+}

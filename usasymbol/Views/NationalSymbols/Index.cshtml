@@ -2,85 +2,117 @@
 @inject IImageUrlService Images
 
 @{
-    var groupDefs = new (string Name, string[] Keys)[]
+    // National symbols hub (/national-symbols), White Cube: same catalog pattern as the symbols hub
+    // (chips with counts + group sections), cards with 3:2 photos.
+    ViewData["Wc"] = true;
+    var groupDefs = new (string Key, string Name, string[] Keys)[]
     {
-        ("Emblems", new[] { "flag of the united", "great seal", "bald eagle", "national colors", "seal" }),
-        ("Plants & animals", new[] { "rose", "bison", "oak", "tree" }),
-        ("Words & music", new[] { "anthem", "banner", "motto", "god we trust", "pledge" }),
-        ("Founding documents", new[] { "declaration", "constitution", "bill of rights" }),
-        ("Places & icons", new[] { "washington", "liberty", "statue", "uncle sam", "holiday", "capitol", "white house" })
+        ("emblems", "Emblems", new[] { "flag of the united", "great seal", "bald eagle", "national colors", "seal" }),
+        ("nature", "Plants & animals", new[] { "rose", "bison", "oak", "tree" }),
+        ("words", "Words & music", new[] { "anthem", "banner", "motto", "god we trust", "pledge", "stripes forever", "march" }),
+        ("documents", "Founding documents", new[] { "declaration", "constitution", "bill of rights" }),
+        ("places", "Places & icons", new[] { "washington", "liberty", "statue", "uncle sam", "holiday", "capitol", "white house" })
     };
-    string GroupOf(string title)
+    (string Key, string Name) GroupOf(string title)
     {
         var lower = (title ?? "").ToLowerInvariant();
-        foreach (var g in groupDefs) { if (g.Keys.Any(k => lower.Contains(k))) return g.Name; }
-        return "More symbols";
+        foreach (var g in groupDefs) { if (g.Keys.Any(k => lower.Contains(k))) return (g.Key, g.Name); }
+        return ("more", "More symbols");
     }
     var grouped = Model.Items
         .GroupBy(i => GroupOf(i.Title))
-        .OrderBy(g => { var idx = Array.FindIndex(groupDefs, d => d.Name == g.Key); return idx < 0 ? 99 : idx; })
+        .OrderBy(g => { var idx = Array.FindIndex(groupDefs, d => d.Key == g.Key.Key); return idx < 0 ? 99 : idx; })
         .ToList();
     ViewData["Title"] = "National Symbols of the United States";
     ViewData["Description"] = "Explore official and civic symbols of the United States, including the flag, seal, anthem, founding documents, national animals, plants, motto, and pledge.";
     ViewData["Canonical"] = "/national-symbols";
+
+    var chips = new List<WcChip> { new("All", "all", Model.Items.Count, true) };
+    chips.AddRange(grouped.Select(g => new WcChip(g.Key.Name, g.Key.Key, g.Count())));
+    var eager = 0;
 }
 
-<nav class="national-hub-breadcrumb" aria-label="Breadcrumb">
-    <a href="/">Home</a><span>/</span><strong>National Symbols</strong>
-</nav>
+@section Styles {
+    <link rel="stylesheet" href="~/css/wc-symbol-list.css" asp-append-version="true" />
+}
 
-<div class="national-hub">
-    <header class="nh-head">
-        <h1>National Symbols of the United States</h1>
-        <p>@Model.Items.Count emblems, documents and traditions. Not all are equal: some are named by federal law, others are founding documents or long-standing civic customs.</p>
-    </header>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("National Symbols") })
+</div>
 
-    <article class="page-shell-2col">
-    <div class="article-content min-w-0">
-    @if (Model.Items.Count > 0)
+<section class="wc-container wcsh-hero">
+    <h1>National Symbols of the United States</h1>
+    <p class="wc-lead">@Model.Items.Count emblems, documents and traditions. Not all are equal: some are named by federal law, others are founding documents or long-standing civic customs.</p>
+    @if (grouped.Count > 1)
     {
-        <section class="national-hub-guides" aria-label="National symbols">
-        @foreach (var group in grouped)
-        {
-            <h2 class="nh-group">@group.Key</h2>
-            <div class="national-hub-grid">
-                @foreach (var item in group)
-                {
-                    <a href="@item.Url" class="national-hub-card">
-                        <div class="national-hub-card__media">
-                            @if (!string.IsNullOrWhiteSpace(item.Image))
-                            {
-                                <img src="@Images.Card(item.Image)"
-                                     srcset="@Images.CardSrcSet(item.Image, 320, 480, 640)"
-                                     sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
-                                     alt="@(string.IsNullOrWhiteSpace(item.ImageAlt) ? item.Title : item.ImageAlt)"
-                                     loading="lazy" />
-                            }
-                            else
-                            {
-                                <div class="national-hub-card__fallback" aria-hidden="true"><i class="fa-solid fa-landmark"></i></div>
-                            }
-                        </div>
-                        <div class="national-hub-card__body">
-                            <h3>@item.Title</h3>
-                            @if (!string.IsNullOrWhiteSpace(item.Description))
-                            {
-                                <p>@item.Description</p>
-                            }
-                            <span>Read the complete guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                        </div>
-                    </a>
-                }
-            </div>
-        }
-        </section>
+        @await Html.PartialAsync("Wc/_WcChips", new WcChips { Label = "Show group", Chips = chips, Target = "#ns-groups" })
     }
-    </div>
+</section>
 
-    <aside class="article-sidebar hidden lg:block national-hub-guides" aria-label="Explore more">
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wc-flow">
+            @if (Model.Items.Count > 0)
+            {
+                <div id="ns-groups" class="wc-flow">
+                    @for (var gi = 0; gi < grouped.Count; gi++)
+                    {
+                        var group = grouped[gi];
+                        <section id="@group.Key.Key" class="wcsh-sec" data-wc-tags="@group.Key.Key" aria-labelledby="ns-@group.Key.Key">
+                            <div class="wcsh-sec__head">
+                                <h2 id="ns-@group.Key.Key" class="wc-h2">@group.Key.Name</h2>
+                                <span class="wcsh-sec__count">@group.Count() @(group.Count() == 1 ? "symbol" : "symbols")</span>
+                            </div>
+                            <ul role="list" class="wcns-grid">
+                                @foreach (var item in group)
+                                {
+                                    var lazy = eager++ >= 3;
+                                    <li>
+                                        <a href="@item.Url" class="wcns-card">
+                                            @if (!string.IsNullOrWhiteSpace(item.Image))
+                                            {
+                                                <img class="wcns-card__img" src="@Images.Card(item.Image)" srcset="@Images.CardSrcSet(item.Image, 320, 480, 640)" sizes="(max-width: 760px) 100vw, 280px"
+                                                     alt="@(string.IsNullOrWhiteSpace(item.ImageAlt) ? item.Title : item.ImageAlt)" loading="@(lazy ? "lazy" : "eager")" decoding="async" />
+                                            }
+                                            else
+                                            {
+                                                <span class="wcns-card__ph" aria-hidden="true"><i class="fa-solid fa-landmark"></i></span>
+                                            }
+                                            <span class="wcns-card__title">@item.Title</span>
+                                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                                            {
+                                                <span class="wcns-card__sub">@item.Description</span>
+                                            }
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                        @if (gi == 1)
+                        {
+                            @await Html.PartialAsync("Wc/_WcSlot", "content")
+                        }
+                    }
+                </div>
+            }
+
+            <section class="wcsh-ways" aria-labelledby="ns-ways">
+                <h2 id="ns-ways" class="wc-sr">More ways to explore</h2>
+                <a href="/symbols">
+                    <span class="wcsh-ways__title">State symbols <span aria-hidden="true">→</span></span>
+                    <span class="wcsh-ways__sub">Birds, flowers, flags and 39 more types for every state</span>
+                </a>
+                <a href="/quizzes">
+                    <span class="wcsh-ways__title">State quizzes <span aria-hidden="true">→</span></span>
+                    <span class="wcsh-ways__sub">Flags, birds, mottos, capitals and more</span>
+                </a>
+            </section>
+        </div>
+    </article>
+
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>

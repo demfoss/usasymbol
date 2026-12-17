@@ -1,0 +1,40 @@
+@model USASymbol.Models.ViewModels.Wc.WcSymColors
+@*
+    Color cards (mockup "Colors"): swatch, name, HEX / RGB / CMYK / Pantone. Each value is a copy button.
+    HEX comes from the content; RGB and CMYK are converted from it; Pantone only when the data names one.
+*@
+@{
+    var items = Model.Items.Where(c => c.HexText.Length == 7).ToList();
+}
+@if (items.Count > 0)
+{
+    <div class="wc-sym-colors" id="@Model.Id">
+        @if (!string.IsNullOrWhiteSpace(Model.Heading))
+        {
+            @if (Model.HeadingTag == "h2") { <h2>@Model.Heading</h2> } else { <h3 class="wc-sym-h3">@Model.Heading</h3> }
+        }
+        <ul role="list">
+            @foreach (var c in items)
+            {
+                var pms = (c.Pantone ?? "").Trim();
+                if (pms.Length > 0 && char.IsDigit(pms[0])) { pms = "PMS " + pms; }
+                <li class="wc-sym-color">
+                    <span class="wc-sym-color__head">
+                        <span class="wc-sym-color__chip" style="background:@c.HexText" aria-hidden="true"></span>
+                        <span class="wc-sym-color__name">@c.Name</span>
+                    </span>
+                    <dl>
+                        <dt>HEX</dt><dd><button type="button" class="wc-sym-color__copy" data-wc-sym-copy="@c.HexText" aria-label="Copy @c.Name HEX @c.HexText">@c.HexText</button></dd>
+                        <dt>RGB</dt><dd><button type="button" class="wc-sym-color__copy" data-wc-sym-copy="@c.RgbText" aria-label="Copy @c.Name RGB @c.RgbText">@c.RgbText</button></dd>
+                        <dt>CMYK</dt><dd><button type="button" class="wc-sym-color__copy" data-wc-sym-copy="@c.CmykText" aria-label="Copy @c.Name CMYK @c.CmykText">@c.CmykText</button></dd>
+                        <dt>Pantone</dt><dd>@(pms.Length > 0 ? pms : "—")</dd>
+                    </dl>
+                </li>
+            }
+        </ul>
+        @if (!string.IsNullOrWhiteSpace(Model.Note))
+        {
+            <p class="wc-sym-small">@Model.Note</p>
+        }
+    </div>
+}

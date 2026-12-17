@@ -7,6 +7,7 @@
 @{
     ViewData["Title"] = "50 States Quizzes: Capitals, Birds, Flags & Symbols | USA Symbol";
     ViewData["Description"] = "Free 50 states quizzes: capitals, birds, flags, mottos, nicknames and the symbols of every state. Quick rounds with instant explanations.";
+    ViewData["Wc"] = true;
 
     var allQuizzes = Model ?? new List<usasymbol.Models.Quiz>();
 
@@ -108,151 +109,139 @@
     var heroJson = heroQ == null ? "null" : JsonSerializer.Serialize(new { q = heroQ.Question, c = heroQ.Choices, a = heroQ.CorrectAnswer, e = heroQ.Explanation }).Replace("</", "<\\/");
     topicQuizzes = topicQuizzes.OrderByDescending(q => pop.TryGetValue(q.Slug, out var pv) ? pv : 0).ThenBy(q => q.Title).ToList();
     var stateSlugs = stateQuizzes.Select(q => q.Slug).ToHashSet();
-    var tileDefs = TileDefs
-        .Select(d => new { d.Key, d.Label, d.Icon, Count = topicQuizzes.Count(q => GroupOf(q.Slug) == d.Key) })
+    // Filter chips use three broad groups (one chip per topic would mean chips with 1-2 quizzes each).
+    var tileDefs = FilterDefs
+        .Select(d => new { d.Key, d.Label, Count = topicQuizzes.Count(q => FilterOf(GroupOf(q.Slug)) == d.Key) })
         .Where(d => d.Count > 0)
         .ToList();
 }
 
 @inject usasymbol.Services.QuizService QuizSvc
+@using USASymbol.Models.ViewModels.Wc
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/quiz-hub.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/quiz-v2.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/wc-quiz.css" asp-append-version="true">
 }
 
-<nav class="pdh-breadcrumb-shell" aria-label="Breadcrumb">
-    <div>
-        <ol class="pdh-breadcrumbs">
-            <li><a href="/"><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a></li>
-            <li aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></li>
-            <li aria-current="page"><span>Quizzes</span></li>
-        </ol>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Quizzes") })
+</div>
+
+<section class="wc-container qh-head">
+    <div class="qh-head__copy">
+        <h1>50 States Quizzes</h1>
+        <p class="wc-lead">Quick rounds on capitals, birds, flags, mottos and the symbols of every state. Every answer comes with a short explanation and a link to learn more.</p>
     </div>
-</nav>
-
-<div class="qh">
-<header class="qh-hero">
-    <div class="qh-hero-inner">
-        <p class="qh-kicker">Quizzes</p>
-        <h1 class="qh-title">50 States Quizzes</h1>
-        <p class="qh-lead">Quick rounds on capitals, birds, flags, mottos and the symbols of every state. Every answer comes with a short explanation and a link to learn more.</p>
-
-        @if (heroQ != null && dayQuiz != null)
-        {
-            <div class="qh-game" id="qhGame" data-slug="@dayQuiz.Slug" data-today="@DateTime.UtcNow.ToString("yyyy-MM-dd")">
-                <div class="qh-game-top">
-                    <span class="qh-eyebrow">Quiz of the day &middot; @DateTime.UtcNow.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
-                    <span class="qh-streak" id="qhStreak" hidden></span>
-                </div>
-                <h2 class="qh-game-q" id="qhQ"></h2>
-                <div class="qh-game-a" id="qhA"></div>
-                <div class="qh-game-r" id="qhR" hidden></div>
+    @if (heroQ != null && dayQuiz != null)
+    {
+        <div class="qh-day" id="qhGame" data-slug="@dayQuiz.Slug" data-today="@DateTime.UtcNow.ToString("yyyy-MM-dd")">
+            <div class="qh-day__top">
+                <span class="qh-day__label">Quiz of the day &middot; @DateTime.UtcNow.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
+                <span class="qh-day__streak" id="qhStreak" hidden></span>
             </div>
-        }
-    </div>
-</header>
+            <h2 class="qh-day__q" id="qhQ"></h2>
+            <div class="qh-day__opts" id="qhA" role="group" aria-labelledby="qhQ"></div>
+            <div class="qh-day__r" id="qhR" aria-live="polite"></div>
+        </div>
+    }
+</section>
 
-<article class="page-shell-2col max-w-[1180px] mx-auto px-4 sm:px-7">
-<div class="article-content min-w-0 pb-14">
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+    <div class="qh-progress" id="qhProgress" hidden></div>
 
-
-    <div class="qh-progress mt-8" id="qhProgress" hidden></div>
-
-    <section class="qh-section" id="all-quizzes">
-        <h2 class="qh-h2">Choose a topic</h2>
-        <p class="qh-sub">Tap a topic to filter. Tap it again to see everything.</p>
-        <div class="qh-tiles" id="qhTiles" role="group" aria-label="Filter by topic">
-            @foreach (var d in tileDefs)
+    <section class="qh-all" id="all-quizzes" aria-labelledby="qh-all-h">
+        <div class="qh-all__head">
+            <h2 id="qh-all-h">All quizzes</h2>
+            <p class="wc-count" aria-live="polite"><span id="qhCount">@topicQuizzes.Count</span> quizzes</p>
+        </div>
+        <div class="qh-all__bar">
+            @await Html.PartialAsync("Wc/_WcChips", new WcChips
             {
-                <button type="button" class="qh-tile" data-group="@d.Key" aria-pressed="false">
-                    <i class="@d.Icon" aria-hidden="true"></i>
-                    <b>@d.Label</b><span>@d.Count</span>
-                </button>
-            }
+                Label = "Filter by topic",
+                Target = "#qhGrid",
+                CountTarget = "#qhCount",
+                Chips = new[] { new WcChip("All", "all", null, true) }
+                    .Concat(tileDefs.Select(d => new WcChip(d.Label, d.Key, d.Count))).ToList()
+            })
+            <div class="qh-sort">
+                <label for="qhSort">Sort by</label>
+                <select id="qhSort">
+                    <option value="pop">Popular</option>
+                    <option value="easy">Easiest first</option>
+                    <option value="hard">Hardest first</option>
+                    <option value="az">A to Z</option>
+                </select>
+            </div>
         </div>
 
-        <div class="qh-sort">
-            <label for="qhSort">Sort by</label>
-            <select id="qhSort">
-                <option value="pop">Popular</option>
-                <option value="easy">Easiest first</option>
-                <option value="hard">Hardest first</option>
-                <option value="az">A to Z</option>
-            </select>
-        </div>
-
-        <div class="qh-grid mt-3" id="qhGrid">
+        <ul class="qh-grid" id="qhGrid" role="list">
             @foreach (var quiz in topicQuizzes)
             {
                 var group = GroupOf(quiz.Slug);
                 var def = TileDefs.FirstOrDefault(x => x.Key == group);
-                var dots = DifficultyDots(quiz.Difficulty);
-
-                <a href="/quizzes/@quiz.Slug" class="qh-card" data-group="@group" data-slug="@quiz.Slug" data-title="@(quiz.Seo?.Title ?? quiz.Title)" data-pop="@(pop.TryGetValue(quiz.Slug, out var pc) ? pc : 0)" data-diff="@(DifficultyLevel(quiz.Difficulty))" data-n="@(quiz.Questions?.Count ?? 0)">
-                    <div class="qh-card-body">
-                        <span class="qh-cat"><i class="@(def?.Icon ?? "fa-solid fa-circle-question")" aria-hidden="true"></i> @(def?.Label ?? "Quiz")</span>
-                        <h3>@(quiz.Seo?.Title ?? quiz.Title)</h3>
-                        <p>@quiz.Description</p>
-                        <div class="qh-meta">
-                            <span>@(quiz.Questions?.Count ?? 0) questions &middot; @NormTime(quiz.EstimatedTime)</span>
-                            <span class="qh-dots" title="@quiz.Difficulty" aria-label="Difficulty: @quiz.Difficulty">@Html.Raw(dots)</span>
-                        </div>
-                    </div>
-                </a>
+                <li class="qh-card" data-wc-tags="@FilterOf(group)" data-group="@group" data-slug="@quiz.Slug" data-title="@(quiz.Seo?.Title ?? quiz.Title)" data-pop="@(pop.TryGetValue(quiz.Slug, out var pc) ? pc : 0)" data-diff="@(DifficultyLevel(quiz.Difficulty))" data-n="@(quiz.Questions?.Count ?? 0)">
+                    <a href="/quizzes/@quiz.Slug">
+                        <span class="qh-card__icon" aria-hidden="true"><i class="@(def?.Icon ?? "fa-solid fa-circle-question")"></i></span>
+                        <span class="qh-card__cat">@(def?.Label ?? "Quiz")</span>
+                        <span class="qh-card__title">@(quiz.Seo?.Title ?? quiz.Title)</span>
+                        @if (!string.IsNullOrWhiteSpace(quiz.Description))
+                        {
+                            <span class="qh-card__desc">@quiz.Description</span>
+                        }
+                        <span class="qh-card__meta">@(quiz.Questions?.Count ?? 0) questions &middot; @NormTime(quiz.EstimatedTime)@(string.IsNullOrWhiteSpace(quiz.Difficulty) ? "" : " · " + quiz.Difficulty.Trim())</span>
+                    </a>
+                </li>
             }
-        </div>
+        </ul>
     </section>
+
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
 
     @if (stateQuizzes.Any())
     {
-        <section class="qh-section" id="by-state">
-            <h2 class="qh-h2">Quiz by state</h2>
-            <p class="qh-sub">All the official symbols of one state in a single quiz.</p>
-            <div class="qh-usmap" role="list">
-                @foreach (var t in StateTiles)
+        <section class="qh-states" id="by-state" aria-labelledby="qh-st-h">
+            <h2 id="qh-st-h">Quiz by state</h2>
+            <p>All the official symbols of one state in a single quiz.</p>
+            @{
+                var stTiles = new Dictionary<string, WcTile>();
+                foreach (var code in USASymbol.Helpers.WcGeo.Names.Keys.Where(c => c != "DC"))
                 {
-                    var stName = usasymbol.Services.StateLinks.AbbrToName[t.Abbr];
+                    if (!usasymbol.Services.StateLinks.AbbrToName.TryGetValue(code, out var stName)) continue;
                     var stSlug = usasymbol.Services.StateSymbolQuizBuilder.SlugFor(stName);
-                    if (stateSlugs.Contains(stSlug))
-                    {
-                        <a role="listitem" class="qh-st" href="/quizzes/@stSlug" title="@stName symbols quiz" aria-label="@stName symbols quiz" style="grid-row:@(t.Row + 1);grid-column:@(t.Col + 1)">@t.Abbr</a>
-                    }
+                    stTiles[code] = stateSlugs.Contains(stSlug)
+                        ? new WcTile($"/quizzes/{stSlug}", $"{stName} symbols quiz", "line")
+                        : new WcTile(null, stName, "off");
                 }
+            }
+            <div class="qh-states__map" role="region" tabindex="0" aria-label="Quiz by state map">
+                @await Html.PartialAsync("Wc/_WcTileMap", new WcTileMap { Size = WcTileSize.Map, Label = "State symbols quizzes", Tiles = stTiles })
             </div>
         </section>
     }
 
-    <section class="qh-section">
-        <h2 class="qh-h2">About these quizzes</h2>
-        <p class="qh-sub" style="max-width:44rem">These 50 states quizzes cover the things people actually search for: state capitals, state birds, flags, mottos, nicknames and abbreviations. Rounds are short, answers are shuffled every time, and each question links to the page where you can learn more about that state symbol.</p>
-        <p class="qh-sub" style="max-width:44rem">Looking for one state? Each of the 50 states has its own symbols quiz on the map above. Teachers can use them as a quick warm-up, and students can play at their own pace in Practice mode.</p>
+    <section class="qh-about wc-prose" aria-labelledby="qh-about-h">
+        <h2 id="qh-about-h">About these quizzes</h2>
+        <p>These 50 states quizzes cover the things people actually search for: state capitals, state birds, flags, mottos, nicknames and abbreviations. Rounds are short, answers are shuffled every time, and each question links to the page where you can learn more about that state symbol.</p>
+        <p>Looking for one state? Each of the 50 states has its own symbols quiz on the map above. Teachers can use them as a quick warm-up, and students can play at their own pace in Practice mode.</p>
     </section>
 
-    <section class="qh-section">
-        <h2 class="qh-h2">FAQ</h2>
-        <div class="qh-faq mt-4">
-            @foreach (var f in faq)
-            {
-                <details>
-                    <summary>@f.q</summary>
-                    <p>@f.a</p>
-                </details>
-            }
-        </div>
-    </section>
+    @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = "Quick answers", HeadingId = "faq", Markdown = false, Items = faq.Select(f => new WcFaqItem(f.q, f.a)).ToList() })
 </div>
+</article>
 
-<aside class="article-sidebar hidden lg:block mt-8 pb-14" aria-label="Explore more">
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
     <div class="sidebar-content qh-side">
-        <div class="qh-eyebrow">Study first</div>
+        <p class="qh-side__label">Study first</p>
         <a href="/symbols"><b>State symbols</b><span>Birds, flowers, trees and more, for all 50 states.</span></a>
         <a href="/rankings"><b>State rankings</b><span>Biggest, oldest, richest. The facts behind the trivia.</span></a>
         <a href="/collections"><b>Collections</b><span>Themed lists, like every state that shares the same bird.</span></a>
     </div>
 </aside>
-</article>
 </div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Play on your iPhone", Text = "USA Symbols for iPhone: quick state games, stickers and a map to color in.", LinkText = "Get the app", Href = WcSite.AppStoreUrl, External = true, HeadingId = "qh-app" })
 
 <script type="application/ld+json">
     @Html.Raw(jsonLdString)
@@ -284,22 +273,22 @@
                 for (var i = choices.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = choices[i]; choices[i] = choices[j]; choices[j] = t; }
                 var shown = choices.slice(0, 4);
                 if (shown.indexOf(Q.a) < 0) { shown[shown.length - 1] = Q.a; }
-                shown.forEach(function (c, n) {
+                shown.forEach(function (c) {
                     var b = document.createElement('button');
                     b.type = 'button';
                     b.className = 'qh-opt';
-                    b.innerHTML = '<kbd>' + (n + 1) + '</kbd><span></span>';
-                    b.querySelector('span').textContent = c;
+                    b.textContent = c;
                     b.addEventListener('click', function () {
                         var ok = c === Q.a;
                         Array.prototype.forEach.call(aEl.children, function (x) {
                             x.disabled = true;
-                            var txt = x.querySelector('span').textContent;
-                            if (txt === Q.a) x.classList.add('is-ok'); else if (x === b) x.classList.add('is-bad'); else x.classList.add('is-dim');
+                            if (x.textContent === Q.a) { x.classList.add('is-ok'); x.setAttribute('aria-label', x.textContent + ', correct answer'); }
+                            else if (x === b) { x.classList.add('is-bad'); x.setAttribute('aria-label', x.textContent + ', your answer'); }
+                            else x.classList.add('is-dim');
                         });
-                        rEl.innerHTML = '<b class="' + (ok ? 'is-ok' : 'is-bad') + '">' + (ok ? 'Correct' : 'Not quite') + '</b> <span></span> <a class="qh-go" href="/quizzes/' + slug + '?daily=1">' + (doneToday ? 'Play today\u2019s 5 again' : 'Play today\u2019s 5 questions') + ' &rarr;</a>';
+                        rEl.innerHTML = '<p><b></b> <span></span></p><a class="qh-day__go" href="/quizzes/' + slug + '?daily=1">' + (doneToday ? 'Play today\u2019s 5 again' : 'Play today\u2019s 5 questions') + ' \u2192</a>';
+                        rEl.querySelector('b').textContent = ok ? 'Correct.' : 'Not quite. It\u2019s ' + Q.a + '.';
                         rEl.querySelector('span').textContent = Q.e || '';
-                        rEl.hidden = false;
                     });
                     aEl.appendChild(b);
                 });
@@ -317,13 +306,13 @@
                 return (B.s / B.n) - (A.s / A.n);
             })[0];
             var tb = best[top.dataset.slug];
-            box.innerHTML = '<span class="qh-eyebrow">Your progress</span> Played <b></b> of ' + cardsAll.length + ' topic quizzes. Best: <b></b>.';
+            box.innerHTML = '<span class="qh-progress__label">Your progress</span> Played <b></b> of ' + cardsAll.length + ' topic quizzes. Best: <b></b>.';
             var bs = box.querySelectorAll('b');
             bs[0].textContent = played.length;
             bs[1].textContent = top.dataset.title + ' ' + tb.s + '/' + tb.n;
             box.hidden = false;
             played.forEach(function (c) {
-                var m = c.querySelector('.qh-meta span');
+                var m = c.querySelector('.qh-card__meta');
                 if (m) m.textContent += '  \u00B7  best ' + best[c.dataset.slug].s + '/' + best[c.dataset.slug].n;
             });
         }
@@ -342,25 +331,6 @@
             });
         }
     })();
-    (function () {
-        var tiles = Array.prototype.slice.call(document.querySelectorAll('#qhTiles .qh-tile'));
-        var cards = Array.prototype.slice.call(document.querySelectorAll('#qhGrid .qh-card'));
-        var active = '';
-        function apply() {
-            cards.forEach(function (c) { c.style.display = !active || c.dataset.group === active ? '' : 'none'; });
-            tiles.forEach(function (t) {
-                var on = t.dataset.group === active;
-                t.classList.toggle('is-on', on);
-                t.setAttribute('aria-pressed', on ? 'true' : 'false');
-            });
-        }
-        tiles.forEach(function (t) {
-            t.addEventListener('click', function () {
-                active = active === t.dataset.group ? '' : t.dataset.group;
-                apply();
-            });
-        });
-    })();
 </script>
 
 @functions {
@@ -378,6 +348,20 @@
         new("shapes", "Shapes", "fa-solid fa-map"),
         new("plates", "License plates", "fa-solid fa-car-side"),
         new("america", "America trivia", "fa-solid fa-flag-usa"),
+    };
+
+    private static readonly (string Key, string Label)[] FilterDefs =
+    {
+        ("symbols", "Birds, seals and mottos"),
+        ("flags", "Flags and shapes"),
+        ("geo", "Capitals and trivia"),
+    };
+
+    private static string FilterOf(string group) => group switch
+    {
+        "flags" or "shapes" => "flags",
+        "capitals" or "abbreviations" or "america" => "geo",
+        _ => "symbols"
     };
 
     private static string GroupOf(string slug)

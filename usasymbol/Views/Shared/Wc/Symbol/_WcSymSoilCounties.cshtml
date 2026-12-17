@@ -1,0 +1,164 @@
+@using USASymbol.Models.Content
+@using System.Text.Json
+@model (SoilSection Item, string StateFips, string SoilName)
+@*
+    County map (soil pages): the state's counties from us-atlas, counties with this soil filled in the
+    colour of its Bt horizon. d3 + topojson load on demand; hover shows the county name.
+*@
+@{
+    var item = Model.Item;
+    var stateFips = Model.StateFips;
+    var soilName = Model.SoilName;
+    var countiesJson = JsonSerializer.Serialize(item.Counties);
+    var btLayer = item.Layers?.FirstOrDefault(l =>
+        l.Horizon.StartsWith("Bt", StringComparison.OrdinalIgnoreCase)) ?? item.Layers?.FirstOrDefault();
+    var fillColor = btLayer?.ColorHex ?? "#8B2500";
+    var mapId = $"sm-{item.Id}";
+    var countTotal = item.Counties.Count;
+
+}
+<div class="wc-sym-map wc-soilmap" data-nosnippet>
+    <div id="@mapId-wrap" class="wc-soilmap__wrap">
+        <svg id="@mapId" class="wc-soilmap__svg" aria-label="@soilName county distribution map"></svg>
+        <div id="@mapId-tip" class="wc-soilmap__tip" style="display:none"></div>
+    </div>
+    <div class="wc-soilmap__legend">
+        <span class="wc-soilmap__key"><span class="wc-soilmap__sw" style="background:@fillColor" aria-hidden="true"></span>@soilName · @countTotal counties</span>
+        <span class="wc-soilmap__key wc-soilmap__key--other"><span class="wc-soilmap__sw" aria-hidden="true"></span>Other counties</span>
+    </div>
+</div>
+<script>
+(function () {
+    var FIPS      = "@stateFips";
+    var SOIL_LIST = @Html.Raw(countiesJson);
+    var FILL      = "@fillColor";
+    var MAP_ID    = "@mapId";
+
+    function norm(s) {
+        return (s || "").toLowerCase()
+            .replace(/\s+county$/i, "")
+            .replace(/\s+parish$/i, "")
+            .trim();
+    }
+    var soilSet = new Set(SOIL_LIST.map(norm));
+
+    function buildMap(us) {
+        var wrap = document.getElementById(MAP_ID + "-wrap");
+        var svg  = document.getElementById(MAP_ID);
+        var tip  = document.getElementById(MAP_ID + "-tip");
+        if (!wrap || !svg) return;
+
+        var W = Math.max(wrap.clientWidth || 560, 280);
+        var H = Math.round(W * 0.68);
+        svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+        svg.setAttribute("height", H);
+
+        var topo = window.__soilTopo;
+        var d3   = window.__soilD3;
+
+        var allCounties = topo.feature(us, us.objects.counties);
+        var allStates   = topo.feature(us, us.objects.states);
+
+        var stateGeo = allStates.features.find(function (f) {
+            return String(f.id).padStart(2, "0") === FIPS;
+        });
+        var stateCounties = allCounties.features.filter(function (f) {
+            return String(f.id).padStart(5, "0").startsWith(FIPS);
+        });
+
+        if (!stateCounties.length) return;
+
+        var proj = d3.geoIdentity().reflectY(true)
+            .fitExtent([[12, 12], [W - 12, H - 12]],
+                { type: "FeatureCollection", features: stateCounties });
+        var path = d3.geoPath().projection(proj);
+
+        var ns = "http://www.w3.org/2000/svg";
+        var g  = document.createElementNS(ns, "g");
+
+        // county fills
+        stateCounties.forEach(function (f) {
+            var cName   = f.properties && f.properties.name ? f.properties.name : "";
+            var matched = soilSet.has(norm(cName));
+
+            var el = document.createElementNS(ns, "path");
+            el.setAttribute("d", path(f));
+            el.setAttribute("fill", matched ? FILL : "#e2e8f0");
+            el.setAttribute("stroke", "#ffffff");
+            el.setAttribute("stroke-width", "0.8");
+            el.style.cursor = "default";
+            el.style.transition = "fill 0.15s ease";
+
+            if (tip) {
+                el.addEventListener("mouseenter", function () {
+                    el.setAttribute("fill", matched ? lighten(FILL, 0.15) : "#cbd5e1");
+                    var label = cName || "County";
+                    tip.textContent = matched ? label + " — soil present" : label;
+                    tip.style.display = "block";
+                });
+                el.addEventListener("mousemove", function (ev) {
+                    var rect = wrap.getBoundingClientRect();
+                    var tx = ev.clientX - rect.left + 12;
+                    var ty = ev.clientY - rect.top - 36;
+                    if (tx + 200 > W) tx = ev.clientX - rect.left - 200;
+                    tip.style.left = tx + "px";
+                    tip.style.top  = Math.max(4, ty) + "px";
+                });
+                el.addEventListener("mouseleave", function () {
+                    el.setAttribute("fill", matched ? FILL : "#e2e8f0");
+                    tip.style.display = "none";
+                });
+            }
+            g.appendChild(el);
+        });
+
+        // state border
+        if (stateGeo) {
+            var border = document.createElementNS(ns, "path");
+            border.setAttribute("d", path(stateGeo));
+            border.setAttribute("fill", "none");
+            border.setAttribute("stroke", "#475569");
+            border.setAttribute("stroke-width", "1.6");
+            border.setAttribute("stroke-linejoin", "round");
+            border.setAttribute("pointer-events", "none");
+            g.appendChild(border);
+        }
+
+        svg.appendChild(g);
+    }
+
+    function lighten(hex, amt) {
+        var c = parseInt(hex.replace("#", ""), 16);
+        var r = Math.min(255, ((c >> 16) & 255) + Math.round(255 * amt));
+        var gv = Math.min(255, ((c >> 8)  & 255) + Math.round(255 * amt));
+        var b  = Math.min(255, (c & 255)         + Math.round(255 * amt));
+        return "#" + [r, gv, b].map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+    }
+
+    function loadScript(src) {
+        return new Promise(function (resolve) {
+            if (document.querySelector('script[src="' + src + '"]')) { resolve(); return; }
+            var s = document.createElement("script");
+            s.src = src; s.onload = resolve;
+            document.head.appendChild(s);
+        });
+    }
+
+    function init() {
+        var d3Load   = window.__soilD3   ? Promise.resolve() : loadScript("https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js").then(function () { window.__soilD3 = window.d3; });
+        var topoLoad = window.__soilTopo ? Promise.resolve() : loadScript("https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js").then(function () { window.__soilTopo = window.topojson; });
+        Promise.all([d3Load, topoLoad]).then(function () {
+            if (window.__soilAtlas) { buildMap(window.__soilAtlas); return; }
+            fetch("https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json")
+                .then(function (r) { return r.json(); })
+                .then(function (us) { window.__soilAtlas = us; buildMap(us); });
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+    } else {
+        init();
+    }
+})();
+</script>

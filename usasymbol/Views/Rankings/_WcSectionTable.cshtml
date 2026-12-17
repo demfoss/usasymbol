@@ -1,0 +1,71 @@
+@using System.Globalization
+@using USASymbol.Extensions
+@model (USASymbol.Models.Content.PageSectionTable Table, string Id, string Title)
+@*
+    Static table inside a text section ("States with the most births"), White Cube table style.
+    Cells keep their markdown links. Sortable by every column (wc.js).
+*@
+@{
+    var t = Model.Table;
+    var maxColumns = t.Rows.Max(r => r.Cells?.Count ?? 0);
+    var headers = t.Headers?.Any() == true ? t.Headers.ToList() : Enumerable.Range(1, maxColumns).Select(i => $"Column {i}").ToList();
+    while (headers.Count < maxColumns) headers.Add($"Column {headers.Count + 1}");
+    var numericCol = Enumerable.Range(0, headers.Count).Select(ci => t.Rows.All(r =>
+    {
+        var c = ci < (r.Cells?.Count ?? 0) ? r.Cells![ci] : "";
+        return string.IsNullOrWhiteSpace(c) || double.TryParse(c.Replace(",", "").Replace("$", "").Replace("%", "").Replace("−", "-"), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+    }) && ci > 0).ToArray();
+    var stateFirst = t.FirstColumnIsHeader;
+    var caption = !string.IsNullOrWhiteSpace(t.Caption) ? t.Caption! : Model.Title;
+    // Caption that repeats the section H2 stays for screen readers only
+    var captionHidden = string.Equals(caption.Trim(), (Model.Title ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+}
+<div class="wc-table-block rk-table-block rk-sectable">
+    <p id="@(Model.Id)-live" class="wc-sr" aria-live="polite"></p>
+    <div class="wc-table-wrap" role="region" tabindex="0" aria-label="@caption">
+        <table id="@Model.Id" class="wc-table wc-table--roomy rk-table @(headers.Count >= 4 ? "rk-table--wide" : "")" data-wc-sort>
+            <caption class="@(captionHidden ? "wc-sr" : null)">@caption.RenderMarkdown()</caption>
+            <thead>
+                <tr>
+                    @if (t.ShowRowNumbers)
+                    {
+                        <th scope="col" class="rk-col-rank" aria-sort="none"><button type="button" class="wc-sort" data-type="num"># <span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                    }
+                    @for (var i = 0; i < headers.Count; i++)
+                    {
+                        <th scope="col" class="@(numericCol[i] ? "is-right" : null)" aria-sort="none"><button type="button" class="wc-sort" data-type="@(numericCol[i] ? "num" : "text")">@headers[i] <span class="wc-sort__arrow" aria-hidden="true"></span></button></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (var r = 0; r < t.Rows.Count; r++)
+                {
+                    var row = t.Rows[r];
+                    <tr>
+                        @if (t.ShowRowNumbers)
+                        {
+                            <td class="wc-rank" data-v="@(r + 1)">@(r + 1)</td>
+                        }
+                        @for (var c = 0; c < headers.Count; c++)
+                        {
+                            var cell = c < (row.Cells?.Count ?? 0) ? row.Cells![c] ?? "" : "";
+                            var plain = System.Text.RegularExpressions.Regex.Replace(cell, @"\[([^\]]+)\]\([^)]+\)", "$1");
+                            if (c == 0 && stateFirst)
+                            {
+                                <th scope="row" data-v="@plain">@cell.RenderMarkdown()</th>
+                            }
+                            else
+                            {
+                                <td class="@(numericCol[c] ? "wc-num is-right" : null)" data-v="@plain">@(string.IsNullOrWhiteSpace(cell) ? "—" : cell.RenderMarkdown())</td>
+                            }
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(t.Note))
+    {
+        <p class="wc-table-note">@t.Note.RenderMarkdown()</p>
+    }
+</div>

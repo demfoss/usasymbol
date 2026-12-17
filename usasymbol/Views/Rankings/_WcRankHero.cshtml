@@ -1,0 +1,82 @@
+@using System.Globalization
+@using USASymbol.Models.ViewModels.WcRanking
+@model USASymbol.Models.ViewModels.WcRanking.WcRankingPage
+@*
+    Hero: meta line, H1, one-line answer, then 3 stat tiles (numeric, Ranking mockup) or status chips
+    with counts that filter the table and the map (LawRanking mockup). History versions: "Data as of" select.
+*@
+@{
+    var dates = ViewData["RankingHistoryDates"] as IReadOnlyList<string>;
+    var selected = ViewData["RankingHistoryDate"] as string;
+    var latest = ViewData["RankingCurrentDate"] as DateTime?;
+    string Label(string value) => DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+        .ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+    var isStatus = Model.Kind == WcRankKind.Status && Model.Statuses != null;
+}
+<section class="wc-container rk-hero @(isStatus ? "rk-hero--status" : "")" id="page-data-hero">
+    @await Html.PartialAsync("Wc/_WcMetaLine", Model.Meta)
+    <h1 id="rk-h1" class="wc-h1">@Model.H1</h1>
+    @if (!string.IsNullOrWhiteSpace(Model.Lead))
+    {
+        <p class="wc-lead">@Model.Lead</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.Disclaimer))
+    {
+        <p class="rk-hero__note">@Model.Disclaimer</p>
+    }
+
+    @if (dates != null && dates.Count > 0)
+    {
+        <form method="get" action="@Context.Request.Path" class="rk-history" aria-label="Choose ranking date">
+            <label class="wc-field wc-field--inline" for="ranking-date">Data as of
+                <select id="ranking-date" name="date" class="wc-select" aria-describedby="ranking-date-note" data-rk-autosubmit>
+                    <option value="" selected="@(string.IsNullOrEmpty(selected))">Latest@(latest.HasValue ? " · " + latest.Value.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : "")</option>
+                    @foreach (var date in dates)
+                    {
+                        <option value="@date" selected="@(date == selected)">@Label(date)</option>
+                    }
+                </select>
+            </label>
+            <button type="submit" class="wc-btn wc-btn--sm">View data</button>
+            <p id="ranking-date-note" class="rk-history__note">@(string.IsNullOrEmpty(selected)
+                ? "Choose an earlier date to view the saved table and map."
+                : $"Viewing the saved version from {Label(selected)}. Figures and sources reflect that version.")
+                @if (!string.IsNullOrEmpty(selected))
+                {
+                    <a href="@Context.Request.Path">Back to latest data</a>
+                }
+            </p>
+        </form>
+    }
+
+    @if (Model.Stats.Count > 0)
+    {
+        <dl class="wc-stats rk-stats">
+            @foreach (var s in Model.Stats)
+            {
+                <div class="wc-stat">
+                    <dt class="wc-stat__label">@s.Label</dt>
+                    <dd class="wc-stat__value @(s.Accent ? "wc-stat__value--accent" : "")">@s.Value</dd>
+                    @if (!string.IsNullOrWhiteSpace(s.Sub))
+                    {
+                        <dd class="wc-stat__sub">@s.Sub</dd>
+                    }
+                </div>
+            }
+        </dl>
+    }
+
+    @if (isStatus)
+    {
+        <span class="rk-chips__label" aria-hidden="true">Filter by status</span>
+        <div class="wc-chips rk-chips" role="group" aria-label="Filter by status" data-wc-chips data-target="#@(Model.TableAnchor)-body" data-count="#rk-shown" data-rk-status-chips>
+            <button type="button" class="wc-chip" aria-pressed="true" data-value="all">All states<span class="rk-chip__n"> · @Model.StatusTotal</span></button>
+            @foreach (var s in Model.Statuses!)
+            {
+                <button type="button" class="wc-chip" aria-pressed="false" data-value="@s.Value">
+                    <span class="wc-status wc-status--@s.Variant" aria-hidden="true"><span class="wc-status__swatch"></span></span>@s.Label<span class="rk-chip__n"> · @s.Count</span>
+                </button>
+            }
+        </div>
+    }
+</section>

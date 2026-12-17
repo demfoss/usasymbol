@@ -29,27 +29,27 @@
 
     function render(data) {
         var place = data.place;
-        var popText = data.population != null ? data.population.toLocaleString() : "Not available";
+        var popText = data.population != null ? data.population.toLocaleString("en-US") : "Not available";
         var title = data.mode === "zip"
             ? popText + " people in ZIP " + escapeHtml(place.zip)
             : popText + " people across " + data.zipCount + " ZIP code" + (data.zipCount === 1 ? "" : "s") + " in " + escapeHtml(place.city);
 
         resultEl.innerHTML =
-            '<div class="tl-result">' +
-                '<img class="tl-result-flag" src="' + escapeHtml(place.flagUrl) + '" alt="' + escapeHtml(place.stateName) + ' flag" loading="lazy" />' +
-                '<div class="tl-result-body">' +
-                    '<div class="tl-result-title">' + title + '</div>' +
-                    '<div class="tl-result-sub">' + escapeHtml(place.city) + ', ' + escapeHtml(place.stateCode) + ' &middot; <a href="/states/' + escapeHtml(place.stateSlug) + '">' + escapeHtml(place.stateName) + '</a></div>' +
+            '<div class="wt-result">' +
+                '<img class="wt-result-flag" src="' + escapeHtml(place.flagUrl) + '" alt="' + escapeHtml(place.stateName) + ' flag" loading="lazy" />' +
+                '<div class="wt-result-body">' +
+                    '<div class="wt-result-title">' + title + '</div>' +
+                    '<div class="wt-result-sub">' + escapeHtml(place.city) + ', ' + escapeHtml(place.stateCode) + ' &middot; <a href="/states/' + escapeHtml(place.stateSlug) + '">' + escapeHtml(place.stateName) + '</a></div>' +
                 '</div>' +
             '</div>' +
-            (data.mode === "city" ? '<p class="tl-note">Estimated by summing U.S. Census population for every ZIP Code Tabulation Area matching this city — ZCTA boundaries don’t always match official city limits.</p>' : '');
+            (data.mode === "city" ? '<p class="wt-note">Estimated by summing U.S. Census population for every ZIP Code Tabulation Area matching this city — ZCTA boundaries don’t always match official city limits.</p>' : '');
     }
 
     modeSelect.addEventListener("change", function () {
         var isCity = modeSelect.value === "city";
-        zipField.classList.toggle("hidden", isCity);
-        cityField.classList.toggle("hidden", !isCity);
-        stateField.classList.toggle("hidden", !isCity);
+        zipField.hidden = isCity;
+        cityField.hidden = !isCity;
+        stateField.hidden = !isCity;
     });
 
     form.addEventListener("submit", function (e) {

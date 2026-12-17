@@ -1,0 +1,144 @@
+/* =====================================================================
+   White Cube rankings hub, category hubs and tag pages (stage 2, 2026-12)
+   Views/Rankings/Directory.cshtml, Tag.cshtml, _WcHubList.cshtml.
+   Mockup: RankingsHub.dc.html. Classes start with rkh-.
+   ===================================================================== */
+
+/* ---------- Hero ---------- */
+.rkh-hero { padding-top: 28px; padding-bottom: 64px; display: flex; flex-direction: column; gap: 20px; font-family: var(--wc-font); }
+.rkh-hero .wc-h1 { margin: 0; }
+.rkh-eyebrow { margin: 0; }
+.rkh-lead { margin: 0; max-width: 760px; font-size: 20px; line-height: 1.5; color: #3A3D45; }
+.rkh-count { margin: -8px 0 0; font-size: 15px; color: var(--wc-muted); }
+.rkh-search { max-width: 640px; }
+.rkh-search .wc-input { min-width: 0; }
+.rkh-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Subtopic chips (chip rule): desktop = top 6 + "More topics", mobile = one scrollable row. */
+.rkh-chipbar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rkh-chipbar__label { font-family: var(--wc-mono); font-size: 13px; color: var(--wc-muted); }
+.rkh-chips:not(.is-open) .rkh-chip--more { display: none; }
+.rkh-chips .wc-chip__count { color: var(--wc-muted); font-weight: 400; }
+.rkh-chips .wc-chip[aria-current="page"] .wc-chip__count { color: inherit; opacity: .8; }
+.rkh-chips__more { border-style: dashed; }
+
+/* ---------- Latest / popular cards ---------- */
+.rkh-sec { padding-bottom: 64px; display: flex; flex-direction: column; gap: 24px; font-family: var(--wc-font); }
+.rkh-sec .wc-h2 { margin: 0; }
+.rkh-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.rkh-card {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 20px;
+    border: 1px solid var(--wc-line);
+    border-radius: var(--wc-r);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--wc-ink);
+}
+.rkh-card:hover { border-color: var(--wc-ink); color: var(--wc-ink); }
+.rkh-card__eyebrow { font-family: var(--wc-mono); font-size: 13px; font-weight: 500; color: var(--wc-cobalt); }
+.rkh-card__title { font-weight: 700; font-size: 20px; line-height: 1.2; }
+.rkh-card:hover .rkh-card__title { color: var(--wc-cobalt-hover); }
+.rkh-card__sub {
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--wc-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* ---------- Browse by topic (grey band) ---------- */
+.rkh-band { background: var(--wc-surface); font-family: var(--wc-font); }
+.rkh-band__in { padding-top: 64px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 24px; }
+.rkh-band .wc-h2 { margin: 0; }
+.rkh-band .wc-tiles--icon { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.rkh-band .wc-tile { background: #FFFFFF; font-weight: 700; }
+.rkh-band .wc-tile--icon { min-height: 64px; padding: 12px 16px; gap: 14px; }
+.rkh-band .wc-tile__icon { width: 40px; height: 40px; }
+.rkh-band .wc-tile__sub { font-size: 14px; line-height: 1.4; }
+
+/* ---------- Directory ---------- */
+.rkh-layout { padding-top: 48px; padding-bottom: 96px; }
+.rkh-flow { gap: 40px; }
+.rkh-dir { display: flex; flex-direction: column; gap: 20px; font-family: var(--wc-font); scroll-margin-top: calc(var(--wc-header-h) + 16px); }
+.rkh-dir__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 16px; }
+.rkh-dir__head .wc-h2 { margin: 0; }
+/* Filter row: small mono labels above 44px controls, applies on change (wc-ranking-hub.js). */
+.rkh-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: -4px; }
+.rkh-field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 180px; max-width: 260px; min-width: 0; }
+.rkh-field__label { font-family: var(--wc-mono); font-size: 13px; font-weight: 500; color: var(--wc-muted); }
+.rkh-field .wc-select { width: 100%; min-width: 0; height: 44px; }
+.rkh-filters__apply { height: 44px; }
+.rkh-filters.is-auto .rkh-filters__apply {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.rkh-showing { margin: -8px 0 0; font-size: 14px; color: var(--wc-muted); }
+.rkh-showing a { margin-left: 10px; color: var(--wc-cobalt); text-decoration: underline; text-underline-offset: 3px; }
+
+.rkh-list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--wc-line); }
+.rkh-list > li { border-top: 1px solid var(--wc-line); }
+.rkh-row { padding: 16px 0; display: flex; align-items: center; gap: 16px; color: var(--wc-ink); }
+.rkh-row:hover { color: var(--wc-ink); }
+.rkh-row:hover .rkh-row__title { color: var(--wc-cobalt-hover); text-decoration: underline; text-underline-offset: 4px; }
+.rkh-row__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rkh-row__title { font-weight: 600; font-size: 18px; line-height: 1.3; }
+.rkh-row__desc { font-size: 15px; line-height: 1.45; color: #3A3D45; }
+.rkh-row__meta { display: flex; flex-wrap: wrap; gap: 2px 0; font-size: 14px; color: var(--wc-muted); }
+.rkh-row__meta > span + span::before { content: "·"; margin: 0 8px; }
+.rkh-row__src { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rkh-row__arrow { flex: none; font-size: 18px; }
+
+.rkh-empty { padding: 32px; border: 1px solid var(--wc-line); border-radius: var(--wc-r); display: flex; flex-direction: column; gap: 10px; }
+.rkh-empty p { margin: 0; color: var(--wc-muted); }
+
+.rkh-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; }
+.rkh-pager__n {
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--wc-control);
+    border-radius: var(--wc-r);
+    color: var(--wc-ink);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+.rkh-pager__n:hover { border-color: var(--wc-ink); color: var(--wc-ink); }
+.rkh-pager__n[aria-current="page"] { background: var(--wc-ink); border-color: var(--wc-ink); color: #FFFFFF; font-weight: 700; }
+.rkh-pager__gap { padding: 0 6px; color: var(--wc-muted); }
+.rkh-pager__step:first-child { margin-right: 8px; }
+.rkh-pager__step:last-child { margin-left: 8px; }
+.rkh-pagenote { margin: -8px 0 0; font-size: 14px; color: var(--wc-muted); }
+.rkh-intro { max-width: var(--wc-text-max); }
+
+/* ---------- Mobile ---------- */
+@media (max-width: 760px) {
+    .rkh-hero { padding-bottom: 48px; gap: 16px; }
+    .rkh-lead { font-size: 18px; }
+    .rkh-search .wc-btn--hero { padding: 0 16px; }
+    .rkh-sec { padding-bottom: 48px; }
+    .rkh-band__in { padding-top: 48px; padding-bottom: 56px; }
+    .rkh-layout { padding-top: 32px; padding-bottom: 64px; }
+    .rkh-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .rkh-field { max-width: none; }
+    .rkh-filters:not(.is-auto) .rkh-filters__apply { grid-column: 1 / -1; width: 100%; }
+    /* Chip rule: one horizontally scrollable row, all chips, right-edge fade */
+    .rkh-chips {
+        flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+        margin-inline: calc(-1 * var(--wc-gutter)); padding-inline: var(--wc-gutter); padding-block: 2px;
+        -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+        mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+    }
+    .rkh-chips::-webkit-scrollbar { display: none; }
+    .rkh-chips .wc-chip { flex: none; scroll-snap-align: start; height: 38px; margin-block: 3px; white-space: nowrap; }
+    .rkh-chips .rkh-chip--more { display: inline-flex !important; }
+    .rkh-chips__more { display: none !important; }
+    .rkh-row__src { display: none; }
+    .rkh-pager__step { flex: 1 1 100%; justify-content: center; margin: 4px 0 0 !important; }
+}
+.rkh-hero + .rkh-layout { padding-top: 0; }

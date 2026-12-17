@@ -29,18 +29,18 @@
 
     function render(data) {
         if (data.miles == null) {
-            resultEl.innerHTML = '<p class="tl-note">Distance could not be calculated for one of these ZIP codes (missing coordinates).</p>';
+            resultEl.innerHTML = '<p class="wt-note">Distance could not be calculated for one of these ZIP codes (missing coordinates).</p>';
             return;
         }
 
         resultEl.innerHTML =
-            '<div class="tl-distance-result-grid">' +
-                '<div class="tl-distance-figure"><div class="tl-distance-value">' + data.miles.toLocaleString() + '</div><div class="tl-distance-unit">Miles</div></div>' +
-                '<div class="tl-distance-figure"><div class="tl-distance-value">' + data.kilometers.toLocaleString() + '</div><div class="tl-distance-unit">Kilometers</div></div>' +
+            '<div class="wt-dist">' +
+                '<div class="wt-dist-figure"><div class="wt-dist-value">' + data.miles.toLocaleString("en-US") + '</div><div class="wt-dist-unit">Miles</div></div>' +
+                '<div class="wt-dist-figure"><div class="wt-dist-value">' + data.kilometers.toLocaleString("en-US") + '</div><div class="wt-dist-unit">Kilometers</div></div>' +
             '</div>' +
-            '<div class="tl-result-list" style="margin-top:16px;">' +
-                '<div class="tl-result"><div class="tl-result-body"><div class="tl-result-title">' + placeLabel(data.from) + '</div><div class="tl-result-sub"><a href="/states/' + escapeHtml(data.from.stateSlug) + '">' + escapeHtml(data.from.stateName) + '</a></div></div></div>' +
-                '<div class="tl-result"><div class="tl-result-body"><div class="tl-result-title">' + placeLabel(data.to) + '</div><div class="tl-result-sub"><a href="/states/' + escapeHtml(data.to.stateSlug) + '">' + escapeHtml(data.to.stateName) + '</a></div></div></div>' +
+            '<div class="wt-results" style="margin-top:16px;">' +
+                '<div class="wt-result"><div class="wt-result-body"><div class="wt-result-title">' + placeLabel(data.from) + '</div><div class="wt-result-sub"><a href="/states/' + escapeHtml(data.from.stateSlug) + '">' + escapeHtml(data.from.stateName) + '</a></div></div></div>' +
+                '<div class="wt-result"><div class="wt-result-body"><div class="wt-result-title">' + placeLabel(data.to) + '</div><div class="wt-result-sub"><a href="/states/' + escapeHtml(data.to.stateSlug) + '">' + escapeHtml(data.to.stateName) + '</a></div></div></div>' +
             '</div>';
     }
 

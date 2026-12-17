@@ -1,9 +1,10 @@
+@using USASymbol.Models.ViewModels.Wc
 @using System.Text.Json
 @using USASymbol.Models
 
 @{
     Layout = "_Layout";
-    ViewData["BodyClass"] = "tools-surface";
+    ViewData["Wc"] = true;
 
     var initialZips = (List<ZipCodeResult>)(ViewBag.InitialZips ?? new List<ZipCodeResult>());
     var states = (List<StateSummary>)(ViewBag.States ?? new List<StateSummary>());
@@ -14,41 +15,31 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/tools.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/wc-tools.css" asp-append-version="true" />
 }
 
-<div class="tl-page">
-    <section class="tl-hero">
-        <div class="tl-shell">
-            <nav class="tl-breadcrumb" aria-label="Breadcrumb">
-                <a href="/">Home</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <a href="/tools">Tools</a>
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span aria-current="page">Random ZIP Code Generator</span>
-            </nav>
-            <p class="tl-eyebrow"><span></span> Tools</p>
-            <h1>Random ZIP Code <em>Generator</em></h1>
-            <p class="tl-lede">
-                Pick a count and generate real U.S. ZIP codes instantly, with city, state, and
-                flag for each result. Filter by state, copy any code, or download the full list
-                as a .txt file.
-            </p>
-        </div>
-    </section>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Tools", "/tools"), new WcCrumb("Random ZIP Code Generator") })
+</div>
 
-    <article class="tl-shell page-shell-2col">
-    <section class="article-content min-w-0">
-        <div class="zg-panel" id="zip-generator" data-generate-url="/tools/random-zip-code-generator/generate">
+<section class="wc-container hb-head hb-head--tool">
+    <h1>Random ZIP Code Generator</h1>
+    <p class="wc-lead">Pick a count and generate real U.S. ZIP codes instantly, with city, state, and flag for each result. Filter by state, copy any code, or download the full list as a .txt file.</p>
+</section>
+
+<div class="wc-container wc-layout">
+    <article class="wc-main">
+        <div class="article-content wt-tool">
+        <div class="wt-panel" id="zip-generator" data-generate-url="/tools/random-zip-code-generator/generate">
         @await Html.PartialAsync("_ToolPart", "zip-gen:head")
-            <div class="zg-controls">
-                <div class="zg-field">
+            <div class="wt-form">
+                <div class="wc-field wt-field">
                     <label for="zg-count">Count</label>
-                    <input type="number" id="zg-count" min="1" max="100" step="1" value="20" />
+                    <input class="wc-input" type="number" id="zg-count" min="1" max="100" step="1" value="20" />
                 </div>
-                <div class="zg-field">
+                <div class="wc-field wt-field">
                     <label for="zg-state">State</label>
-                    <select id="zg-state">
+                    <select class="wc-select" id="zg-state">
                         <option value="">All states</option>
                         @foreach (var state in states)
                         {
@@ -56,28 +47,28 @@
                         }
                     </select>
                 </div>
-                <div class="zg-actions">
-                    <button type="button" class="zg-btn zg-btn-primary" id="zg-generate">
+                <div class="wt-actions">
+                    <button type="button" class="wc-btn wc-btn--primary" id="zg-generate">
                         <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Get New ZIP Codes
                     </button>
-                    <button type="button" class="zg-btn zg-btn-secondary" id="zg-download">
+                    <button type="button" class="wc-btn" id="zg-download">
                         <i class="fa-solid fa-download" aria-hidden="true"></i> Download .txt
                     </button>
                 </div>
             </div>
             @await Html.PartialAsync("_ToolPart", "zip-gen:try")
-            <p class="zg-status" id="zg-status" role="status" aria-live="polite"></p>
-            <div class="zg-grid" id="zg-grid"></div>
+            <p class="wt-status" id="zg-status" role="status" aria-live="polite"></p>
+            <div class="wt-gen" id="zg-grid"></div>
         </div>
         @await Html.PartialAsync("_ToolPart", "zip-gen:extras")
-    </section>
+            </div>
+    </article>
 
-    <aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+    <aside class="article-sidebar wc-rail" aria-label="Explore more">
         <div class="sidebar-content">
             @await Html.PartialAsync("_GuidesAndRankingsSidebar")
         </div>
     </aside>
-    </article>
 </div>
 
 <script>

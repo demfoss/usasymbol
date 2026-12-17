@@ -34,6 +34,10 @@
   MODES.daily = { name: "Daily", limit: 5, perQ: 0, session: 0, speed: 0 };
 
   var modeInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="quizMode"]'));
+  // "Extra time": 40 s per question in Classic (accessibility); speed bonus scales with it.
+  var extra = $("qzExtra");
+  function applyExtra() { var on = !!(extra && extra.checked); MODES.classic.perQ = on ? 40 : 20; MODES.classic.speed = on ? 40 : 20; }
+  if (extra) extra.addEventListener("change", applyExtra);
   var mode = "practice", cfg = MODES.practice;
 
   // Daily quiz: ?daily=1 on today's quiz. Same 5 questions for everyone, picked by date.
@@ -132,6 +136,8 @@
     }
     var c = MODES[mode];
     var total = Q.questions.length;
+    var extraBox = extra && extra.closest("label");
+    if (extraBox) extraBox.hidden = mode !== "classic";
     roundLine.innerHTML = c.session
       ? "<strong>" + c.session + " seconds</strong> on the clock. Answer as many as you can."
       : "<strong>" + Math.min(c.limit, total) + " questions</strong> drawn from " + total + ", a new mix every round.";
@@ -161,6 +167,7 @@
 
   function startRound(customPool) {
     stopTicker();
+    applyExtra();
     pool = customPool ? shuffle(customPool) : (mode === "daily" ? dailyPool() : shuffle(Q.questions));
     index = 0; correct = 0; points = 0; streak = 0; bestStreak = 0; answered = 0;
     marks = []; misses = []; locked = true; paused = false; running = true; awaitingNext = false;
@@ -208,7 +215,8 @@
 
   function updateHud() {
     var n = roundLimit();
-    el.count.textContent = n === Infinity ? (answered + " answered") : ("Question " + Math.min(index + 1, n) + " of " + n);
+    var modeLine = mode === "practice" ? "Practice, no timer" : mode === "classic" ? (cfg.perQ + " s per question") : mode === "timed" ? "60 s round" : "Today\u2019s 5";
+    el.count.textContent = (n === Infinity ? (answered + " answered") : ("Question " + Math.min(index + 1, n) + " of " + n)) + " \u00B7 " + modeLine;
     el.score.textContent = points + " pts";
     paintSegments();
   }
@@ -288,7 +296,7 @@
         var b = document.createElement("button");
         b.type = "button";
         b.className = "qz-ans";
-        b.innerHTML = '<kbd aria-hidden="true">' + (i + 1) + '</kbd><span class="qz-ans-text"></span><i class="qz-ans-ico" aria-hidden="true"></i>';
+        b.innerHTML = '<kbd aria-hidden="true">' + (i + 1) + '</kbd><span class="qz-ans-text"></span><span class="qz-ans-ico"></span>';
         b.querySelector(".qz-ans-text").textContent = choice;
         b.addEventListener("click", function () { choose(b, choice); });
         el.answers.appendChild(b);
@@ -351,9 +359,9 @@
       var text = b.querySelector(".qz-ans-text").textContent;
       var ico = b.querySelector(".qz-ans-ico");
       if (norm(text) === norm(answer)) {
-        b.classList.add("is-ok"); ico.className = "qz-ans-ico fa-solid fa-check";
+        b.classList.add("is-ok"); ico.textContent = "\u2713 Correct answer";
       } else if (b === btn) {
-        b.classList.add("is-bad"); ico.className = "qz-ans-ico fa-solid fa-xmark";
+        b.classList.add("is-bad"); ico.textContent = "\u2717 Your answer";
       } else {
         b.classList.add("is-dim");
       }
@@ -366,11 +374,10 @@
     updateHud();
 
     var timed = !!cfg.session;
-    var head = ok ? "Correct" : (timeUp ? "Time’s up" : "Not quite");
-    var html = '<div class="qz-note-head ' + (ok ? "is-ok" : "is-bad") + '"><i class="fa-solid ' + (ok ? "fa-check" : "fa-xmark") + '" aria-hidden="true"></i> ' + head;
-    if (ok && addPts) html += ' <span class="qz-note-pts">+' + addPts + '</span>';
+    var head = ok ? "Correct." : (timeUp ? "Time\u2019s up. It\u2019s " : "Not quite. It\u2019s ") + (ok ? "" : esc(answer) + ".");
+    var html = '<div class="qz-note-head ' + (ok ? "is-ok" : "is-bad") + '"><strong>' + head + "</strong>";
+    if (ok && addPts) html += ' <span class="qz-note-pts">+' + addPts + ' pts</span>';
     html += "</div>";
-    if (!ok) html += '<div class="qz-note-ans">Answer: <strong>' + esc(answer) + "</strong></div>";
 
     if (!timed) {
       var st = Q.stats && Q.stats[(q.question || "").trim()];
@@ -381,9 +388,9 @@
         if (line) html += '<p class="qz-note-stat">' + esc(line.trim()) + "</p>";
       }
       if (explanation) html += '<p class="qz-note-text">' + esc(explanation) + "</p>";
-      if (q.link_url) html += '<a class="qz-note-link" href="' + esc(q.link_url) + '">' + esc(q.link_label || "Read more") + ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>';
+      if (q.link_url) html += '<a class="qz-note-link" href="' + esc(q.link_url) + '">' + esc(q.link_label || "Read more") + '<span class="wc-arrow" aria-hidden="true">\u2192</span></a>';
       var last = roundLimit() !== Infinity && index + 1 >= roundLimit();
-      html += '<button type="button" class="qz-next" id="qzNext">' + (last ? "See results" : "Next question") + ' <span class="qz-key">Enter</span></button>';
+      html += '<button type="button" class="qz-next" id="qzNext">' + (last ? "See my score" : "Next question \u2192") + ' <span class="qz-key" aria-hidden="true">Enter</span></button>';
     }
     el.note.className = "qz-note " + (ok ? "is-ok" : "is-bad");
     el.note.innerHTML = html;
@@ -434,8 +441,7 @@
     var timed = !!cfg.session;
     var total = timed ? answered : roundLimit();
     var pct = total ? Math.round(correct / total * 100) : 0;
-    var resultIcon = pct >= 80 ? "trophy" : pct >= 60 ? "graduation-cap" : "book-open";
-    var verdict = pct === 100 ? "A perfect round."
+        var verdict = pct === 100 ? "A perfect round."
       : pct >= 80 ? "Very strong. Just a slip or two."
       : pct >= 60 ? "A solid round. Review the answers to fill in the gaps."
       : pct >= 40 ? "Not bad. A fresh round might go better."
@@ -455,42 +461,56 @@
         }
       } catch (e) { }
     }
+    // Results screen (White Cube): score, verdict, stats, actions, mistakes with links, more quizzes.
     var html = '<div class="qz-res">';
-    html += '<div class="qz-res-mode">' + esc(cfg.name) + (timed ? " · 60 seconds" : "") + "</div>";
-    html += '<div class="qz-res-icon" aria-hidden="true"><svg class="quiz-icon"><use href="/icons/quiz.svg#' + resultIcon + '"></use></svg></div>';
-    html += '<div class="qz-res-score">' + correct + '<span> / ' + (total || 0) + "</span></div>";
+    html += '<p class="qz-res-mode">' + esc(cfg.name) + (timed ? " · 60 seconds" : " · " + (total || 0) + " questions") + "</p>";
+    html += '<h2 class="qz-res-title" id="qzResTitle" tabindex="-1">' + (timed
+      ? "You got " + correct + " right in 60 seconds"
+      : "You scored " + correct + " of " + (total || 0)) + "</h2>";
     html += '<p class="qz-res-verdict">' + verdict + "</p>";
-    html += '<div class="qz-res-stats"><div><b>' + points + '</b><span>points</span></div><div><b>' + bestStreak + '</b><span>best streak</span></div><div><b>' + secs + 's</b><span>time</span></div></div>';
-    if (streakNow > 0) html += '<div class="qz-streak"><i class="fa-solid fa-fire" aria-hidden="true"></i> ' + streakNow + '-day streak. Come back tomorrow for a new quiz.</div>';
-    html += '<div id="communityStats" class="qz-community" hidden></div>';
+    html += '<dl class="qz-res-stats">'
+      + '<div><dt>Score</dt><dd>' + pct + '%</dd></div>'
+      + '<div><dt>Points</dt><dd>' + points + '</dd></div>'
+      + '<div><dt>Best streak</dt><dd>' + bestStreak + '</dd></div>'
+      + '<div><dt>Time</dt><dd>' + secs + ' s</dd></div></dl>';
+    if (streakNow > 0) html += '<p class="qz-streak">' + streakNow + "-day streak. Come back tomorrow for a new quiz.</p>";
+    html += '<p id="communityStats" class="qz-community" hidden></p>';
 
     html += '<div class="qz-res-actions">';
-    html += '<button type="button" class="qz-btn qz-btn-primary" id="qzAgain"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Play again</button>';
-    html += '<button type="button" class="qz-btn" id="qzShare"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share result</button>';
-    if (misses.length && !timed) html += '<button type="button" class="qz-btn" id="qzMissed">Replay ' + misses.length + " missed</button>";
-    if (!timed && mode !== "daily") html += '<button type="button" class="qz-btn" id="qzTimed"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Try it timed</button>';
+    html += '<button type="button" class="wc-btn wc-btn--primary" id="qzAgain">Play again</button>';
+    if (misses.length && !timed) html += '<button type="button" class="wc-btn" id="qzMissed">Replay ' + misses.length + " missed</button>";
+    if (!timed && mode !== "daily") html += '<button type="button" class="wc-btn" id="qzTimed">Try it timed</button>';
+    html += '<button type="button" class="wc-btn" id="qzShare">Share result</button>';
     html += "</div>";
     if (isIOS && Q.slug !== "us-rankings-trivia-quiz" && appNoteDue()) html += '<p class="qz-app-note">These quizzes are also an <a href="https://apps.apple.com/us/app/usa-symbols-50-states-quiz/id6843498154" target="_blank" rel="noopener">iPhone app</a>, with stickers and a map to color in.</p>';
 
     if (misses.length) {
-      html += '<div class="qz-review"><h3>Review your misses</h3><ul>';
-      misses.slice(0, 8).forEach(function (m) {
+      html += '<section class="qz-review" aria-labelledby="qzReviewH"><h3 id="qzReviewH">' + (misses.length === 1 ? "1 question to review" : misses.length + " questions to review") + '</h3><ol>';
+      misses.slice(0, 12).forEach(function (m) {
         var q = m.q;
-        html += "<li><div class=\"qz-review-q\">" + esc(q.question) + "</div>";
-        html += '<div class="qz-review-a">Answer: <strong>' + esc(field(q, "correct_answer", "correctAnswer")) + "</strong></div>";
+        html += '<li><p class="qz-review-q">' + esc(q.question) + "</p>";
+        html += '<p class="qz-review-a">';
+        if (m.timeUp) html += '<span class="qz-review-yours">No answer (time ran out)</span>';
+        else if (m.picked) html += '<span class="qz-review-yours"><span class="wc-sr">Your answer: </span><s>' + esc(m.picked) + "</s></span>";
+        html += '<span class="qz-review-right">Answer: <strong>' + esc(field(q, "correct_answer", "correctAnswer")) + "</strong></span></p>";
         if (q.explanation) html += '<p class="qz-review-e">' + esc(q.explanation) + "</p>";
-        if (q.link_url) html += '<a class="qz-note-link" href="' + esc(q.link_url) + '">' + esc(q.link_label || "Read more") + ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>';
+        if (q.link_url) html += '<a class="qz-note-link" href="' + esc(q.link_url) + '">' + esc(q.link_label || "Read more") + '<span class="wc-arrow" aria-hidden="true">\u2192</span></a>';
         html += "</li>";
       });
-      html += "</ul></div>";
+      html += "</ol>";
+      if (misses.length > 12) html += '<p class="qz-review-more">And ' + (misses.length - 12) + " more. Replay the missed questions to see them again.</p>";
+      html += "</section>";
+    } else if (total > 0) {
+      html += '<p class="qz-res-perfect">No mistakes this round.' + (mode === "practice" ? " Try Classic or Timed mode next." : "") + "</p>";
     }
 
     if (Q.more && Q.more.length) {
-      html += '<div class="qz-more"><h3>Keep going</h3><div class="qz-more-grid">';
+      html += '<section class="qz-more" aria-labelledby="qzMoreH"><h3 id="qzMoreH">Keep going</h3><ul class="qz-more-grid" role="list">';
       Q.more.forEach(function (m) {
-        html += '<a href="' + esc(m.url) + '"><b>' + esc(m.title) + "</b><span>" + esc(m.meta) + "</span></a>";
+        html += '<li><a href="' + esc(m.url) + '"><b>' + esc(m.title) + "</b><span>" + esc(m.meta) + "</span></a></li>";
       });
-      html += "</div></div>";
+      html += '<li><a href="/quizzes" class="is-all"><b>All quizzes \u2192</b><span>Capitals, flags, birds and every state</span></a></li>';
+      html += "</ul></section>";
     }
     html += "</div>";
 
@@ -498,6 +518,8 @@
     resultBox.innerHTML = html;
     show(resultBox);
     app.scrollIntoView({ behavior: "smooth", block: "start" });
+    var resTitle = $("qzResTitle");
+    if (resTitle) resTitle.focus({ preventScroll: true });
 
     $("qzAgain").addEventListener("click", function () { startRound(); });
     var again = $("qzMissed");

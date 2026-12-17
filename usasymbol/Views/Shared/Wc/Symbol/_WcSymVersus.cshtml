@@ -1,0 +1,104 @@
+@using USASymbol.Models.Content
+@using USASymbol.Models.ViewModels
+@using USASymbol.Extensions
+@model (FirearmDetailViewModel Vm, IContentSection Section)
+@*
+    "X vs Y" cards (firearm pages, section style compare-cards): this firearm next to the linked one.
+    The whole card is a link to the other page.
+*@
+@inject IImageUrlService Images
+
+@using System.IO
+@using System.Linq
+
+@functions {
+    private string? GetFirearmThumb(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+
+        var slug = url.TrimEnd('/').Split('/').LastOrDefault();
+        if (string.IsNullOrWhiteSpace(slug)) return null;
+
+        var fileName = slug.ToLowerInvariant() + ".webp";
+        var webPath = $"/images/firearms/{fileName}";
+
+        try
+        {
+            var services = Context.RequestServices;
+            var env = services.GetService(typeof(Microsoft.AspNetCore.Hosting.IWebHostEnvironment)) as Microsoft.AspNetCore.Hosting.IWebHostEnvironment;
+            if (env == null) return webPath;
+
+            var full = System.IO.Path.Combine(env.WebRootPath ?? string.Empty, "images", "firearms", fileName);
+            if (System.IO.File.Exists(full)) return webPath;
+
+            // fallback: try any file in the folder that starts with slug (e.g. slug-pistol.webp)
+            var dir = System.IO.Path.Combine(env.WebRootPath ?? string.Empty, "images", "firearms");
+            if (!System.IO.Directory.Exists(dir)) return webPath;
+
+            var match = System.IO.Directory.EnumerateFiles(dir)
+                .Select(System.IO.Path.GetFileName)
+                .Where(static f => !string.IsNullOrWhiteSpace(f))
+                .FirstOrDefault(f => f != null &&
+                                     (f.StartsWith(slug, StringComparison.OrdinalIgnoreCase)
+                                      || f.IndexOf(slug, StringComparison.OrdinalIgnoreCase) >= 0));
+
+            if (!string.IsNullOrEmpty(match))
+                return "/images/firearms/" + match;
+
+            return webPath;
+        }
+        catch
+        {
+            return webPath;
+        }
+    }
+}
+
+@{
+    var vm = Model.Vm;
+    var section = Model.Section as FirearmSection;
+}
+@if (section?.Subsections?.Any() == true)
+{
+    <ul role="list" class="wc-sym-versus">
+        @foreach (var sub in section.Subsections)
+        {
+            var otherThumb = GetFirearmThumb(sub.Link?.Url);
+            var href = sub.Link?.Url;
+            <li class="wc-sym-versus__card">
+                <div class="wc-sym-versus__head">
+                    <h3>@if (!string.IsNullOrWhiteSpace(href)) { <a href="@href" class="wc-sym-versus__link">@sub.Subtitle</a> } else { @sub.Subtitle }</h3>
+                    <span class="wc-sym-versus__tag">Compare</span>
+                </div>
+                <div class="wc-sym-versus__grid">
+                    <span class="wc-sym-versus__vs" aria-hidden="true">VS</span>
+                    <div class="wc-sym-versus__side">
+                        @if (!string.IsNullOrEmpty(vm.Symbol.ImageUrl))
+                        {
+                            <span class="wc-sym-versus__pic"><img src="@Images.Card(vm.Symbol.ImageUrl)" alt="@vm.Symbol.Name" loading="lazy" /></span>
+                        }
+                        <p class="wc-sym-versus__cap">@vm.Symbol.Name</p>
+                    </div>
+                    <div class="wc-sym-versus__side">
+                        @if (!string.IsNullOrEmpty(otherThumb))
+                        {
+                            var jpgThumb = otherThumb.Replace(".webp", ".jpg");
+                            <span class="wc-sym-versus__pic">
+                                <picture>
+                                    <source type="image/webp" srcset="@Images.Card(otherThumb)" />
+                                    <source type="image/jpeg" srcset="@Images.Card(jpgThumb)" />
+                                    <img src="@Images.Card(jpgThumb)" alt="@(sub.Link?.Label ?? sub.Subtitle ?? "Compare target")" loading="lazy" />
+                                </picture>
+                            </span>
+                        }
+                        <p class="wc-sym-versus__cap">@(sub.Link?.Label ?? "Compare Target")</p>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(sub.Text))
+                {
+                    <p class="wc-sym-versus__text">@sub.Text.RenderAutoLinks()</p>
+                }
+            </li>
+        }
+    </ul>
+}

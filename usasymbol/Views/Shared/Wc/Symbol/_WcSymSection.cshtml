@@ -1,0 +1,102 @@
+@using USASymbol.Models.ViewModels
+@using USASymbol.Extensions
+@model USASymbol.Models.ViewModels.Wc.WcSymSection
+@*
+    One body section of a state symbol page (White Cube). Order: H2, figures, prose, Lead, subsections
+    (H3 + text + list + link, or cards), Extra, facts. Replaces the old fp-* section partials.
+*@
+@{
+    var s = Model.Section;
+    var title = (Model.Title ?? s.Title ?? "").Trim();
+    var h1 = (Model.H1 ?? "").Trim();
+    var showTitle = title.Length > 0 && !string.Equals(title, h1, StringComparison.OrdinalIgnoreCase);
+    var id = Model.Id ?? $"section-{s.Id}";
+    var assets = Model.Assets.Where(a => a != null && !string.IsNullOrWhiteSpace(a.Src)).ToList();
+    var figVd = new ViewDataDictionary(ViewData) { ["WcAlt"] = title, ["WcSide"] = true };
+}
+<section id="@id" class="wc-sym-section" aria-labelledby="@(showTitle ? id + "-h" : null)" aria-label="@(showTitle ? null : title)">
+    @if (showTitle)
+    {
+        <h2 id="@(id)-h">@title</h2>
+    }
+    @foreach (var asset in assets)
+    {
+        @await Html.PartialAsync("Wc/Symbol/_WcSymFigure", asset, figVd)
+    }
+    @if (s.Paragraphs?.Any() == true)
+    {
+        <div class="wc-sym-prose">
+            @foreach (var p in s.Paragraphs)
+            {
+                <p>@p.RenderAutoLinks()</p>
+            }
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(Model.RawHtml))
+    {
+        <div class="wc-sym-prose">@Html.Raw(Model.RawHtml)</div>
+    }
+    @if (Model.Lead != null)
+    {
+        @Model.Lead
+    }
+    @if (Model.ShowSubsections && s.Subsections?.Any() == true && Model.CardSubs)
+    {
+        <div class="wc-sym-cards">
+            @foreach (var sub in s.Subsections)
+            {
+                <div class="wc-sym-card">
+                    <h3>@sub.Subtitle</h3>
+                    @if (!string.IsNullOrWhiteSpace(sub.Text)) { <p>@sub.Text.RenderAutoLinks()</p> }
+                    @if (sub.ListItems?.Any() == true)
+                    {
+                        <ul class="wc-sym-list">@foreach (var li in sub.ListItems) {<li>@li.RenderListItem()</li>}</ul>
+                    }
+                    @if (sub.Link != null && !string.IsNullOrWhiteSpace(sub.Link.Url))
+                    {
+                        <p><a class="wc-sym-go" href="@sub.Link.Url" target="@(sub.Link.Url.IsExternalUrl() ? "_blank" : null)" rel="@(sub.Link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)">@(string.IsNullOrWhiteSpace(sub.Link.Label) ? "Learn more" : sub.Link.Label)</a></p>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else if (Model.ShowSubsections && s.Subsections?.Any() == true)
+    {
+        foreach (var sub in s.Subsections)
+        {
+            <h3 class="wc-sym-h3">@sub.Subtitle</h3>
+            @if (!string.IsNullOrWhiteSpace(sub.Text))
+            {
+                <div class="wc-sym-prose"><p>@sub.Text.RenderAutoLinks()</p></div>
+            }
+            @if (sub.ListItems?.Any() == true)
+            {
+                <ul class="wc-sym-list">@foreach (var li in sub.ListItems) {<li>@li.RenderListItem()</li>}</ul>
+            }
+            @if (sub.Link != null && !string.IsNullOrWhiteSpace(sub.Link.Url))
+            {
+                <p class="wc-sym-note"><a class="wc-sym-go" href="@sub.Link.Url" target="@(sub.Link.Url.IsExternalUrl() ? "_blank" : null)" rel="@(sub.Link.Url.IsExternalUrl() ? "nofollow noopener noreferrer" : null)">@(string.IsNullOrWhiteSpace(sub.Link.Label) ? "Learn more" : sub.Link.Label)</a></p>
+            }
+        }
+    }
+    @if (Model.FactsBeforeExtra && s.Facts?.Any() == true)
+    {
+        <ul role="list" class="wc-sym-factgrid">@foreach (var fact in s.Facts) {<li>@(Model.FactsAsListItems ? fact.RenderListItem() : fact.RenderAutoLinks())</li>}</ul>
+    }
+    @if (Model.Extra != null)
+    {
+        @Model.Extra
+    }
+    @if (!Model.FactsBeforeExtra && s.Facts?.Any() == true)
+    {
+        <ul role="list" class="wc-sym-factgrid">@foreach (var fact in s.Facts) {<li>@(Model.FactsAsListItems ? fact.RenderListItem() : fact.RenderAutoLinks())</li>}</ul>
+    }
+    @if (s.ListItems?.Any() == true && ViewData["WcSecListItems"] as bool? == true)
+    {
+        <ul class="wc-sym-list">@foreach (var li in s.ListItems) {<li>@li.RenderListItem()</li>}</ul>
+    }
+    @if (Model.Tail != null)
+    {
+        @Model.Tail
+    }
+</section>

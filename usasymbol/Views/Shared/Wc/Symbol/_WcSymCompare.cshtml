@@ -1,0 +1,56 @@
+@using USASymbol.Models.Content
+@using USASymbol.Extensions
+@model ComparisonCardsBlock
+@inject IImageUrlService Images
+@*
+    Side-by-side comparison cards (flag versions, rival nicknames): image, label, year, text, cross/field colours.
+    Replaces Components/Widgets/_ComparisonCards on symbol pages.
+*@
+@{
+    var cards = Model?.Cards?.Where(c => c != null).ToList() ?? new List<ComparisonCardItem>();
+}
+@if (cards.Count > 0)
+{
+    <section class="wc-sym-compare">
+        @if (!string.IsNullOrWhiteSpace(Model!.Heading))
+        {
+            <h3 class="wc-sym-h3">@Model.Heading</h3>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Framing))
+        {
+            <div class="wc-sym-prose"><p>@Model.Framing.RenderAutoLinks()</p></div>
+        }
+        <ul role="list" class="wc-sym-compare__list">
+            @foreach (var card in cards)
+            {
+                var hasImage = !string.IsNullOrWhiteSpace(card.Image);
+                var hasCross = !string.IsNullOrWhiteSpace(card.CrossColor);
+                var hasField = !string.IsNullOrWhiteSpace(card.FieldColor);
+                <li class="wc-sym-compare__card@(hasImage ? " has-img" : "")">
+                    @if (hasImage)
+                    {
+                        <span class="wc-sym-compare__img"><img src="@Images.Card(card.Image)" alt="@(!string.IsNullOrWhiteSpace(card.Alt) ? card.Alt : card.Label)" loading="lazy" /></span>
+                    }
+                    <div class="wc-sym-compare__body">
+                        <h4>@card.Label</h4>
+                        @if (!string.IsNullOrWhiteSpace(card.Adopted))
+                        {
+                            <p class="wc-sym-compare__year"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>@card.Adopted</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(card.Description))
+                        {
+                            <p>@card.Description.RenderAutoLinks()</p>
+                        }
+                        @if (hasCross || hasField)
+                        {
+                            <dl class="wc-sym-compare__meta">
+                                @if (hasCross) { <div><dt>Cross</dt><dd>@card.CrossColor</dd></div> }
+                                @if (hasField) { <div><dt>Field</dt><dd>@card.FieldColor</dd></div> }
+                            </dl>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}

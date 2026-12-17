@@ -1,0 +1,31 @@
+@model USASymbol.Models.ViewModels.Wc.WcTileMap
+@using USASymbol.Helpers
+@using USASymbol.Models.ViewModels.Wc
+@* Tile map for NAVIGATION only (never as a data chart; use _WcGeoMap for data). Sizes: Entry 72, Map 44, Mini 24. *@
+@{
+    var size = Model.Size switch { WcTileSize.Entry => "wc-tilemap--entry", WcTileSize.Mini => "wc-tilemap--mini", _ => "wc-tilemap--map" };
+    var mini = Model.Size == WcTileSize.Mini;
+}
+<div class="wc-tilemap @size" role="list" aria-label="@Model.Label">
+    @foreach (var kv in WcGeo.Tiles)
+    {
+        var code = kv.Key;
+        if (code == "DC" && !Model.IncludeDc) { continue; }
+        Model.Tiles.TryGetValue(code, out var t);
+        var name = t?.Name ?? WcGeo.Names[code];
+        var variant = t?.Variant ?? "off";
+        var cls = variant.StartsWith("bin") ? "wc-fill-" + variant.Substring(3) : "wc-tm--" + variant;
+        var style = $"grid-column:{kv.Value.Col};grid-row:{kv.Value.Row}";
+        var label = t?.Value != null ? $"{name}: {t.Value}" : name;
+        <div role="listitem" style="@style;display:contents">
+            @if (!string.IsNullOrWhiteSpace(t?.Href))
+            {
+                <a class="wc-tm @cls" href="@t.Href" style="@style" aria-label="@label" title="@label">@if (!mini) {<span aria-hidden="true">@code</span>@if (t.Value != null && Model.Size == WcTileSize.Entry) {<small aria-hidden="true">@t.Value</small>}}</a>
+            }
+            else
+            {
+                <span class="wc-tm @cls" style="@style" title="@label"><span class="@(mini ? "wc-sr" : null)" aria-hidden="@(mini ? null : "true")">@code</span><span class="wc-sr">@label</span></span>
+            }
+        </div>
+    }
+</div>

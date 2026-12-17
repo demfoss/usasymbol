@@ -23,22 +23,22 @@
 
     function render(r) {
         var html =
-            '<div class="tl-result">' +
-                '<img class="tl-result-flag" src="' + escapeHtml(r.flagUrl) + '" alt="' + escapeHtml(r.primaryStateName) + ' flag" loading="lazy" />' +
-                '<div class="tl-result-body">' +
-                    '<div class="tl-result-title">Area code ' + escapeHtml(r.areaCode) + '</div>' +
-                    '<div class="tl-result-sub"><a href="/states/' + escapeHtml(r.primaryStateSlug) + '">' + escapeHtml(r.primaryStateName) + '</a></div>';
+            '<div class="wt-result">' +
+                '<img class="wt-result-flag" src="' + escapeHtml(r.flagUrl) + '" alt="' + escapeHtml(r.primaryStateName) + ' flag" loading="lazy" />' +
+                '<div class="wt-result-body">' +
+                    '<div class="wt-result-title">Area code ' + escapeHtml(r.areaCode) + '</div>' +
+                    '<div class="wt-result-sub"><a href="/states/' + escapeHtml(r.primaryStateSlug) + '">' + escapeHtml(r.primaryStateName) + '</a></div>';
 
         if (r.cities && r.cities.length) {
-            html += '<div class="tl-result-meta">' + r.cities.map(function (c) {
-                return '<span class="tl-result-chip">' + escapeHtml(c) + '</span>';
+            html += '<div class="wt-result-meta">' + r.cities.map(function (c) {
+                return '<span class="wt-result-chip">' + escapeHtml(c) + '</span>';
             }).join("") + '</div>';
         }
 
         html += '</div></div>';
 
         if (r.spansMultipleStates && r.otherStateNames.length) {
-            html += '<p class="tl-note">This area code is also used in ' + r.otherStateNames.map(escapeHtml).join(", ") + '.</p>';
+            html += '<p class="wt-note">This area code is also used in ' + r.otherStateNames.map(escapeHtml).join(", ") + '.</p>';
         }
 
         resultEl.innerHTML = html;

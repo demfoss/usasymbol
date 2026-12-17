@@ -1,227 +1,186 @@
 @model USASymbol.Models.ViewModels.StateMapPageViewModel
+@using USASymbol.Models.ViewModels.Wc
 
 @{
     ViewData["Title"]       ??= $"Map of {Model.State.Name} | Counties & Location";
     ViewData["Description"] ??= $"Interactive map of {Model.State.Name} — explore counties, location in the United States, and state capital {Model.State.Capital}.";
     var stateSlug = Model.State.Slug;
+    ViewData["Wc"] = true;
+    var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
 }
 
 @section Styles {
+<link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
 <style>
-.map-page-wrap  { background: var(--cream, #faf7f2); min-height: 100vh; padding: 2rem 0 4rem; }
-.map-page-inner { max-width: 1440px; margin: 0 auto; padding: 0 1rem; }
-.map-breadcrumb { font: 500 .8rem/1 system-ui, sans-serif; color: #64748b; margin-bottom: 1.25rem; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
-.map-breadcrumb a { color: #64748b; text-decoration: none; }
-.map-breadcrumb a:hover { color: #0f172a; text-decoration: underline; }
-.map-page-title { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 700; color: #0f172a; line-height: 1.15; margin: 0 0 .35rem; }
-.map-page-sub   { font-size: .95rem; color: #64748b; margin: 0 0 1.5rem; }
 #state-map-full {
     position: relative;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: .5rem;
+    background: var(--wc-surface);
+    border: 1px solid var(--wc-line);
+    border-radius: var(--wc-r);
     overflow: hidden;
     aspect-ratio: 960 / 580;
-}доб
+}
 #state-map-full svg { display: block; width: 100%; height: 100%; }
 .map-back-btn {
-    position: absolute; top: 10px; left: 10px; z-index: 10;
-    padding: 6px 13px;
-    background: rgba(255,255,255,.94);
-    border: 1px solid #cbd5e1; border-radius: 6px;
-    font: 600 12px/1 system-ui, sans-serif; color: #1e3a8a;
-    cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.10);
+    position: absolute; top: 12px; left: 12px; z-index: 10;
+    height: 40px; padding: 0 16px;
+    background: #FFFFFF;
+    border: 1px solid var(--wc-ink); border-radius: var(--wc-r);
+    font: 700 14px/1 var(--wc-font); color: var(--wc-ink);
+    cursor: pointer;
     display: none;
-    transition: background .15s;
 }
-.map-back-btn:hover { background: #fff; }
+.map-back-btn:hover { background: var(--wc-surface); }
 .map-hint {
-    position: absolute; bottom: 8px; right: 10px;
-    font: 500 11px system-ui, sans-serif; color: #94a3b8;
+    position: absolute; bottom: 10px; right: 12px;
+    font: 500 13px var(--wc-font); color: var(--wc-muted);
     pointer-events: none; transition: opacity .3s;
 }
-/* Tooltip */
 #map-tt {
     position: absolute; z-index: 20; pointer-events: none;
     display: none;
     min-width: 180px; max-width: 260px;
-    background: rgba(15,23,42,.95); border-radius: 10px;
-    border: 1px solid rgba(255,255,255,.08);
-    padding: 11px 14px;
-    box-shadow: 0 4px 20px rgba(0,0,0,.3);
-    font-family: var(--font-sans);
+    background: var(--wc-ink); border-radius: var(--wc-r);
+    padding: 12px 14px;
+    font-family: var(--wc-font);
 }
-#map-tt-name     { font-size: 12px; font-weight: 800; color: #f8fafc; margin: 0 0 5px; }
-#map-tt-rows     { display: grid; gap: 3px; }
-.tt-row-lbl      { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: #64748b; margin: 0; }
-.tt-row-val      { font-size: 11px; font-weight: 600; color: #cbd5e1; margin: 0 0 3px; }
-.map-info-bar    { margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: .75rem; }
-.map-info-chip   { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: .5rem .9rem; font: 500 .82rem/1.4 system-ui, sans-serif; color: #475569; }
-.map-info-chip strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: #94a3b8; font-weight: 700; margin-bottom: 2px; }
-.county-section { margin-top: 2rem; }
-.county-section-title { font-size: clamp(1.35rem, 3vw, 1.9rem); font-weight: 700; color: #0f172a; line-height: 1.2; margin: 0 0 .35rem; }
-.county-section-copy { font-size: .95rem; color: #64748b; margin: 0; }
-.county-summary { margin-top: 1rem; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.county-summary-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1rem 1.05rem; }
-.county-summary-card strong { display: block; margin-bottom: .4rem; font-size: .73rem; line-height: 1.2; text-transform: uppercase; letter-spacing: .08em; color: #94a3b8; }
-.county-summary-card span { display: block; color: #0f172a; font-size: 1rem; font-weight: 700; line-height: 1.35; }
-.county-summary-card small { display: block; margin-top: .25rem; color: #64748b; font-size: .85rem; line-height: 1.4; }
-.county-fixed-table-wrap { margin-top: 1rem; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 18px; background: rgba(255,255,255,.95); }
-.county-fixed-table { width: 100%; border-collapse: collapse; min-width: 720px; }
-.county-fixed-table thead th { position: sticky; top: 0; background: #f8fafc; z-index: 1; text-align: left; padding: .9rem 1rem; font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #475569; border-bottom: 1px solid #e2e8f0; }
-.county-fixed-table tbody td { padding: .95rem 1rem; border-bottom: 1px solid #eef2f7; font-size: .94rem; color: #334155; vertical-align: top; }
-.county-fixed-table tbody tr:nth-child(even) { background: rgba(248,250,252,.7); }
-.county-fixed-table tbody tr:last-child td { border-bottom: 0; }
-.county-fixed-table .county-name { font-weight: 700; color: #0f172a; }
-.county-fixed-table .county-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#map-tt-name     { font-size: 15px; font-weight: 700; color: #FFFFFF; margin: 0 0 6px; }
+#map-tt-rows     { display: grid; gap: 2px; }
+.tt-row-lbl      { font-family: var(--wc-mono); font-size: 13px; color: var(--wc-dark-muted); margin: 0; }
+.tt-row-val      { font-size: 14px; font-weight: 600; color: #FFFFFF; margin: 0 0 4px; }
+@@media (max-width: 760px) { #state-map-full { aspect-ratio: 4 / 3; } .map-hint { display: none; } }
 </style>
 }
 
-<div class="map-page-wrap">
-<article class="map-page-inner page-shell-2col">
-<div class="article-content min-w-0">
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("States", "/states"), new WcCrumb(Model.State.Name, $"/states/{stateSlug}"), new WcCrumb("Map") })
+</div>
 
-    <!-- Breadcrumb -->
-    <nav class="map-breadcrumb" aria-label="Breadcrumb">
-        <a href="/">Home</a>
-        <span aria-hidden="true">›</span>
-        <a href="/states">States</a>
-        <span aria-hidden="true">›</span>
-        <a href="/states/@stateSlug">@Model.State.Name</a>
-        <span aria-hidden="true">›</span>
-        <span aria-current="page">Map</span>
-    </nav>
-
-    <h1 class="map-page-title">Map of @Model.State.Name</h1>
-    <p class="map-page-sub">
+<section class="wc-container wc-sp-hero" aria-labelledby="map-h1">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { CiteHref = null })
+    <h1 id="map-h1">Map of @Model.State.Name</h1>
+    <p class="wc-lead">
         Click @Model.State.Name to zoom in and explore counties.
         Click any other state to visit its page.
     </p>
-
-    <!-- Map container -->
-    <div id="state-map-full" role="img" aria-label="Interactive map of @Model.State.Name showing location in the United States and county boundaries.">
-        <button class="map-back-btn" id="map-back-btn" aria-label="Zoom out to full US map">← Back to US</button>
-        <div class="map-hint" id="map-hint">Click @Model.State.Name to explore counties</div>
-        <div id="map-tt" role="tooltip" aria-live="polite">
-            <p id="map-tt-name"></p>
-            <div id="map-tt-rows"></div>
-        </div>
-    </div>
-
-    <!-- Info chips -->
-    <div class="map-info-bar">
-        <div class="map-info-chip"><strong>Capital</strong>@Model.State.Capital</div>
+    <div class="wc-stats">
+        <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-landmark wc-sp-sico" aria-hidden="true"></i> Capital</span><span class="wc-stat__sub" style="font-size:22px;font-weight:800">@Model.State.Capital</span></div>
         @if (Model.State.Population.HasValue)
         {
-            <div class="map-info-chip"><strong>Population</strong>@Model.State.Population.Value.ToString("N0")</div>
+            <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-users wc-sp-sico" aria-hidden="true"></i> Population</span><span class="wc-stat__sub" style="font-size:22px;font-weight:800">@Model.State.Population.Value.ToString("N0", us)</span></div>
         }
         @if (!string.IsNullOrWhiteSpace(Model.State.Region))
         {
-            <div class="map-info-chip"><strong>Region</strong>@Model.State.Region</div>
+            <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-compass wc-sp-sico" aria-hidden="true"></i> Region</span><span class="wc-stat__sub" style="font-size:22px;font-weight:800">@Model.State.Region</span></div>
         }
         @if (Model.State.StateHoodDate.HasValue)
         {
-            <div class="map-info-chip"><strong>Statehood</strong>@Model.State.StateHoodDate.Value.ToString("MMMM d, yyyy")</div>
+            <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-calendar wc-sp-sico" aria-hidden="true"></i> Statehood</span><span class="wc-stat__sub" style="font-size:22px;font-weight:800">@Model.State.StateHoodDate.Value.ToString("MMMM d, yyyy", us)</span></div>
         }
-        <div class="map-info-chip"><strong>Abbreviation</strong>@Model.State.Abbreviation</div>
+        <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-envelope wc-sp-sico" aria-hidden="true"></i> Abbreviation</span><span class="wc-stat__sub" style="font-size:22px;font-weight:800">@Model.State.Abbreviation</span></div>
     </div>
+</section>
+
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
+
+    <section class="wc-sp-sec" aria-label="Interactive map">
+        <div id="state-map-full" role="img" aria-label="Interactive map of @Model.State.Name showing location in the United States and county boundaries.">
+            <button class="map-back-btn" id="map-back-btn" aria-label="Zoom out to full US map">← Back to US</button>
+            <div class="map-hint" id="map-hint">Click @Model.State.Name to explore counties</div>
+            <div id="map-tt" role="tooltip" aria-live="polite">
+                <p id="map-tt-name"></p>
+                <div id="map-tt-rows"></div>
+            </div>
+        </div>
+    </section>
 
     @if (Model.CountySummary != null)
     {
-        <section class="county-section" aria-labelledby="county-summary-title">
-            <div>
-                <h2 id="county-summary-title" class="county-section-title">How many counties are in @Model.State.Name?</h2>
-                    <p class="county-section-copy">
-                        @Model.State.Name has @Model.CountySummary.CountyCount counties. The list below includes each county, its FIPS code, and population.
-                    </p>
-                    @if (stateSlug != "district-of-columbia")
-                    {
-                    <p class="county-section-copy">
-                        <a href="/states/@stateSlug/counties">Search the full @Model.State.Name county directory and open published county profiles →</a>
-                    </p>
-                    }
-                </div>
-
-            <div class="county-summary">
-                <article class="county-summary-card">
-                    <strong>Total counties</strong>
-                    <span>@Model.CountySummary.CountyCount</span>
-                    <small>Current county count for @Model.State.Name.</small>
-                </article>
-
+        <section class="wc-sp-sec" aria-labelledby="county-summary-title">
+            <h2 id="county-summary-title">How many counties are in @Model.State.Name?</h2>
+            <p class="wc-sp-sec__intro">
+                @Model.State.Name has @Model.CountySummary.CountyCount counties. The list below includes each county, its FIPS code, and population.
+            </p>
+            @if (stateSlug != "district-of-columbia")
+            {
+                <p class="wc-sp-sec__intro">
+                    <a class="wc-sp-sec__more" href="/states/@stateSlug/counties">Search the full @Model.State.Name county directory and open published county profiles <span aria-hidden="true">→</span></a>
+                </p>
+            }
+            <div class="wc-stats">
+                <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-map wc-sp-sico" aria-hidden="true"></i> Total counties</span><span class="wc-stat__value wc-stat__value--accent">@Model.CountySummary.CountyCount</span><span class="wc-stat__sub">Current county count for @Model.State.Name.</span></div>
                 @if (Model.CountySummary.LargestByPopulation != null)
                 {
-                    <article class="county-summary-card">
-                        <strong>Largest by population</strong>
-                        <span>@Model.CountySummary.LargestByPopulation.DisplayName</span>
-                        <small>@Model.CountySummary.LargestByPopulation.Population?.ToString("N0") residents</small>
-                    </article>
+                    <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-arrow-up-wide-short wc-sp-sico" aria-hidden="true"></i> Largest by population</span><span class="wc-stat__sub" style="font-size:20px;font-weight:800">@Model.CountySummary.LargestByPopulation.DisplayName</span><span class="wc-stat__sub wc-muted" style="font-weight:400">@Model.CountySummary.LargestByPopulation.Population?.ToString("N0", us) residents</span></div>
                 }
-
                 @if (Model.CountySummary.SmallestByPopulation != null)
                 {
-                    <article class="county-summary-card">
-                        <strong>Smallest by population</strong>
-                        <span>@Model.CountySummary.SmallestByPopulation.DisplayName</span>
-                        <small>@Model.CountySummary.SmallestByPopulation.Population?.ToString("N0") residents</small>
-                    </article>
+                    <div class="wc-stat"><span class="wc-stat__label"><i class="fa-solid fa-arrow-down-short-wide wc-sp-sico" aria-hidden="true"></i> Smallest by population</span><span class="wc-stat__sub" style="font-size:20px;font-weight:800">@Model.CountySummary.SmallestByPopulation.DisplayName</span><span class="wc-stat__sub wc-muted" style="font-weight:400">@Model.CountySummary.SmallestByPopulation.Population?.ToString("N0", us) residents</span></div>
                 }
             </div>
         </section>
 
+        @await Html.PartialAsync("Wc/_WcSlot", "content")
+
         @if (Model.Counties.Any())
         {
-            <section id="county-table" class="county-section" aria-labelledby="county-table-title">
-                <div>
-                    <h2 id="county-table-title" class="county-section-title">@Model.State.Name county table</h2>
-                    <p class="county-section-copy">
-                        County list for @Model.State.Name with county FIPS codes and population totals.
-                    </p>
-                </div>
-
-                <div class="county-fixed-table-wrap">
-                    <table class="county-fixed-table">
-                        <thead>
-                            <tr>
-                                <th>County</th>
-                                <th>State</th>
-                                <th>County FIPS</th>
-                                <th>Population</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var county in Model.Counties)
-                            {
-                                <tr>
-                                    <td class="county-name">@county.DisplayName</td>
-                                    <td>@county.StateCode</td>
-                                    <td class="county-num">@county.FipsCode</td>
-                                    <td class="county-num">@(county.Population?.ToString("N0") ?? "—")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+            <section id="county-table" class="wc-sp-sec" aria-labelledby="county-table-title">
+                <h2 id="county-table-title">@Model.State.Name county table</h2>
+                <p class="wc-sp-sec__intro">
+                    County list for @Model.State.Name with county FIPS codes and population totals.
+                </p>
+                @await Html.PartialAsync("Wc/_WcTable", new WcTable
+                {
+                    Id = "county-list",
+                    Caption = $"{Model.State.Name} counties, FIPS codes and population",
+                    Filter = Model.Counties.Count > 12,
+                    FilterLabel = "Filter counties",
+                    FilterPlaceholder = "Type a county name",
+                    RowHeaderIndex = 0,
+                    Columns = new[]
+                    {
+                        new WcTableColumn { Label = "County" },
+                        new WcTableColumn { Label = "State", Width = "90px", HideOnMobile = true },
+                        new WcTableColumn { Label = "County FIPS", Type = WcColType.Number, Width = "130px" },
+                        new WcTableColumn { Label = "Population", Type = WcColType.Number, AlignRight = true, Width = "150px" },
+                    },
+                    Rows = Model.Counties.Select(c => new WcTableRow
+                    {
+                        Cells = new[]
+                        {
+                            new WcTableCell(c.DisplayName),
+                            new WcTableCell(c.StateCode),
+                            new WcTableCell(c.FipsCode ?? "", sortValue: c.FipsCode),
+                            new WcTableCell(c.Population?.ToString("N0", us) ?? "—", sortValue: (c.Population ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                        }
+                    }).ToList()
+                })
             </section>
         }
     }
 
-    <!-- Back link -->
-    <p style="margin-top:1.5rem;font-size:.875rem">
-        <a href="/states/@stateSlug" style="color:#1e3a8a;text-decoration:none;font-weight:600">
-            ← Back to @Model.State.Name state symbols
-        </a>
-    </p>
+    <nav class="wc-sp-pager" aria-label="Back">
+        <a href="/states/@stateSlug"><span class="wc-sp-pager__k">← Back</span><span class="wc-sp-pager__v">@Model.State.Name state symbols</span></a>
+        @if (stateSlug != "district-of-columbia")
+        {
+            <a class="is-next" href="/states/@stateSlug/counties"><span class="wc-sp-pager__k">Next →</span><span class="wc-sp-pager__v">@Model.State.Name counties</span></a>
+        }
+    </nav>
 
+    <div class="wc-sp-mobile-related">@await Html.PartialAsync("_GuidesAndRankingsSidebar")</div>
 </div>
+</article>
 
-<aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
     <div class="sidebar-content">
         @await Html.PartialAsync("_GuidesAndRankingsSidebar")
     </div>
 </aside>
-</article>
 </div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Compare " + Model.State.Name + " with another state", Text = "Population, costs, taxes and climate side by side.", LinkText = "Compare states", Href = "/compare-states", HeadingId = "map-cta" })
 
 <!-- Schema.org -->
 <script type="application/ld+json">
@@ -374,7 +333,7 @@
             .data(features)
             .join('path')
             .attr('d', path)
-            .style('fill',         function (d) { return +d.id === cfg.fips ? '#1e3a8a' : '#e2e8f0'; })
+            .style('fill',         function (d) { return +d.id === cfg.fips ? '#1F3BB3' : '#E3E5EA'; })
             .style('stroke',       '#fff')
             .style('stroke-width', '0.8')
             .style('cursor',       function (d) {
@@ -400,7 +359,7 @@
                 .attr('text-anchor', 'middle')
                 .attr('dominant-baseline', 'central')
                 .style('font', '800 9px system-ui, sans-serif')
-                .style('fill', isCurrent ? 'rgba(255,255,255,.95)' : '#475569')
+                .style('fill', isCurrent ? 'rgba(255,255,255,.95)' : '#5A5F6B')
                 .style('stroke', isCurrent ? 'rgba(30,58,138,.45)' : 'rgba(255,255,255,.92)')
                 .style('stroke-width', '2.4px')
                 .style('paint-order', 'stroke')
@@ -415,16 +374,16 @@
         if (capPt) {
             gCapitals.append('circle').attr('class', 'cap-ring')
                 .attr('cx', capPt[0]).attr('cy', capPt[1]).attr('r', 5.5)
-                .style('fill', '#fff').style('stroke', '#1e3a8a').style('stroke-width', '2.5')
+                .style('fill', '#fff').style('stroke', '#1F3BB3').style('stroke-width', '2.5')
                 .style('pointer-events', 'none');
             gCapitals.append('circle').attr('class', 'cap-dot')
                 .attr('cx', capPt[0]).attr('cy', capPt[1]).attr('r', 2.5)
-                .style('fill', '#1e3a8a').style('pointer-events', 'none');
+                .style('fill', '#1F3BB3').style('pointer-events', 'none');
             gCapitals.append('text').attr('class', 'cap-label')
                 .attr('x', capPt[0]).attr('y', capPt[1] - 10)
                 .attr('text-anchor', 'middle')
                 .style('font', '700 10px system-ui, sans-serif')
-                .style('fill', '#1e3a8a')
+                .style('fill', '#1F3BB3')
                 .style('stroke', '#f8fafc').style('stroke-width', '3px')
                 .style('paint-order', 'stroke').style('pointer-events', 'none')
                 .text(cfg.states[cfg.fips] ? cfg.states[cfg.fips].capital : '');

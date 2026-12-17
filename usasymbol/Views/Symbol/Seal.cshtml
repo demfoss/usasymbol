@@ -2,10 +2,11 @@
 @using System.Globalization
 @using USASymbol.Extensions
 @using USASymbol.Models.ViewModels
+@using USASymbol.Models.ViewModels.Wc
 @inject IImageUrlService Images
 
 @{
-    // Seal / coat of arms page (2026-12 redesign, fp-* shell). Hero right = the seal image; wording card when there is none.
+    // Seal / coat of arms page (2026-12 redesign, White Cube). Hero right = the seal image; wording card when there is none.
     // Ad layout contract: one article > .article-content, one full-height .article-sidebar .sidebar-content, nothing sticky.
     ViewData["BodyClass"] = "seal-detail-page";
 
@@ -65,99 +66,112 @@
             " "))
         .Trim();
 
-    var eyebrow = new List<string> { string.IsNullOrWhiteSpace(stateName) ? designation : stateName, designation };
+    var eyebrow = new List<string> { string.IsNullOrWhiteSpace(stateName) ? WcSym.Title(designation) : stateName, WcSym.Title(designation) };
     if (adoptedYear > 0) { eyebrow.Add($"since {adoptedYear}"); }
     if (revisedYear > 0) { eyebrow.Add($"revised {revisedYear}"); }
 
     ViewData["FpLeading"] = new List<(string Href, string Label)> { ("#overview", "Overview") };
+
+    // ---- White Cube shell (stage 6): exhibit + label hero, tail and rail partials ----
+    ViewData["Wc"] = true;
+    ViewData["WcSymYear"] = adoptedYear;
+    var wcNoun = WcSym.Noun(designation, "seal");
+    var wcHero = new WcSymHero
+    {
+        Page = Model,
+        Crumbs = WcSym.Crumbs(Model, WcSym.Title(WcSym.Noun(designation, "seal"))),
+        Tag = WcSym.Tag(Model.IsNationalSymbol ? "USA" : Model.State?.Abbreviation, wcNoun, adoptedYear),
+        Icon = WcSym.Icon(Model.Symbol?.Type ?? Model.SymbolTypeSlug),
+        Exhibit = "contain",
+        ImageUrl = heroImage,
+        ImageAlt = heroAlt,
+        ImageHeight = 1200,
+        Credit = Model.SealContent?.HeroImageCaption,
+        Text = pageHeading,
+        TextQuoted = false,
+        Eyebrow = string.Join(" · ", eyebrow),
+        H1 = pageHeading,
+        Lead = lead,
+        Facts = quickFacts.ToList(),
+        Tabs = WcSymTabs.FromSections(Model, ViewData["FpLeading"], ViewData["FpSkipSections"], ViewData["FpTrailing"])
+    };
+    var wcTail = new WcSymTail { Page = Model, Title = pageHeading, Noun = wcNoun, QuizUrl = ViewData["FpQuizUrl"] as string, QuizLabel = ViewData["FpQuizLabel"] as string, ShowAcross = !Model.IsNationalSymbol };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/flag-page.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/symbol-text.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-symbol.css" asp-append-version="true" />
 }
 
-<div class="fp-page">
-    <header class="fp-head">
-        <div class="fp-wrap fp-head-grid">
-            <div class="fp-head-copy">
-                <nav class="fp-crumbs" aria-label="Breadcrumb">
-                    @if (Model.IsNationalSymbol)
-                    {
-                        <a href="/national-symbols">National symbols</a>
-                    }
-                    else
-                    {
-                        <a href="/states/@stateSlug">@stateName</a><span> / </span><a href="/symbols">State symbols</a><span> / </span><a href="/symbols/@Model.SymbolTypePlural">@(isCoatOfArmsPage ? "Coats of arms" : "State seals")</a>
-                    }
-                </nav>
-                <p class="fp-eyebrow">@string.Join(" · ", eyebrow)</p>
-                <h1>@pageHeading</h1>
-                @if (!string.IsNullOrWhiteSpace(lead))
-                {
-                    <p class="fp-lead">@lead</p>
-                }
+<div class="wc-sym">
+    @await Html.PartialAsync("Wc/Symbol/_WcSymHero", wcHero)
 
-                @if (quickFacts.Any())
-                {
-                    <dl class="fp-facts" aria-label="Key facts">
-                        @foreach (var fact in quickFacts)
-                        {
-                            <div>
-                                <dt>@fact.Label</dt>
-                                <dd>@if (!string.IsNullOrWhiteSpace(fact.Url)) { <a href="@fact.Url">@fact.Value</a> } else { @fact.Value.RenderAutoLinks() }</dd>
-                            </div>
-                        }
-                    </dl>
-                }
-
-                @await Html.PartialAsync("_FpTextMeta", Model)
-            </div>
-
-            <div class="fp-hero-media">
-                @if (!string.IsNullOrWhiteSpace(heroImage))
-                {
-                    <figure class="fp-hero-figure">
-                        <img src="@Images.Hero(heroImage, 1200)"
-                             srcset="@Images.Hero(heroImage, 480) 480w, @Images.Hero(heroImage, 768) 768w, @Images.Hero(heroImage, 1200) 1200w"
-                             sizes="(max-width: 1023px) 100vw, 500px"
-                             alt="@heroAlt" width="1200" height="800"
-                             loading="eager" fetchpriority="high" />
-                    </figure>
-                }
-                else
-                {
-                    <div class="fpt-wording">
-                        <p class="fp-eyebrow">Official @designation.ToLowerInvariant()</p>
-                        <p class="fpt-wording-text">@pageHeading</p>
-                    </div>
-                }
-            </div>
-        </div>
-
-        @await Html.PartialAsync("_FpTextTabs", Model)
-    </header>
-
-    <article class="fp-wrap fp-layout">
-        <div class="article-content">
+    <div class="wc-container wc-layout wc-sym-layout">
+        <article class="wc-main">
+            <div class="article-content wc-sym-body">
+            @await Html.PartialAsync("Wc/_WcSlot", "content")
             <div id="top"></div>
 
-            <section id="overview" class="fp-brief">
-                <p class="fp-eyebrow">In brief</p>
-                <p>@overviewText.RenderAutoLinks()</p>
-            </section>
+            @await Html.PartialAsync("Wc/Symbol/_WcSymBrief", new WcSymBrief(overviewText))
 
-            @await Html.PartialAsync("_SealSections", Model)
+            @{
+                var sealSections = (Model.SealContent?.Sections ?? new()).ToList();
+                var sealVisuals = Model.SealContent?.VisualAssets?.ToList() ?? new List<VisualAsset>();
+                var sealSlug = Model.State?.Slug ?? "";
+                var sealMeaningAfter = (Model.MeaningAfterSectionId ?? "").Trim();
+                if (sealMeaningAfter.Length == 0) { sealMeaningAfter = sealSections.FirstOrDefault()?.Id ?? ""; }
+                var sealMeaningTitle = !string.IsNullOrWhiteSpace(Model.MeaningTitle) ? Model.MeaningTitle : $"{Model.SealContent?.Name ?? Model.Symbol?.Name ?? "State Seal"} Meaning";
+                var sealMeaningText = !string.IsNullOrWhiteSpace(Model.SealContent?.Meaning) ? Model.SealContent!.Meaning : (Model.Meaning ?? string.Empty);
+                var sealExtra = new Dictionary<string, IHtmlContent>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in sealSections)
+                {
+                    var parts = new HtmlContentBuilder();
+                    if (item.Elements?.Any() == true)
+                    {
+                        var elementItems = item.Elements.Select(s => new SymbolDisplayItem { Id = s.Id, Name = s.Name, Image = s.Image, Paragraphs = (IReadOnlyList<string>)(s.Paragraphs ?? new List<string>()) }).ToList();
+                        parts.AppendHtml(await Html.PartialAsync("Wc/Symbol/_WcSymElements", (IReadOnlyList<SymbolDisplayItem>)elementItems, new ViewDataDictionary(ViewData) { ["WcBasePath"] = $"{Model.AssetBasePath}/{sealSlug}/elements" }));
+                    }
+                    if (item.Versions?.Any() == true)
+                    {
+                        var versionItems = item.Versions.Select(v => new VersionDisplayItem { Name = v.Name, Years = v.Years, Image = v.Image, Description = v.Description }).ToList();
+                        parts.AppendHtml(await Html.PartialAsync("Wc/Symbol/_WcSymVersions", (IReadOnlyList<VersionDisplayItem>)versionItems, new ViewDataDictionary(ViewData) { ["WcBasePath"] = $"{Model.AssetBasePath}/{sealSlug}/versions" }));
+                    }
+                    if (parts.Count > 0) { sealExtra[item.Id] = parts; }
+                }
+                var wcSlots = new List<WcSymSlot>();
+                if (Model.SealContent?.ExpertQuote != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymQuote", Model.SealContent.ExpertQuote)) { AfterId = Model.SealContent.ExpertQuoteAfterSectionId });
+                }
+                if (Model.SealContent?.Timeline?.Any() == true)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymTimeline", Model.SealContent.Timeline)) { AfterId = Model.SealContent.TimelineAfterSectionId });
+                }
+                if (Model.SealContent?.BigStat != null)
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymStat", Model.SealContent.BigStat)) { AfterId = Model.SealContent.BigStatAfterSectionId });
+                }
+                if (!string.IsNullOrWhiteSpace(sealMeaningText))
+                {
+                    wcSlots.Add(new WcSymSlot(await Html.PartialAsync("Wc/Symbol/_WcSymCallout", new WcSymCallout(sealMeaningTitle, sealMeaningText!))) { AfterId = sealMeaningAfter });
+                }
+            }
+            @await Html.PartialAsync("Wc/Symbol/_WcSymSections", new WcSymSections
+            {
+                Sections = sealSections.Cast<IContentSection>().ToList(),
+                Assets = sealVisuals,
+                FactsAsListItems = true,
+                Configure = (s, i) => s.Extra = sealExtra.GetValueOrDefault(s.Section.Id),
+                Slots = wcSlots,
+                EndAssets = (sealVisuals ?? new List<VisualAsset>()).Where(v => v != null && string.IsNullOrWhiteSpace(v.Section) && !string.Equals(v.Layout, "full-width", StringComparison.OrdinalIgnoreCase))
+                    .Concat((sealVisuals ?? new List<VisualAsset>()).Where(v => v != null && !string.IsNullOrWhiteSpace(v.Src) && string.IsNullOrWhiteSpace(v.Section) && string.Equals(v.Layout, "full-width", StringComparison.OrdinalIgnoreCase)).Take(1)).ToList(),
+                Empty = Model.EmptySectionsMessage
+            })
 
-            @await Html.PartialAsync("_FpTextTail", Model)
-        </div>
-
-        <aside class="article-sidebar hidden lg:block" aria-label="Article sidebar">
-            <div class="sidebar-content">
-                @await Html.PartialAsync("_FpTextRail", Model)
+            @await Html.PartialAsync("Wc/Symbol/_WcSymTail", wcTail)
             </div>
-        </aside>
-    </article>
+        </article>
+        @await Html.PartialAsync("Wc/Symbol/_WcSymRail", wcTail)
+    </div>
 </div>
 
 @await Html.PartialAsync("_StructuredData", Model)

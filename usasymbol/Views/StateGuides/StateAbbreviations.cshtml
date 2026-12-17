@@ -1,9 +1,11 @@
 @using System.IO
 @using System.Text.Json
+@using USASymbol.Models.ViewModels.Wc
 @model List<USASymbol.Models.State>
 @inject IWebHostEnvironment Env
 
 @{
+    ViewData["Wc"] = true;
     ViewData["Title"] = ViewData["Title"] ?? "US State Abbreviations List — All 50 States";
     ViewData["Description"] = ViewData["Description"] ?? "Complete list of U.S. state abbreviations in alphabetical order, with postal codes, capitals, regions, and common abbreviation mistakes.";
     ViewData["Canonical"] = ViewData["Canonical"] ?? "/guides/state-abbreviations";
@@ -170,493 +172,192 @@
 }
 
 @section Styles {
-<style>
-/* ── Shell ──────────────────────────────────────────── */
-.sal-shell { max-width: 1440px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
-.sal-crumb-inner { max-width: 1440px; margin: 0 auto; padding: .75rem 1rem; }
-.sal-mobile-only { display: none; }
-
-/* ── Hero ───────────────────────────────────────────── */
-.sal-hero {
-    border: 1px solid #dbe3ef;
-    border-left: 3px solid #C09B4F;
-    background: #fff;
-    padding: 1.5rem 2rem 1.35rem;
-}
-.sal-hero h1 {
-    margin: 0 0 .5rem;
-    font-size: clamp(1.7rem, 3.5vw, 2.4rem);
-    line-height: 1.05;
-    font-weight: 800;
-    letter-spacing: -.03em;
-    color: #0f172a;
-}
-.sal-hero-desc { margin: 0; color: #475569; font-size: 1rem; line-height: 1.7; }
-
-/* ── Sections ────────────────────────────────────────── */
-.sal-section {
-    border: 1px solid #dbe3ef;
-    background: #fff;
-    margin-top: .75rem;
-    padding: 1.35rem 1.6rem 1.5rem;
-    overflow: hidden;
-}
-.sal-section h2 {
-    margin: 0 0 .6rem;
-    color: #0f172a;
-    font-size: 1.18rem;
-    font-weight: 800;
-    letter-spacing: -.02em;
-    line-height: 1.3;
-}
-.sal-section p { margin: .7rem 0 0; color: #475569; line-height: 1.73; font-size: .97rem; }
-.sal-section h2 + p { margin-top: 0; }
-
-/* ── Toolbar ─────────────────────────────────────────── */
-.sal-toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .35rem 0 .85rem; }
-.sal-search {
-    flex: 1 1 260px;
-    padding: .7rem 1rem;
-    border: 1px solid #dbe3ef;
-    font-size: .96rem;
-    color: #0f172a;
-    background: #f8fafc;
-    outline: none;
-}
-.sal-search:focus { border-color: #94a3b8; }
-.sal-btn-group { display: inline-flex; border: 1px solid #dbe3ef; }
-.sal-btn {
-    padding: .62rem .95rem;
-    border: 0;
-    background: #fff;
-    color: #1B2A4A;
-    font-size: .86rem;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-}
-.sal-btn + .sal-btn { border-left: 1px solid #dbe3ef; }
-.sal-btn:hover { background: #f1f5f9; }
-.sal-btn[aria-pressed="true"] { background: #1B2A4A; color: #fff; }
-.sal-status { min-height: 1.2rem; margin: 0 0 .4rem; color: #166534; font-size: .85rem; font-weight: 700; }
-
-/* ── Map ─────────────────────────────────────────────── */
-.sal-map-shell { overflow: hidden; margin-top: .85rem; border: 1px solid #dbe3ef; background: #fff; }
-.sal-map-frame { padding: .75rem; background: #fff; }
-.sal-us-map svg { display: block; width: 100%; height: auto; }
-.sal-us-map .state path { fill: #d0d0d0; }
-.sal-us-map .state > a > path,
-.sal-us-map .state > path { cursor: pointer; transition: fill .18s ease; }
-.sal-us-map .state > a:hover > path,
-.sal-us-map .state > a:focus > path,
-.sal-us-map .state > a.is-active > path { fill: #9fb6dc; }
-.sal-us-map .state-labels a { text-decoration: none; cursor: pointer; }
-.sal-us-map .state-labels a text { pointer-events: none; }
-.sal-us-map .state-labels a:hover text,
-.sal-us-map .state-labels a:focus text,
-.sal-us-map .state-labels a.is-active text { fill: #1B2A4A; }
-.sal-us-map .sal-callout { cursor: pointer; }
-.sal-us-map .sal-callout rect { fill: #fff; stroke: #94a3b8; stroke-width: 1; transition: fill .15s; }
-.sal-us-map .sal-callout text { fill: #1f2937; font: 700 12px Arial, Helvetica, sans-serif; text-anchor: middle; dominant-baseline: middle; }
-.sal-us-map .sal-callout:hover rect,
-.sal-us-map .sal-callout.is-active rect { fill: #1B2A4A; stroke: #1B2A4A; }
-.sal-us-map .sal-callout:hover text,
-.sal-us-map .sal-callout.is-active text { fill: #fff; }
-.sal-us-map .sal-leader { stroke: #94a3b8; stroke-width: 1; fill: none; pointer-events: none; }
-.sal-map-tip { margin-top: .65rem; color: #64748b; font-size: .86rem; }
-
-/* ── Table ───────────────────────────────────────────── */
-.sal-table-wrap { overflow-x: auto; border: 1px solid #dbe3ef; margin-top: .5rem; }
-.sal-table { width: 100%; border-collapse: collapse; min-width: 640px; }
-.sal-table th {
-    padding: .8rem 1rem;
-    text-align: left;
-    background: #f1f5f9;
-    color: #334155;
-    font-size: .8rem;
-    font-weight: 800;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    border-bottom: 1px solid #cbd5e1;
-}
-.sal-table td {
-    padding: .7rem 1rem;
-    border-bottom: 1px solid #f1f5f9;
-    color: #1e293b;
-    font-size: .95rem;
-    vertical-align: middle;
-}
-.sal-table tbody tr:last-child td { border-bottom: none; }
-.sal-table tbody tr:hover { background: #f8fafc; }
-.sal-state-link { color: #0f172a; font-weight: 700; text-decoration: none; }
-.sal-state-link:hover { color: #1B2A4A; text-decoration: underline; }
-.sal-ap { color: #334155; }
-.sal-ap-none { color: #94a3b8; font-size: .85rem; }
-.sal-lookup { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .35rem 0 .85rem; padding: .75rem 1rem; border: 1px solid #dbe3ef; background: #f8fafc; }
-.sal-lookup label { color: #334155; font-size: .92rem; }
-.sal-lookup input { flex: 0 0 6rem; text-transform: uppercase; text-align: center; font-weight: 800; letter-spacing: .08em; background: #fff; }
-.sal-lookup-result { margin: 0 !important; color: #0f172a !important; font-weight: 700; font-size: 1rem !important; }
-.sal-note { margin: .75rem 0 0; color: #64748b; font-size: .85rem; line-height: 1.6; }
-
-button.sal-abbr-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.6rem;
-    padding: .3rem .5rem;
-    border: 0;
-    background: #1B2A4A;
-    color: #fff;
-    font-weight: 900;
-    font-size: .88rem;
-    letter-spacing: .06em;
-    cursor: copy;
-    transition: background .12s;
-}
-button.sal-abbr-badge:hover { background: #2c4170; }
-button.sal-abbr-badge.is-copied { background: #166534; }
-
-/* ── Confused groups ─────────────────────────────────── */
-.sal-conf-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1px;
-    background: #dbe3ef;
-    margin: .85rem -1.6rem -1.5rem;
-    border-top: 1px solid #dbe3ef;
-}
-.sal-conf-cell { padding: .9rem 1.1rem 1.05rem; background: #fff; }
-.sal-conf-cell h3 { margin: 0 0 .6rem; color: #64748b; font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.sal-chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-.sal-chip {
-    display: inline-flex; align-items: center; gap: .4rem;
-    padding: .22rem .6rem .22rem .25rem;
-    border: 1px solid #dbe3ef;
-    background: #f8fafc;
-    color: #0f172a;
-    font-size: .85rem;
-    font-weight: 600;
-}
-.sal-chip b { padding: .15rem .4rem; background: #1B2A4A; color: #fff; font-size: .78rem; letter-spacing: .05em; }
-.sal-neq { color: #C09B4F; font-weight: 900; }
-
-/* ── Quiz CTA ────────────────────────────────────────── */
-.sal-quiz {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
-    gap: 1.5rem;
-    align-items: center;
-    border: 1px solid #1B2A4A;
-    background: #1B2A4A;
-    padding: 1.4rem 1.6rem;
-    margin-top: .75rem;
-}
-.sal-quiz h2 { color: #f8fafc; margin: 0 0 .4rem; font-size: 1.1rem; }
-.sal-quiz p { color: #cbd5e1; font-size: .9rem; line-height: 1.6; margin: 0; }
-.sal-quiz-btn {
-    display: inline-flex; align-items: center; gap: .5rem;
-    padding: .75rem 1.3rem;
-    background: #C09B4F; color: #0f172a;
-    font-weight: 800; font-size: .9rem; text-decoration: none; white-space: nowrap; flex-shrink: 0;
-}
-.sal-quiz-btn:hover { background: #d4aa5a; }
-
-/* ── FAQ ─────────────────────────────────────────────── */
-.sal-faq { margin: .75rem -1.6rem -1.5rem; border-top: 1px solid #dbe3ef; }
-.sal-faq details { border-bottom: 1px solid #dbe3ef; background: #fff; }
-.sal-faq details:last-child { border-bottom: none; }
-.sal-faq summary {
-    padding: .88rem 1.6rem; cursor: pointer; color: #0f172a; font-weight: 700; font-size: .92rem;
-    list-style: none; display: flex; align-items: flex-start; gap: .55rem; line-height: 1.4;
-}
-.sal-faq summary::-webkit-details-marker { display: none; }
-.sal-faq summary::before { content: '▸'; flex-shrink: 0; margin-top: .1em; color: #C09B4F; font-size: .8em; }
-.sal-faq details[open] summary::before { content: '▾'; }
-.sal-faq details[open] summary { border-bottom: 1px solid #dbe3ef; }
-.sal-faq .faq-answer { padding: .8rem 1.6rem .88rem 2.75rem; margin: 0; color: #475569; line-height: 1.7; font-size: .93rem; }
-
-/* ── Related ─────────────────────────────────────────── */
-.sal-related {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1px;
-    background: #dbe3ef;
-    margin: .85rem -1.6rem -1.5rem;
-    border-top: 1px solid #dbe3ef;
-}
-.sal-related a { display: block; padding: .88rem 1.1rem; background: #fff; text-decoration: none; transition: background .1s; }
-.sal-related a:hover { background: #f8fafc; }
-.sal-related strong { display: block; color: #0f172a; font-size: .92rem; font-weight: 700; margin-bottom: .22rem; }
-.sal-related span { color: #64748b; font-size: .86rem; line-height: 1.55; }
-
-.sal-author { margin-top: .75rem; }
-
-/* ── Responsive ──────────────────────────────────────── */
-@@media (max-width: 1100px) {
-    .sal-related { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@@media (max-width: 860px) {
-    .sal-conf-grid { grid-template-columns: 1fr; }
-    .sal-related { grid-template-columns: 1fr; }
-    .sal-quiz { grid-template-columns: 1fr; }
-    .sal-hero { padding: 1.2rem 1.25rem; }
-    .sal-section { padding: 1rem 1.1rem 1.1rem; }
-    .sal-map-shell { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .sal-map-frame { min-width: 640px; }
-    .sal-mobile-only { display: block; }
-    .sal-conf-grid, .sal-faq, .sal-related { margin-left: -1.1rem; margin-right: -1.1rem; }
+    <link rel="stylesheet" href="~/css/wc-state.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wc-guides.css" asp-append-version="true" />
 }
 
-@@media print {
-    .sticky, nav, .sal-quiz, footer, header, .sal-toolbar, .sal-map-section, .sal-faq-section, .sal-related-section, aside { display: none !important; }
-    .sal-table-wrap { overflow: visible; border: none; }
-    .sal-table { min-width: 0; font-size: 10pt; }
-    button.sal-abbr-badge { background: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .sal-shell { padding: 0; }
-    body::before { content: "usasymbol.com — US State Abbreviations"; display: block; text-align: center; font-size: 14pt; font-weight: bold; margin-bottom: 1rem; }
-}
-</style>
-}
-
-<div class="border-b border-slate-200/70 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/70">
-    <div class="sal-crumb-inner">
-        <nav aria-label="Breadcrumb">
-            <ol class="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                <li><a href="/" class="hover:text-slate-900 transition">Home</a></li>
-                <li class="text-slate-300">/</li>
-                <li><a href="/guides" class="hover:text-slate-900 transition">Guides</a></li>
-                <li class="text-slate-300">/</li>
-                <li class="text-slate-900 font-semibold">State Abbreviations</li>
-            </ol>
-        </nav>
-    </div>
+<div class="wc-container wc-crumbs-bar">
+    @await Html.PartialAsync("Wc/_WcBreadcrumbs", new[] { new WcCrumb("Home", "/"), new WcCrumb("Guides", "/guides"), new WcCrumb("State Abbreviations") })
 </div>
 
-<article class="sal-shell page-shell-2col">
-<div class="article-content min-w-0">
+<section class="wc-container wc-sp-hero wc-gd-intro" aria-labelledby="sal-h1">
+    @await Html.PartialAsync("Wc/_WcMetaLine", new WcMetaLine { Updated = new DateTime(2026, 11, 7), CiteHref = null })
+    <h1 id="sal-h1">US State Abbreviations List</h1>
+    <p class="wc-lead">Every state, D.C., and U.S. territory with its two-letter USPS code, AP style abbreviation, and traditional form. Use the table to look a state up, or type a code to see which state it is. Use the USPS code on envelopes and forms; AP style is for running text. Want to test yourself? <a href="/quizzes/state-abbreviations-quiz">Take the state abbreviations quiz</a>.</p>
+</section>
 
-    <section class="sal-hero">
-        <h1>US State Abbreviations List</h1>
-        <p class="sal-hero-desc">
-            Every state, D.C., and U.S. territory with its two-letter USPS code, AP style abbreviation, and traditional form. Use the table to look a state up, or type a code to see which state it is. Use the USPS code on envelopes and forms; AP style is for running text. Want to test yourself? <a href="/quizzes/state-abbreviations-quiz" style="color:#1B2A4A;font-weight:700;text-decoration:underline;">Take the state abbreviations quiz</a>.
-        </p>
-    </section>
+<div class="wc-container wc-layout">
+<article class="wc-main">
+<div class="article-content wc-flow">
 
-    <section class="sal-section" id="state-abbreviation-table">
-        <h2>State Abbreviations List</h2>
-        <p>The 50 states plus D.C. Click a code to copy it, or click a state for its own abbreviation guide.</p>
+    <section class="wc-sp-sec" id="state-abbreviation-table" aria-labelledby="sal-list-h">
+        <h2 id="sal-list-h">State Abbreviations List</h2>
+        <p class="wc-sp-sec__intro">The 50 states plus D.C. Click a code to copy it, or click a state for its own abbreviation guide.</p>
 
-        <div class="sal-lookup">
-            <label for="salLookup"><strong>Code to state:</strong> type a two-letter code</label>
-            <input id="salLookup" class="sal-search" type="text" maxlength="2" autocomplete="off" placeholder="e.g. NE" aria-describedby="salLookupResult" />
-            <p id="salLookupResult" class="sal-lookup-result" role="status" aria-live="polite" data-lookup='@Html.Raw(JsonSerializer.Serialize(lookupData, jsonOptions))'></p>
+        <div class="wc-panel wc-gd-lookup">
+            <div class="wc-field">
+                <label for="salLookup"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Code to state: type a two-letter code</label>
+                <input id="salLookup" class="wc-input wc-gd-lookup__in" type="text" maxlength="2" autocomplete="off" placeholder="e.g. NE" aria-describedby="salLookupResult" />
+            </div>
+            <p id="salLookupResult" class="wc-gd-lookup__out" role="status" aria-live="polite" data-lookup='@Html.Raw(JsonSerializer.Serialize(lookupData, jsonOptions))'></p>
         </div>
 
-        <div class="sal-toolbar">
-            <input id="salSearch"
-                   class="sal-search"
-                   type="search"
-                   aria-label="Search state abbreviations"
-                   placeholder="Search Alabama, AL, Montgomery, South…"
-                   autocomplete="off" />
-            <div class="sal-btn-group" role="group" aria-label="Sort table">
-                <button type="button" class="sal-btn" id="salSortName" aria-pressed="true">Sort by state</button>
-                <button type="button" class="sal-btn" id="salSortCode" aria-pressed="false">Sort by code</button>
+        <div class="wc-gd-toolbar">
+            <div class="wc-field wc-gd-toolbar__search">
+                <label for="salSearch">Search the table</label>
+                <input id="salSearch" class="wc-input" type="search" placeholder="Search Alabama, AL, Montgomery, South…" autocomplete="off" />
             </div>
-            <div class="sal-btn-group" role="group" aria-label="Export table">
-                <button type="button" class="sal-btn" id="salCopyAll">Copy all</button>
-                <button type="button" class="sal-btn" id="salCsv">Download CSV</button>
-                <button type="button" class="sal-btn" id="salPrint">Print / save PDF</button>
+            <div class="wc-gd-btngroup" role="group" aria-label="Sort table">
+                <button type="button" class="wc-btn wc-btn--sm wc-gd-toggle" id="salSortName" aria-pressed="true"><i class="fa-solid fa-arrow-down-a-z" aria-hidden="true"></i> Sort by state</button>
+                <button type="button" class="wc-btn wc-btn--sm wc-gd-toggle" id="salSortCode" aria-pressed="false"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Sort by code</button>
+            </div>
+            <div class="wc-gd-btngroup" role="group" aria-label="Export table">
+                <button type="button" class="wc-btn wc-btn--sm" id="salCopyAll"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy all</button>
+                <button type="button" class="wc-btn wc-btn--sm" id="salCsv"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Download CSV</button>
+                <button type="button" class="wc-btn wc-btn--sm" id="salPrint"><i class="fa-solid fa-print" aria-hidden="true"></i> Print / save PDF</button>
             </div>
         </div>
-        <p class="sal-status" id="salStatus" role="status" aria-live="polite"></p>
+        <p class="wc-gd-status" id="salStatus" role="status" aria-live="polite"></p>
 
-        <div class="sal-table-wrap">
-            <table class="sal-table" id="salTable">
-                <thead>
-                    <tr>
-                        <th scope="col">State</th>
-                        <th scope="col">USPS code</th>
-                        <th scope="col">AP style</th>
-                        <th scope="col">Capital</th>
-                    </tr>
-                </thead>
-                <tbody id="salTableBody">
-                    @foreach (var state in states)
-                    {
-                        var ap = apStyle.TryGetValue(state.Abbreviation, out var apValue) ? apValue : null;
-                        var trad = traditionalByCode.TryGetValue(state.Abbreviation, out var tradValue) ? tradValue : null;
-                        <tr data-name="@state.Name.ToLowerInvariant()"
-                            data-code="@state.Abbreviation.ToLowerInvariant()"
-                            data-search="@($"{state.Name} {state.Abbreviation} {ap} {trad} {state.Capital}").ToLowerInvariant()">
-                            <td>
+        <div class="wc-table-block">
+            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="State abbreviations table">
+                <table class="wc-table wc-gd-abbrtable" id="salTable">
+                    <caption>USPS codes, AP style forms and capitals for the 50 states and D.C.</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">State</th>
+                            <th scope="col">USPS code</th>
+                            <th scope="col">AP style</th>
+                            <th scope="col">Capital</th>
+                        </tr>
+                    </thead>
+                    <tbody id="salTableBody">
+                        @foreach (var state in states)
+                        {
+                            var ap = apStyle.TryGetValue(state.Abbreviation, out var apValue) ? apValue : null;
+                            var trad = traditionalByCode.TryGetValue(state.Abbreviation, out var tradValue) ? tradValue : null;
+                            string Norm(string v) => v.Replace(" ", "").Replace(".", "").ToLowerInvariant();
+                            var tradDiffers = trad != null && (ap == null || Norm(trad) != Norm(ap));
+                            <tr data-name="@state.Name.ToLowerInvariant()"
+                                data-code="@state.Abbreviation.ToLowerInvariant()"
+                                data-search="@($"{state.Name} {state.Abbreviation} {ap} {trad} {state.Capital}".ToLowerInvariant())">
                                 @* D.C. has no abbreviation guide page; link to its profile instead. *@
-                                <a href="@(state.Slug == "district-of-columbia" ? $"/states/{state.Slug}" : $"/states/{state.Slug}/abbreviation")" class="sal-state-link">@state.Name</a>
-                            </td>
-                            <td>
-                                <button type="button" class="sal-abbr-badge" data-copy="@state.Abbreviation" title="Copy @state.Abbreviation" aria-label="Copy code @state.Abbreviation">@state.Abbreviation</button>
-                            </td>
-                            <td>
-                                @{
-                                    // One column: AP form, with the traditional form shown only where it differs.
-                                    string Norm(string v) => v.Replace(" ", "").Replace(".", "").ToLowerInvariant();
-                                    var tradDiffers = trad != null && (ap == null || Norm(trad) != Norm(ap));
-                                }
-                                @if (ap != null)
-                                {
-                                    <span class="sal-ap">@ap</span>
-                                }
-                                else
-                                {
-                                    <span class="sal-ap-none">Spelled out in AP</span>
-                                }
-                                @if (tradDiffers)
-                                {
-                                    <span class="sal-ap-none"> (traditional: @trad)</span>
-                                }
-                            </td>
-                            <td>@state.Capital</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                                <th scope="row"><a href="@(state.Slug == "district-of-columbia" ? $"/states/{state.Slug}" : $"/states/{state.Slug}/abbreviation")">@state.Name</a></th>
+                                <td><button type="button" class="wc-gd-copycode" data-copy="@state.Abbreviation" title="Copy @state.Abbreviation" aria-label="Copy code @state.Abbreviation">@state.Abbreviation</button></td>
+                                <td>@if (ap != null) { <span>@ap</span> } else { <span class="wc-muted">Spelled out in AP</span> }@if (tradDiffers) { <span class="wc-muted"> (traditional: @trad)</span> }</td>
+                                <td>@state.Capital</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="wc-table-note">AP style spells out Alaska, Hawaii, Idaho, Iowa, Maine, Ohio, Texas, and Utah in running text. Postal codes are two capital letters with no periods.</p>
         </div>
-        <p class="sal-note">AP style spells out Alaska, Hawaii, Idaho, Iowa, Maine, Ohio, Texas, and Utah in running text. Postal codes are two capital letters with no periods.</p>
     </section>
 
-    <section class="sal-section">
-        <h2>Territory and Military Codes</h2>
-        <p>USPS also assigns two-letter codes to U.S. territories and to military mail.</p>
-        <div class="sal-table-wrap">
-            <table class="sal-table" style="min-width:0;">
-                <thead>
-                    <tr><th scope="col">Territory</th><th scope="col">Postal code</th><th scope="col">Capital</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var t in territories)
-                    {
-                        <tr>
-                            <td><strong>@t.Name</strong></td>
-                            <td><button type="button" class="sal-abbr-badge" data-copy="@t.Code" title="Copy @t.Code" aria-label="Copy code @t.Code">@t.Code</button></td>
-                            <td>@t.Capital</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <div class="sal-table-wrap">
-            <table class="sal-table" style="min-width:0;">
-                <thead>
-                    <tr><th scope="col">Military mail</th><th scope="col">Postal code</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var m in militaryCodes)
-                    {
-                        <tr>
-                            <td><strong>@m.Meaning</strong></td>
-                            <td><button type="button" class="sal-abbr-badge" data-copy="@m.Code" title="Copy @m.Code" aria-label="Copy code @m.Code">@m.Code</button></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+    @await Html.PartialAsync("Wc/_WcSlot", "content")
+
+    <section class="wc-sp-sec" aria-labelledby="sal-terr-h">
+        <h2 id="sal-terr-h">Territory and Military Codes</h2>
+        <p class="wc-sp-sec__intro">USPS also assigns two-letter codes to U.S. territories and to military mail.</p>
+        <div class="wc-gd-twotables">
+            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="Territory codes">
+                <table class="wc-table">
+                    <caption><i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i> U.S. territories</caption>
+                    <thead><tr><th scope="col">Territory</th><th scope="col">Postal code</th><th scope="col">Capital</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in territories)
+                        {
+                            <tr>
+                                <th scope="row">@t.Name</th>
+                                <td><button type="button" class="wc-gd-copycode" data-copy="@t.Code" title="Copy @t.Code" aria-label="Copy code @t.Code">@t.Code</button></td>
+                                <td>@t.Capital</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="wc-table-wrap" role="region" tabindex="0" aria-label="Military mail codes">
+                <table class="wc-table">
+                    <caption><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Military mail</caption>
+                    <thead><tr><th scope="col">Military mail</th><th scope="col">Postal code</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in militaryCodes)
+                        {
+                            <tr>
+                                <th scope="row">@m.Meaning</th>
+                                <td><button type="button" class="wc-gd-copycode" data-copy="@m.Code" title="Copy @m.Code" aria-label="Copy code @m.Code">@m.Code</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     </section>
 
     @if (!string.IsNullOrWhiteSpace(svgMapMarkup))
     {
-        <section class="sal-section sal-map-section">
-            <h2>US Map With State Abbreviations</h2>
-            <p>Click any state to open its abbreviation guide.</p>
-            <p class="sal-map-tip sal-mobile-only">Swipe the map sideways to see all states.</p>
-
-            <div class="sal-map-shell">
-                <div id="salUsMap"
-                     class="sal-us-map sal-map-frame"
-                     data-map='@Html.Raw(JsonSerializer.Serialize(mapStates, jsonOptions))'>
-                    @Html.Raw(svgMapMarkup)
-                </div>
+        <section class="wc-sp-sec wc-gd-mapsec" aria-labelledby="sal-map-h">
+            <h2 id="sal-map-h">US Map With State Abbreviations</h2>
+            <p class="wc-sp-sec__intro">Click any state to open its abbreviation guide.</p>
+            <div id="salUsMap" class="wc-gd-abbrmap" data-map='@Html.Raw(JsonSerializer.Serialize(mapStates, jsonOptions))'>
+                @Html.Raw(svgMapMarkup)
             </div>
         </section>
     }
 
-    <section class="sal-section">
-        <h2>Commonly Confused State Abbreviations</h2>
-        <p>Look-alike codes that get swapped on forms and addresses. Eight states start with M, four with I, and four with A, so the second letter is what matters. A few codes have a story: Nebraska used NB until 1969, when the USPS changed it to NE so it would not be mistaken for NB, the code for New Brunswick, Canada. Maryland is MD because MA belongs to Massachusetts, and West Virginia is WV because VA and WA were already taken.</p>
-        <div class="sal-conf-grid">
+    <section class="wc-sp-sec" aria-labelledby="sal-conf-h">
+        <h2 id="sal-conf-h">Commonly Confused State Abbreviations</h2>
+        <div class="wc-prose wc-sp-prose"><p>Look-alike codes that get swapped on forms and addresses. Eight states start with M, four with I, and four with A, so the second letter is what matters. A few codes have a story: Nebraska used NB until 1969, when the USPS changed it to NE so it would not be mistaken for NB, the code for New Brunswick, Canada. Maryland is MD because MA belongs to Massachusetts, and West Virginia is WV because VA and WA were already taken.</p></div>
+        <ul class="wc-sp-cards wc-gd-confgrid" role="list">
             @foreach (var group in confusingGroups)
             {
-                <div class="sal-conf-cell">
-                    <h3>@group.Heading</h3>
-                    <div class="sal-chips">
-                        @for (var i = 0; i < group.Codes.Length; i++)
+                <li class="wc-sp-card">
+                    <h3 class="wc-sp-card__title">@group.Heading</h3>
+                    <ul class="wc-gd-conf" role="list">
+                        @foreach (var c in group.Codes)
                         {
-                            if (i > 0) { <span class="sal-neq" aria-label="is not">≠</span> }
-                            <span class="sal-chip"><b>@group.Codes[i].Item1</b>@group.Codes[i].Item2</span>
+                            <li><b>@c.Item1</b><span>@c.Item2</span></li>
                         }
-                    </div>
-                </div>
+                    </ul>
+                </li>
             }
-        </div>
+        </ul>
     </section>
 
-    <div class="sal-quiz">
-        <div>
-            <h2>Think You Know All 50 Abbreviations?</h2>
-            <p>Free quiz: match states to codes and codes to states.</p>
-        </div>
-        <a href="/quizzes/state-abbreviations-quiz" class="sal-quiz-btn">
-            Take the Quiz
-            <i class="fa-solid fa-arrow-right" style="font-size:.82rem;"></i>
-        </a>
+    <div class="wc-sp-sec">
+        @await Html.PartialAsync("Wc/_WcFaq", new WcFaq { Title = "FAQ", HeadingId = "sal-faq-h", Markdown = false, Items = faq.Select(f => new WcFaqItem(f.Question, f.Answer)).ToList() })
     </div>
 
-    <section class="sal-section sal-faq-section">
-        <h2>FAQ</h2>
-        <div class="sal-faq">
-            @foreach (var item in faq)
+    <section class="wc-sp-sec" aria-labelledby="sal-rel-h">
+        <h2 id="sal-rel-h">Related Guides</h2>
+        @await Html.PartialAsync("Wc/_WcLinkTiles", new WcLinkTiles
+        {
+            Label = "Related guides",
+            Items = new List<WcLinkTile>
             {
-                <details>
-                    <summary>@item.Question</summary>
-                    <p class="faq-answer">@item.Answer</p>
-                </details>
+                new WcLinkTile("State Capital Flashcards", "/tools/state-capital-flashcards", "Practice every state capital with quick flashcards.", "fa-solid fa-layer-group"),
+                new WcLinkTile("Abbreviation Finder", "/tools/state-abbreviation-finder", "Look up a state from its two-letter code.", "fa-solid fa-magnifying-glass"),
+                new WcLinkTile("State Borders Guide", "/guides/state-borders", "Which states border each other, plus coastal and landlocked states.", "fa-solid fa-border-all"),
+                new WcLinkTile("Browse All 50 States", "/states", "Flags, symbols, mottos, and quick facts for every state.", "fa-solid fa-flag-usa"),
             }
-        </div>
+        })
     </section>
 
-    <section class="sal-section sal-related-section">
-        <h2>Related Guides</h2>
-        <div class="sal-related">
-            <a href="/tools/state-capital-flashcards">
-                <strong>State Capital Flashcards</strong>
-                <span>Practice every state capital with quick flashcards.</span>
-            </a>
-            <a href="/tools/state-abbreviation-finder">
-                <strong>Abbreviation Finder</strong>
-                <span>Look up a state from its two-letter code.</span>
-            </a>
-            <a href="/guides/state-borders">
-                <strong>State Borders Guide</strong>
-                <span>Which states border each other, plus coastal and landlocked states.</span>
-            </a>
-            <a href="/states">
-                <strong>Browse All 50 States</strong>
-                <span>Flags, symbols, mottos, and quick facts for every state.</span>
-            </a>
-        </div>
-    </section>
-
-    <div class="sal-author">
-        @await Html.PartialAsync("_AuthorBox", new USASymbol.Models.ViewModels.AuthorBox { DateModified = new DateTime(2026, 11, 7) })
-    </div>
+    @await Html.PartialAsync("_AuthorBox", new USASymbol.Models.ViewModels.AuthorBox { DateModified = new DateTime(2026, 11, 7) })
 
 </div>
-
-<aside class="article-sidebar hidden lg:block" aria-label="Explore more">
+</article>
+<aside class="article-sidebar wc-rail" aria-label="Explore more">
     <div class="sidebar-content">
-        @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        <div class="wc-sp-rail">
+            @await Html.PartialAsync("_GuidesAndRankingsSidebar")
+        </div>
     </div>
 </aside>
-</article>
+</div>
+
+@await Html.PartialAsync("Wc/_WcCtaBand", new WcCtaBand { Title = "Think You Know All 50 Abbreviations?", Text = "Free quiz: match states to codes and codes to states.", LinkText = "Take the Quiz", Href = "/quizzes/state-abbreviations-quiz", HeadingId = "sal-cta" })
 
 <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(pageSchema, jsonOptions))</script>
 <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(itemListSchema, jsonOptions))</script>
@@ -733,12 +434,12 @@ button.sal-abbr-badge.is-copied { background: #166534; }
             const anchor = anchors[key];
             if (!state || !anchor) continue;
             const line = document.createElementNS(svgNs, 'polyline');
-            line.setAttribute('class', 'sal-leader');
+            line.setAttribute('class', 'wc-gd-leader');
             line.setAttribute('points', `${anchor.x},${anchor.y} ${boxX - 8},${boxY + boxH / 2} ${boxX},${boxY + boxH / 2}`);
             layer.appendChild(line);
 
             const link = makeLink(key, state);
-            link.setAttribute('class', 'sal-callout');
+            link.setAttribute('class', 'wc-gd-callout');
             const rect = document.createElementNS(svgNs, 'rect');
             rect.setAttribute('x', boxX); rect.setAttribute('y', boxY);
             rect.setAttribute('width', boxW); rect.setAttribute('height', boxH);
@@ -834,7 +535,7 @@ button.sal-abbr-badge.is-copied { background: #166534; }
                 return ok;
             }
         };
-        document.querySelectorAll('button.sal-abbr-badge[data-copy]').forEach(btn => {
+        document.querySelectorAll('button.wc-gd-copycode[data-copy]').forEach(btn => {
             btn.addEventListener('click', async () => {
                 if (await copyText(btn.dataset.copy)) {
                     btn.classList.add('is-copied');

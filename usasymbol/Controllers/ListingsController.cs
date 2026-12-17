@@ -27,6 +27,8 @@ namespace USASymbol.Controllers
                 "drinks" => "beverages",
                 "state-drinks" => "beverages",
                 "state-beverages" => "beverages",
+                // /symbols/seals is linked from old content (e.g. the state seals quiz); the list lives at /symbols/state-seals.
+                "seals" => "state-seals",
                 _ => slug
             };
 
@@ -34,6 +36,13 @@ namespace USASymbol.Controllers
                 return RedirectPermanent($"/symbols/{canonicalSlug}");
 
             var content = await _service.GetContentAsync("symbols", canonicalSlug);
+            if (content == null && canonicalSlug.StartsWith("state-", StringComparison.Ordinal))
+            {
+                // "/symbols/state-flags" style guesses: send them to the real list when it exists.
+                var shortSlug = canonicalSlug["state-".Length..];
+                if (shortSlug.Length > 0 && await _service.GetContentAsync("symbols", shortSlug) != null)
+                    return RedirectPermanent($"/symbols/{shortSlug}");
+            }
             if (content == null)
                 return NotFound();
 

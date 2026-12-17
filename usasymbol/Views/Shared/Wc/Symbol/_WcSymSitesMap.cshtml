@@ -1,0 +1,49 @@
+@using System.Globalization
+@model USASymbol.Models.ViewModels.Wc.WcSymSitesMap
+@*
+    Leaflet map of a symbol's range or sites (animal range, fossil/mine sites, food origin). OSM tiles,
+    no scroll-wheel zoom; marker popups show the site name and note. A note replaces the map if Leaflet fails.
+*@
+@{
+    var primary = Model.Sites.FirstOrDefault(s => s.Primary) ?? Model.Sites.First();
+    var inv = CultureInfo.InvariantCulture;
+    var sitesJson = System.Text.Json.JsonSerializer.Serialize(Model.Sites.Select(s => new { lat = s.Lat, lng = s.Lng, name = s.Name, note = s.Note ?? "", primary = s.Primary }));
+}
+<figure class="wc-sym-map" data-nosnippet>
+    <div id="@Model.Id" class="wc-sym-map__canvas" aria-label="@Model.Label"></div>
+    <div id="@(Model.Id)-fallback" class="wc-sym-note" hidden>The interactive map is temporarily unavailable.</div>
+</figure>
+<link rel="stylesheet" href="~/vendor/leaflet/leaflet.css" />
+<script src="~/vendor/leaflet/leaflet.js"></script>
+<script>
+(function () {
+    var mapEl = document.getElementById('@Model.Id');
+    var fallback = document.getElementById('@(Model.Id)-fallback');
+    if (!mapEl) return;
+    if (typeof window.L === 'undefined') {
+        mapEl.hidden = true;
+        if (fallback) fallback.hidden = false;
+        return;
+    }
+    var map = L.map('@Model.Id', { zoomControl: true, scrollWheelZoom: false })
+        .setView([@primary.Lat.ToString(inv), @primary.Lng.ToString(inv)], @Model.Zoom);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" rel="nofollow noopener noreferrer">OpenStreetMap</a> contributors',
+        maxZoom: 18
+    }).addTo(map);
+    var esc = function (t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
+    @Html.Raw($"var sites = {sitesJson};")
+    sites.forEach(function (s) {
+        var size = s.primary ? 36 : 28;
+        var bg = s.primary ? '@Model.Color' : '@Model.ColorDark';
+        var icon = L.divIcon({
+            html: '<span class="wc-sym-map__pin" style="background:' + bg + ';width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.4) + 'px"><i class="fa-solid @Model.Icon" aria-hidden="true"></i></span>',
+            className: '',
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2]
+        });
+        var popup = '<strong>' + esc(s.name) + '</strong>' + (s.note ? '<br><span class="wc-sym-map__note">' + esc(s.note) + '</span>' : '');
+        L.marker([s.lat, s.lng], { icon: icon }).bindPopup(popup).addTo(map);
+    });
+}());
+</script>
