@@ -15,6 +15,10 @@
 - **Когда начинать:** Claude должен честно сказать, что сочных тем для рейтингов не осталось. Мерило: у новых тем нет реального спроса в поиске (GSC, списки тем в этом плане) или нет надёжных данных по штатам. Не по ощущениям.
 - **Потом:** округа и города (3000+ округов). Только после того, как кончатся темы по штатам.
 
+### 0h. Баг: на мобильном при скролле дёргается хидер (сообщил владелец 2026-12-18)
+- [~] 2026-12-18 сделана правка без проверки на устройстве: overflow-x clip снят с html/body (оставлен на .site-shell/.site-main), хидеру translateZ(0). Если не помогло, следующий подозреваемый плавающий видеоплеер Journey.
+- [ ] Хидер `.site-header.wc-header` (sticky, высота постоянная, `wwwroot/css/wc-components.css:199`). Скриптов, которые меняют его при скролле, нет. Прогресс-бар уже убран (7eaf94ea). Подозреваемые: `overflow-x: clip` на html+body (`site.css` ~2523), sticky-чип «On this page» (`_Overview.cshtml`, top пересчитывается на resize, когда прячется адресная строка), реклама Journey. Нужно: телефон и браузер, на каких страницах, лучше видео.
+
 ### 0g. Выводы по выгрузке GSC 2026-12-16 (28 дней, файл `usasymbol.com-Performance-on-Search-2026-12-16 (1).xlsx`)
 - 9 491 клик, 1,97 млн показов, рост +52% за месяц (последняя неделя к первой). Рейтинги дают 60% кликов, коллекции и страницы штатов по 13%, символы 3%.
 - [x] **Мобильная выдача:** проверено 2026-12-16. Мобильные стоят на 9,8-й позиции, ПК на 14,8-й. Core Web Vitals: все 5 295 URL «эффективные» на обоих устройствах. Сначала я перепутал подписи устройств в выгрузке. Делать ничего не нужно.
@@ -393,18 +397,18 @@
 | 7 | culture/renaissance-faires-by-state | Ренессанс-ярмарки | RenFair.com | [ ] |
 | 8 | demographics/asian-population-by-state | Азиатское население | Census | [ ] |
 | 9 | demographics/child-population-by-state | Доля детей до 18 | Census | [ ] |
-| 10 | demographics/disability-rate-by-state | Люди с инвалидностью | ACS | [ ] |
+| 10 | demographics/disability-rate-by-state | Люди с инвалидностью | ACS | [x] 2026-12-18 |
 | 11 | demographics/high-school-dropout-rate-by-state | Отсев в школе | NCES | [ ] |
 | 12 | demographics/households-without-a-car-by-state | Домохозяйства без машины | ACS | [ ] |
-| 13 | demographics/multiracial-population-by-state | Две и более расы | Census | [ ] |
-| 14 | demographics/never-married-adults-by-state | Никогда не состоявшие в браке | ACS | [ ] |
+| 13 | demographics/multiracial-population-by-state | Две и более расы | Census | [x] 2026-12-18 |
+| 14 | demographics/never-married-adults-by-state | Никогда не состоявшие в браке | ACS | [x] 2026-12-18 |
 | 15 | demographics/new-residents-moved-from-out-of-state | Приезжие из других штатов | ACS | [ ] |
-| 16 | demographics/pacific-islander-population-by-state | Жители тихоокеанских островов | Census | [ ] |
+| 16 | demographics/pacific-islander-population-by-state | Жители тихоокеанских островов | Census | [x] 2026-12-18 |
 | 17 | demographics/people-living-alone-by-state | Живущие одни | ACS | [ ] |
-| 18 | demographics/same-sex-couples-by-state | Однополые пары | ACS | [ ] |
-| 19 | demographics/single-parent-households-by-state | Неполные семьи | ACS | [ ] |
+| 18 | demographics/same-sex-couples-by-state | Однополые пары | ACS | [x] 2026-12-18 |
+| 19 | demographics/single-parent-households-by-state | Неполные семьи | ACS | [x] 2026-12-18 |
 | 20 | demographics/vacant-homes-by-state | Пустующие дома | ACS | [ ] |
-| 21 | economy/bakeries-per-capita-by-state | Пекарни на душу населения (NAICS 311811) | Census CBP | [ ] |
+| 21 | economy/bakeries-per-capita-by-state | Пекарни на душу населения (NAICS 311811) | Census CBP | [x] 2026-12-18 |
 | 22 | economy/bank-branches-per-capita-by-state | Отделения банков на душу населения | FDIC | [ ] |
 | 23 | economy/daycare-centers-per-capita-by-state | Детские сады и ясли на душу населения | Census CBP | [ ] |
 | 24 | economy/dollar-stores-per-capita-by-state | Dollar stores на душу населения | StoreLocationData | [ ] |
@@ -413,20 +417,20 @@
 | 27 | economy/jcpenney-locations-by-state | JCPenney: Техас | StoreLocationData | [ ] |
 | 28 | economy/jiffy-lube-locations-by-state | Jiffy Lube | StoreLocationData | [ ] |
 | 29 | economy/largest-private-companies-by-state | Крупнейшие частные компании | Forbes | [ ] |
-| 30 | economy/laundromats-by-state | Прачечные самообслуживания (NAICS 812320) | Census CBP | [ ] |
-| 31 | economy/liquor-stores-per-capita-by-state | Алкогольные магазины на душу населения | Census CBP | [ ] |
-| 32 | economy/movie-theaters-by-state | Кинотеатры на душу населения | Census CBP | [ ] |
-| 33 | economy/nail-salons-by-state | Маникюрные салоны, Калифорния | Census CBP | [ ] |
-| 34 | economy/pawn-shops-by-state | Ломбарды (CBP NAICS 522298) | Census CBP | [ ] |
+| 30 | economy/laundromats-by-state | Прачечные самообслуживания (NAICS 812320) | Census CBP | [x] 2026-12-18 |
+| 31 | economy/liquor-stores-per-capita-by-state | Алкогольные магазины на душу населения | Census CBP | [x] 2026-12-18 |
+| 32 | economy/movie-theaters-by-state | Кинотеатры на душу населения | Census CBP | [x] 2026-12-18 |
+| 33 | economy/nail-salons-by-state | Маникюрные салоны, Калифорния | Census CBP | [x] 2026-12-18 |
+| 34 | economy/pawn-shops-by-state | Ломбарды (CBP NAICS 522298) | Census CBP | пропущено 2026-12-18: в CBP нет отдельного кода, 522298 смешан с другими кредиторами |
 | 35 | economy/pharmacy-deserts-by-state | Аптечные пустыни | Rutgers/ NCPA | [ ] |
 | 36 | economy/real-estate-agents-per-capita-by-state | Агенты по недвижимости на душу населения | BLS OEWS | [ ] |
-| 37 | economy/rv-parks-by-state | Кемпинги для автодомов | Census CBP | [ ] |
+| 37 | economy/rv-parks-by-state | Кемпинги для автодомов | Census CBP | [x] 2026-12-18 |
 | 38 | economy/tax-preparers-by-state | Налоговые консультанты | BLS OEWS | [ ] |
 | 39 | economy/thrift-stores-by-state | Секонд-хенды и комиссионки | Census CBP | [ ] |
 | 40 | economy/truck-stops-by-state | Truck stops (Love's, Pilot, TA) | StoreLocationData | [ ] |
 | 41 | economy/u-haul-locations-by-state | U-Haul: Аризона, миграции | StoreLocationData | [ ] |
 | 42 | economy/venture-capital-by-state | Венчурные инвестиции | PitchBook | [ ] |
-| 43 | economy/veterinary-clinics-by-state | Ветеринарные клиники на душу населения | Census CBP | [ ] |
+| 43 | economy/veterinary-clinics-by-state | Ветеринарные клиники на душу населения | Census CBP | [x] 2026-12-18 |
 | 44 | education/community-colleges-by-state | Число общественных колледжей | NCES | [ ] |
 | 45 | education/online-college-enrollment-by-state | Онлайн-обучение | NCES | [ ] |
 | 46 | education/school-spending-per-pupil-by-state | Расходы на ученика | Census | [ ] |
@@ -444,14 +448,14 @@
 | 58 | government/federal-spending-per-capita-by-state | Федеральные расходы на душу населения | USASpending | [ ] |
 | 59 | government/legislator-salary-by-state | Зарплата законодателей | NCSL | [ ] |
 | 60 | health/cesarean-rate-by-state | Кесарево сечение | CDC NVSS | [ ] |
-| 61 | health/copd-rate-by-state | ХОБЛ, Аппалачи | CDC | [ ] |
-| 62 | health/dialysis-centers-by-state | Центры диализа на душу населения | CMS | [ ] |
-| 63 | health/hospice-providers-by-state | Хосписы и их число | CMS | [ ] |
+| 61 | health/copd-rate-by-state | ХОБЛ, Аппалачи | CDC | [x] 2026-12-18 |
+| 62 | health/dialysis-centers-by-state | Центры диализа на душу населения | CMS | [x] 2026-12-18 |
+| 63 | health/hospice-providers-by-state | Хосписы и их число | CMS | [x] 2026-12-18 |
 | 64 | health/hospital-beds-per-capita-by-state | Больничные койки | AHA | [ ] |
-| 65 | health/kidney-disease-rate-by-state | Болезни почек | CDC | [ ] |
-| 66 | health/liver-disease-death-rate-by-state | Цирроз и болезни печени | CDC | [ ] |
+| 65 | health/kidney-disease-rate-by-state | Болезни почек | CDC | [x] 2026-12-18 |
+| 66 | health/liver-disease-death-rate-by-state | Цирроз и болезни печени | CDC | [x] 2026-12-18 |
 | 67 | health/medicare-advantage-share-by-state | Доля Medicare Advantage | KFF | [ ] |
-| 68 | health/opioid-prescriptions-by-state | Рецепты на опиоиды на 100 человек | CDC | [ ] |
+| 68 | health/opioid-prescriptions-by-state | Рецепты на опиоиды на 100 человек | CDC | [x] 2026-12-18 |
 | 69 | health/psychiatrists-per-capita-by-state | Психиатры на душу населения | HRSA | [ ] |
 | 70 | health/telehealth-use-by-state | Телемедицина | Census Pulse | [ ] |
 | 71 | health/urgent-care-centers-by-state | Центры неотложной помощи | Urgent Care Association | [ ] |
@@ -460,7 +464,7 @@
 | 74 | law/cannabis-dispensaries-per-capita-by-state | Диспансеры на душу населения | state agencies | [ ] |
 | 75 | law/ghost-gun-laws-by-state | Призрачное оружие | state codes | [ ] |
 | 76 | law/hands-free-driving-laws-by-state | Hands-free законы | GHSA | [ ] |
-| 77 | law/lottery-age-by-state | Возраст покупки лотереи | NCSL | [ ] |
+| 77 | law/lottery-age-by-state | Возраст покупки лотереи | NCSL | [x] 2026-12-18 |
 | 78 | law/lottery-tax-by-state | Налог на выигрыш | state codes | [ ] |
 | 79 | law/moped-laws-by-state | Мопеды | state DMVs | [ ] |
 | 80 | law/name-change-laws-by-state | Смена имени | state codes | [ ] |
@@ -824,6 +828,7 @@
 
 | Дата | Что сделано | Проверить |
 |---|---|---|
+| 2026-12-18 | 20 новых рейтингов из списка 4c (демография ACS 2024, бизнесы CBP 2023 на 100 тыс., здоровье CDC/CMS, возраст лотереи), конвейер tmp/rankings-dec18. Места теперь всегда подряд (rows_from). Многие темы 4c уже есть на сайте под другими slug (asian, children, living-alone, households-without-vehicle, c-section, social security, concealed carry, texting, команды лиг): список 4c сверять по ключевым словам, не по slug. Правка хидера на iPhone (0h) | iPhone: хидер не скачет, нет сдвига вбок |
 | 2026-12-15 | В очередь добавлен пункт 0e: после чистки символов пройтись по старым рейтингам (~900 yaml без даты или с датой до октября): таблицы, H2, числа в тексте, title, карта, фото. Чистка штатов: полностью готовы VA, WA, AZ, KS, WV, OH, MN; в работе AK, HI, NE, NM, SD, ID | Бриф для рейтингов перед стартом |
 | 2026-12-14 | Четвёртая партия, 10 рейтингов (отчёт content-pipeline/reports/rankings-written-2026-12-14d.md): lowest-city (Census + USGS), oldest-power-plant, largest-hydroelectric-plant, battery-storage (EIA-860 2024), high-hazard-dams (USACE NID), tobacco-tax-revenue, alcohol-tax-revenue, corporate-income-tax-revenue, state-liquor-store-revenue (Census ASFIN 2023), do-not-call-registrations (FTC DNC FY2025). Фото в wwwroot/images/rankings/december-14d, залиты в Bunny | Через 4 недели показы; налоговые страницы сравнить с severance |
 | 2026-12-15 | Шестая партия, 20 рейтингов агентами (отчёт content-pipeline/reports/rankings-written-2026-12-15b.md): законы pepper-spray, taser-stun-gun, brass-knuckles, body-armor, hitchhiking, kratom, suppressor, cottage-food; GNIS lakes, islands, waterfalls, mountains; NID dams, oldest-dam; Census fastest-shrinking-county; ASFIN higher-education-spending, parks-and-recreation-spending, sales-tax-revenue, income-tax-revenue; cybercrime-by-state обновлён на IC3 2025 (старая версия в ranking-history/crime/cybercrime-by-state/2026-08-13.yml). Генератор tmp/rankings-dec15b (build.py + page_<slug>.py), бриф агентов BRIEF.md, проверка CHECK-BRIEF.md | Законы с датами: NY pepper spray A1838 (на подписи у губернатора), NY body armor Heeter v. James (2-й округ), NYC stun gun cert (конференция 8.01.2027), Колорадо cottage food с 1.01.2027, Кентукки kratom с 1.07.2027; states-with-no-natural-lakes: Trout Pond в WV |

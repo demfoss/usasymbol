@@ -37,7 +37,7 @@ public static class WcStatusPalette
     // First match wins. Order matters: specific meanings before generic "legal"/"restricted".
     private static readonly (Regex Pattern, string Icon)[] IconRules =
     {
-        (Rx(@"^(no|none|n/?a|0)$|no state law|federal law only|federal only|no statewide|not specified|no state[- ]specific|no state ban|no separate|no routine|no rescue|no cap\b|no permit|no state death tax|^no tax|no tax on"), "fa-minus"),
+        (Rx(@"^(no|none|n/?a|0)$|no state law|federal law only|federal only|no statewide|not specified|no state[- ]specific|no state ban|^no state |no separate|no routine|no rescue|no cap\b|no permit|no state death tax|^no tax|no tax on"), "fa-minus"),
         (Rx(@"felon"), "fa-user-slash"),
         (Rx(@"sales (banned|prohibited)"), "fa-store-slash"),
         (Rx(@"sales limited|limited sales"), "fa-ban"),
